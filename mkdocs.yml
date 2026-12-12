@@ -135,6 +135,7 @@ nav:
   - Collection Guide: al-development.md
   - BCQuality (reviews/audits): bcquality.md
   - Both hosts in one repository: two-hosts.md
+  - Move from 5.3.0 to the plugin: migrate-from-5.3.md
   - Doctor (diagnostics): doctor.md
   - Doctor (diagnóstico, ES): doctor-es.md
   - Instructions:

@@ -601,11 +601,11 @@ test('5.4.0: aldc-extras holds the moved roles, depends on aldc and both plugins
   assert.ok(!fs.existsSync(path.join(EXTRAS, 'rules')), 'extras ships no copy of the core rules');
   const manifest = JSON.parse(fs.readFileSync(path.join(EXTRAS, '.claude-plugin', 'plugin.json'), 'utf8'));
   assert.strictEqual(manifest.name, 'aldc-extras');
-  assert.strictEqual(manifest.version, '6.0.14');
+  assert.strictEqual(manifest.version, '6.0.15');
   // 6.0.1: no version ranges. A range resolves only against <plugin>--v<version> git tags, which none of these repositories has.
   assert.deepStrictEqual(manifest.dependencies, [{ name: 'aldc' }]);
   const coreManifest = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'plugin.json'), 'utf8'));
-  assert.strictEqual(coreManifest.version, '6.0.14');
+  assert.strictEqual(coreManifest.version, '6.0.15');
   assert.ok(coreManifest.dependencies.every((d) => d.version === undefined), 'no version ranges in the core dependencies');
   // The root marketplace is repository-only; the npm package does not ship it.
   const rootMarket = path.resolve(PLUGIN, '..', '.claude-plugin', 'marketplace.json');
@@ -615,9 +615,9 @@ test('5.4.0: aldc-extras holds the moved roles, depends on aldc and both plugins
     assert.deepStrictEqual(market.plugins.map((p) => p.name).sort(), ['aldc', 'aldc-extras', 'aldc-verify']);
     assert.strictEqual(entry('aldc').source, './claude-plugin');
     assert.strictEqual(entry('aldc-extras').source, './claude-plugin-extras');
-    for (const n of ['aldc', 'aldc-extras']) assert.strictEqual(entry(n).version, '6.0.14', n + ' version');
+    for (const n of ['aldc', 'aldc-extras']) assert.strictEqual(entry(n).version, '6.0.15', n + ' version');
   }
-  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'marketplace.json'), 'utf8')).plugins[0].version, '6.0.14');
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'marketplace.json'), 'utf8')).plugins[0].version, '6.0.15');
 });
 
 test('5.4.0: core and extras name only files they ship; extras reach the core through <aldc-root>', () => {
@@ -999,6 +999,17 @@ test('6.0.14: the initializer warns about instruction files Copilot CLI would lo
   const clean = fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-init-clean-'));
   assert.strictEqual(initialize({ project: clean, pluginRoot: PLUGIN }).warnings, undefined);
   assert.match(fs.readFileSync(path.join(PLUGIN, 'skills', 'al-initialize', 'SKILL.md'), 'utf8'), /When its result has `warnings`, show each one to the user/);
+});
+
+test('6.0.15: a 5.3.0 aldc.yaml whose plans.root is not the plugin\'s gets a warning, and a matching one does not', () => {
+  const { initialize } = require(path.join(PLUGIN, 'scripts', 'init.js'));
+  const mk = (yaml) => { const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-init-plans-')); fs.writeFileSync(path.join(root, 'aldc.yaml'), yaml); return root; };
+  const old = initialize({ project: mk('version: 1\r\nplans:\r\n  # where plans live\r\n  root: ".github/plans"\r\n\r\naudits:\r\n  root: ".github/audits"\r\n'), pluginRoot: PLUGIN });
+  assert.deepStrictEqual(old.warnings.map((w) => w.files), [['aldc.yaml']]);
+  assert.match(old.warnings[0].why, /plans\.root is "\.github\/plans"/);
+  assert.match(old.warnings[0].action, /set plans\.root: "\.claude\/plans" \(and audits\.root: "\.claude\/audits"\)/);
+  assert.strictEqual(initialize({ project: mk('plans:\n  root: ./.claude/plans/\n'), pluginRoot: PLUGIN }).warnings, undefined);
+  assert.strictEqual(initialize({ project: mk('name: x\n'), pluginRoot: PLUGIN }).warnings, undefined);
 });
 
 test('6.0.14: the interactive roles clean stray whitespace with the factory\'s own step, and the style rule asks for it', () => {

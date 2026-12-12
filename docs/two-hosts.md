@@ -1,6 +1,6 @@
 # Using both hosts in one repository
 
-The `aldc` plugin (6.0.14) runs on **Claude Code** and on **GitHub Copilot CLI**. One
+The `aldc` plugin (6.0.15) runs on **Claude Code** and on **GitHub Copilot CLI**. One
 team can use both on the same AL repository: one person in Claude Code, another in
 Copilot CLI, or the factory on one host and the interactive roles on the other. This
 page says what the two hosts share, where they differ, and how to set up the repository
@@ -46,7 +46,7 @@ Two things follow from the table.
   other roles that the plugin delegates to get only their own agent contract and what
   their caller passes them. That is why the plugin keeps the rules that matter in the
   agents and skills themselves, and checks the result by code: the build, the review by
-  domain and, since 6.0.14, the stray whitespace step run whatever the model read.
+  domain and, since 6.0.15, the stray whitespace step run whatever the model read.
 
 ## Set up the repository
 
@@ -70,7 +70,7 @@ Two things follow from the table.
 
 ## What this page does not cover
 
-- VS Code Copilot Chat. The 5.3.0 collection is the edition for VS Code; it installs into
-  `.github/`. Whether VS Code's agent plugins load the `aldc` plugin has not been tested.
+- VS Code Copilot Chat. The 5.3.0 collection, in maintenance only, is the edition for VS Code;
+  it installs into `.github/`. Whether VS Code's agent plugins load the `aldc` plugin has not been tested.
 - Claude Code's subagents: the table measures its main session only.
 - Copilot CLI on Windows or macOS: the table was measured on Linux.

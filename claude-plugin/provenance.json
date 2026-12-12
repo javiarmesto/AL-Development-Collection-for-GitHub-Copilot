@@ -108,11 +108,11 @@
     "tools/context-doctor/aldc_context_doctor.py": "8792be3dd86d3716c5fe08afc6477e21bed90f4855828046f1b11e5915660d5a"
   },
   "outputs": {
-    ".claude-plugin/marketplace.json": "a2fa3f2b8350d8171c6c16c150caf6a25483f35cdbd13a2baff0497ee97bd39b",
-    ".claude-plugin/plugin.json": "99c0e6f43dae0b17f32ba2f3013664401393da34eebc84831b3e0453a36e6c97",
+    ".claude-plugin/marketplace.json": "813c8555aef26de918332c7ed47ae858457292788b74db5d1a47ff404fbc6990",
+    ".claude-plugin/plugin.json": "42f8efa5975fc082b06276bcc21630fb25f118de66f6dd8096a3a105299f3ce3",
     ".mcp.json": "085c9a97ebd647d44dd6dc6f82c3cc79a57afcf53438f4d0251d7054bcb4522b",
     "CLAUDE.md": "0f9f41140675e3ee5c6791f9318e0f59bf0df6b700a698571835f1a11dc4591a",
-    "README.md": "67d9f5b305da81f70f2eb6db9e936522abc4801fe5d9908a5b1770694d73cf81",
+    "README.md": "371d3375ce35c529c1ab6ff73077233136d93f993eeac053d2f5980cadd48bc7",
     "SURFACE.md": "42cf5c8f6bad74534fc19b2a4b5ef9243f736eda7ad07d6bbebf7136c142de12",
     "agents/al-architect.md": "327d61377076c5f623a069d2f5b3d4c957a13adc89dd2c7b26a125a820553d3d",
     "agents/al-conductor.md": "65402b5b9bf679583176dda5f76e597c7bdaa8d66b3a3c4872aedf15ac5fc4d4",
@@ -164,7 +164,7 @@
     "rules/al-performance.md": "1f868efafdb523f8f982d33351d753f838b350aac3caf53d81d5f1b5fc61f904",
     "rules/al-security.md": "2654def930c7ceeef2085e16978d6fa33b9c0da17310ed236adaa94a326b5e82",
     "rules/al-testing.md": "5bbb39d92937bec8036e6cb26cd6befefbde183ba20b3f06bc691c8751c094d5",
-    "scripts/init.js": "3164982a686bfe181a5609bfa5d04637bc0e1eb02814ab4483e31dad52787cc5",
+    "scripts/init.js": "011ac6a630cf78fa1df974676b927ef77e34d05c5c18b8d71227549e76a8d380",
     "scripts/install-transaction.js": "4ca7ff19486bca5fa1e20bd781b3105ac271692d9ba0cc7be23a28f8b190fcab",
     "scripts/package-provenance.js": "1346cb6d522ce0310b4a6469d9b7779a8bedbad498168126ab888a371e257ec3",
     "skills/al-build/SKILL.md": "5e2e475aae2dc9bceda4cff8590c6de0ce0167be217fd492c63ceb1c5a5e3b48",

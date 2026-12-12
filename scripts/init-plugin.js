@@ -20,7 +20,7 @@ function overlaps(project, pluginRoot, platform = process.platform) {
 // CLAUDE.md, AGENTS.md, .github/copilot-instructions.md and .github/instructions/ together with this plugin
 // (measured with Copilot CLI 1.0.124); Claude Code loads only CLAUDE.md and .claude/rules. Files left by the
 // ALDC 5.3.0 collection route to agents this plugin no longer has.
-function otherInstructions(project) {
+function otherInstructions(project, plansRoot = ".claude/plans") {
   const exists = (rel) => fs.existsSync(path.join(project, rel));
   const text = (rel) => { try { return fs.readFileSync(path.join(project, rel), "utf8"); } catch { return ""; } };
   const list = (rel, re) => { try { return fs.readdirSync(path.join(project, rel)).filter((f) => re.test(f)).map((f) => `${rel}/${f}`); } catch { return []; } };
@@ -32,6 +32,12 @@ function otherInstructions(project) {
     action: "Remove them, unless this project still uses ALDC 5.3.0 in VS Code's Local harness. Claude Code does not read them." });
   if (exists(".github/copilot-instructions.md") && !old.includes(".github/copilot-instructions.md")) warnings.push({ files: [".github/copilot-instructions.md"], why: "Copilot CLI loads it next to CLAUDE.md; Claude Code does not.", action: "Keep it consistent with CLAUDE.md, or move what ALDC needs into CLAUDE.md." });
   if (exists("AGENTS.md")) warnings.push({ files: ["AGENTS.md"], why: "Copilot CLI loads AGENTS.md and CLAUDE.md together; Claude Code loads only CLAUDE.md.", action: "Keep the two consistent: put ALDC's instructions in CLAUDE.md, and do not repeat or contradict them in AGENTS.md." });
+  // A 5.3.0 project keeps its own aldc.yaml (plans.root: .github/plans). The plugin's tools read
+  // plans.root, but its agents write to ${plansRoot}: the two would not find each other's files.
+  const declared = (text("aldc.yaml").match(/^plans:[ \t]*\r?\n(?:[ \t]*#.*\r?\n)*[ \t]+root:[ \t]*["']?([^"'#\r\n]+?)["']?[ \t]*(?:#.*)?$/m) || [])[1];
+  const norm = (p) => String(p).trim().replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/+$/, "");
+  if (declared && norm(declared) !== norm(plansRoot)) warnings.push({ files: ["aldc.yaml"], why: `plans.root is "${norm(declared)}". This plugin's tools (factory, tickets) read plans.root, but its agents write requirements to ${plansRoot}, so they would not find each other's files.`,
+    action: `Move the requirement folders from ${norm(declared)}/ to ${plansRoot}/, then set plans.root: "${plansRoot}" (and audits.root: "${plansRoot.replace(/plans$/, "audits")}") in aldc.yaml.` });
   return warnings;
 }
 function initialize({ project, pluginRoot, apply = false, force = false, rollback = false, check = false }) {
@@ -79,7 +85,7 @@ function initialize({ project, pluginRoot, apply = false, force = false, rollbac
   // Only the ALDC block is managed; preserve surrounding text, including CRLF.
   put(guidance, tx.managedBlock(before, fragment, surface.toUpperCase()), { retain: true, merge: before === null || !before.toString('utf8').includes(`<!-- BEGIN ALDC ${surface.toUpperCase()} -->`) });
   const result = tx.apply({ root: project, surface, files, force, dryRun: !apply });
-  const warnings = surface === 'claude' ? otherInstructions(project) : [];
+  const warnings = surface === 'claude' ? otherInstructions(project, plansRoot) : [];
   return { ...result, surface, guidance, hostLoading: 'unverified', ...(warnings.length ? { warnings } : {}),
     note: 'Review collisions. Restart the host and inspect loaded sources; do not combine a Codex plugin install with its local bootstrap copies.' };
 }

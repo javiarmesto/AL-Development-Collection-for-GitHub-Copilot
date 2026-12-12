@@ -41,7 +41,8 @@ Use this template verbatim when writing `<plans.root>/<plan-name>/<plan-name>-co
 | Code analyzers | {n errors, n warnings / not-run} | {source} |
 | Tests executed | {n passed of n / not-run: reason} | {test runner output, environment} |
 | Final review (spec axis) | {verdict} | `<plan>-review-final.json` |
-| Certified BCQuality review | {certified / not-certified / not-run: reason} | {verdict file} |
+| BCQuality review by domain | {executed: skills run / failed / not-run: reason} | {`<req>-bcquality-review.json`} |
+| Certified BCQuality review | {certified / not-certified / not-run: not requested, or the reason} | {verdict file} |
 
 Write `not-run` with its reason for anything you did not execute. Never write "passing" for tests that did not run.
 

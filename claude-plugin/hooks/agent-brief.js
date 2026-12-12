@@ -33,14 +33,18 @@ function sections(subagentType, cwd, prompt) {
   const payload = { cwd };
   // Checked by the rules' own headings, not by the marker: in the evals the conductor
   // wrote the marker followed by its own one-line paraphrase of the rules.
-  if (CODE_ROLES.test(role)) {
+  // 6.0.12: a `scope standards` brief (the factory runner's) has the reviewer execute BCQuality's own review skill
+  // for one domain and return its report. The AL rules and the keyword selection belong to a review of the code:
+  // given to that step, they would send it after a second job.
+  const providerStep = REVIEWERS.test(role) && /\bscope standards\b/.test(prompt);
+  if (CODE_ROLES.test(role) && !providerStep) {
     const agentApp = AGENT_SDK.test(prompt) || role === 'aldc-extras:al-agent-builder' || runtime.alSource(payload.cwd).includes('"agent metadata provider"');
     const rules = runtime.rulesBrief({ includeAgentToolkit: agentApp });
     const headings = rules.match(/^# .+$/gm) || [];
     if (rules && !headings.every((h) => prompt.includes(h.trim()))) extra.push(`${MARKER}\n## ALDC AL rules (binding; injected by the plugin because rule auto-apply does not reach subagents)\n\n${rules}`);
   }
   // M8: hand the reviewer the relevant BCQuality articles and the apply-or-justify rule.
-  if (REVIEWERS.test(role) && !prompt.includes('## BCQuality selection')) {
+  if (REVIEWERS.test(role) && !providerStep && !prompt.includes('## BCQuality selection')) {
     const sel = runtime.bcqualitySelection(payload.cwd, prompt);
     if (sel && sel.articles.length) extra.push('## BCQuality selection (ALDC keyword match on ' + sel.scope + '; not a BCQuality provider execution)\n\n' +
       sel.articles.map((a) => '- ' + sel.root + '/' + a.path + ' (' + a.domain + '): ' + a.title).join('\n') +

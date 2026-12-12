@@ -92,6 +92,25 @@ test('agent-brief: subagente ALDC en primer plano, con todas las reglas y el mod
   assert.match(u.prompt, /Standard Flow: before subscribing/);
 });
 
+test('6.0.12: a scope standards brief runs BCQuality\'s own skill, so it gets neither the AL rules nor the keyword selection', () => {
+  const bcq = fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-bcq-'));
+  fs.mkdirSync(path.join(bcq, 'microsoft', 'knowledge', 'ui'), { recursive: true });
+  fs.mkdirSync(path.join(bcq, 'skills', 'al-code-review'), { recursive: true });
+  fs.writeFileSync(path.join(bcq, 'plugin.json'), JSON.stringify({ version: '1.10.0' }));
+  fs.writeFileSync(path.join(bcq, 'skills', 'al-code-review', 'SKILL.md'), '# review\n');
+  fs.writeFileSync(path.join(bcq, 'microsoft', 'knowledge', 'ui', 'tooltips.md'), '---\ndomain: ui\nkeywords: [page-tooltip, card-caption]\n---\n# Tooltips\n');
+  const cwd = project();
+  fs.writeFileSync(path.join(cwd, 'A.Page.al'), 'page 50100 "A Card"\n{\n    Caption = \'A\';\n    // ToolTip on a card page\n}\n');
+  const heading = fs.readFileSync(path.resolve(HOOKS, '..', 'rules', RULES[0]), 'utf8').match(/^# .+$/m)[0];
+  const brief = (prompt) => run('agent-brief.js', { cwd, tool_input: { subagent_type: 'aldc:al-reviewer', prompt } }, { ALDC_GATES: 'pre-approved', BCQUALITY_HOME: bcq }).hookSpecificOutput.updatedInput.prompt;
+  const review = brief('Final review of requirement demo, scope phase, spec axis. Files: A.Page.al');
+  assert.ok(review.includes(heading) && /## BCQuality selection/.test(review), 'a review gets both');
+  const step = brief('BCQuality provider review of requirement demo, scope standards, domain "ui". Changed files:\n- A.Page.al');
+  assert.ok(!step.includes(heading), 'no AL rules for the provider step');
+  assert.doesNotMatch(step, /## BCQuality selection|review\.bcquality\.articles/);
+  assert.match(step, /ALDC autonomy: pre-approved/);
+});
+
 test('5.5.0: SubagentStart briefs ALDC subagents no PreToolUse briefed (workflow agents), never twice', () => {
   const cwd = project();
   const session = sid();
@@ -285,7 +304,7 @@ test('5.5.0: stop-guard does not let a final report close on a red or stale buil
   assert.strictEqual(run('stop-guard.js', { cwd, session_id: s }), null, 'human mode never blocks');
 });
 
-test('5.5.0: with BCQuality installed, pre-approved needs a certified-review verdict for the current code', () => {
+test('5.5.0, 6.0.12: with BCQuality installed, pre-approved needs a BCQuality review: by domain for the requirement, or a certified verdict for the current code', () => {
   const cwd = project();
   const bcq = fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-bcq-'));
   const env = { ALDC_GATES: 'pre-approved', BCQUALITY_HOME: bcq };
@@ -296,7 +315,7 @@ test('5.5.0: with BCQuality installed, pre-approved needs a certified-review ver
   const stop = () => { const s = sid(); run('session-context.js', { cwd, session_id: s }); return run('stop-guard.js', { cwd, session_id: s }, env); };
   fs.writeFileSync(report, '| Tests executed | not-run |');
   verifyState(cwd, 'green');
-  assert.match(stop().reason, /BCQuality: no certified review ran for this code/);
+  assert.match(stop().reason, /BCQuality: no BCQuality review ran for this requirement\. Run the review by domain .*factory\.js <req> --step review/);
   const audits = path.join(cwd, '.claude', 'audits');
   fs.mkdirSync(audits, { recursive: true });
   const verdict = (v) => fs.writeFileSync(path.join(audits, 'bcquality-certified-20261116-120000.verdict.json'), JSON.stringify({ verdict: v }));
@@ -306,9 +325,42 @@ test('5.5.0: with BCQuality installed, pre-approved needs a certified-review ver
   assert.match(stop().reason, /verdict is not-certified .*must say "BCQuality review: not certified"/);
   fs.writeFileSync(report, '| Tests executed | not-run |\n| BCQuality review | not certified: 2 leaves failed (bcquality-certified-20261116-120000.verdict.json) |');
   assert.strictEqual(stop(), null);
+  // 6.0.12: the review by domain of this requirement satisfies it; a report where the provider did not run does not.
+  fs.rmSync(audits, { recursive: true });
+  fs.writeFileSync(report, '| Tests executed | not-run |');
+  const byDomain = (executed) => fs.writeFileSync(path.join(plan, 'feat-bcquality-review.json'), JSON.stringify({ provider: { executed }, 'skills-run': executed ? ['al-ui-review'] : [] }));
+  byDomain(false);
+  assert.match(stop().reason, /no BCQuality review ran for this requirement/);
+  byDomain(true);
+  assert.strictEqual(stop(), null);
+  fs.rmSync(path.join(plan, 'feat-bcquality-review.json'));
+  fs.writeFileSync(report, '| Tests executed | not-run |\n| BCQuality review by domain | not-run: BCQuality has no al-code-review skill |');
+  assert.strictEqual(stop(), null, 'a report that says why it did not run closes');
   const cli = path.resolve(HOOKS, '..', 'tools', 'bcquality', 'certified-review.js');
   assert.ok(fs.existsSync(cli));
   assert.match(fs.readFileSync(path.resolve(HOOKS, '..', 'agents', 'al-conductor.md'), 'utf8'), /certified-review\.js" --project \. --base main --detach/);
+});
+
+test('6.0.12: the Conductor and /aldc:review call BCQuality by phase through factory.js --step; the certified review is on request', () => {
+  const text = (rel) => fs.readFileSync(path.resolve(HOOKS, '..', rel), 'utf8');
+  const conductor = text('agents/al-conductor.md');
+  assert.match(conductor, /tools\/factory\/factory\.js" <req> --step knowledge --project \./);
+  // A real Conductor run decided by itself that BCQuality was "not configured": code decides now.
+  assert.match(conductor, /\*\*Probe first \(6\.0\.12\)\.\*\*[^\n]*factory\.js" <req> --step probe --project \.[^\n]*An installed BCQuality is used by default/);
+  assert.match(conductor, /When the probe says `knowledge: true`, always ask the researcher[^\n]*never tell it to skip the section/);
+  assert.match(conductor, /Then, whatever the research says, run `node "\$\{CLAUDE_PLUGIN_ROOT\}\/tools\/factory\/factory\.js" <req> --step knowledge/);
+  assert.match(conductor, /0\. \*\*Standards, by domain \(6\.0\.12\)\.\*\* Run `node "\$\{CLAUDE_PLUGIN_ROOT\}\/tools\/factory\/factory\.js" <req> --step review --project \. --base <baseCommit>`/);
+  assert.match(conductor, /0\. \*\*Certified BCQuality review, on request \(6\.0\.12\)\.\*\*[^\n]*never run it unasked/);
+  assert.doesNotMatch(conductor, /In `pre-approved` mode, run it once for the whole requirement/);
+  assert.match(conductor, /when `<req>\/knowledge\.md` exists, its absolute path/);
+  const review = text('skills/review/SKILL.md');
+  assert.match(review, /factory\.js" --step review --project \. --base main/);
+  const reviewer = text('agents/al-reviewer.md');
+  assert.match(reviewer, /\*\*By domain, before you\*\*[\s\S]*runner-domain-scoped[\s\S]*\*\*Certified, after you\*\*[\s\S]*\*\*Neither\*\*/);
+  // The step the contracts name exists in the runner the plugin ships.
+  const F = require(path.resolve(HOOKS, '..', 'tools', 'factory', 'factory.js'));
+  assert.strictEqual(typeof F.bcqStep, 'function');
+  assert.match(text('docs/templates/plan-complete-template.md'), /\| BCQuality review by domain \|/);
 });
 
 test('flow-scout: bloquea una vez un suscriptor a un publisher no investigado', () => {
@@ -549,11 +601,11 @@ test('5.4.0: aldc-extras holds the moved roles, depends on aldc and both plugins
   assert.ok(!fs.existsSync(path.join(EXTRAS, 'rules')), 'extras ships no copy of the core rules');
   const manifest = JSON.parse(fs.readFileSync(path.join(EXTRAS, '.claude-plugin', 'plugin.json'), 'utf8'));
   assert.strictEqual(manifest.name, 'aldc-extras');
-  assert.strictEqual(manifest.version, '6.0.11');
+  assert.strictEqual(manifest.version, '6.0.12');
   // 6.0.1: no version ranges. A range resolves only against <plugin>--v<version> git tags, which none of these repositories has.
   assert.deepStrictEqual(manifest.dependencies, [{ name: 'aldc' }]);
   const coreManifest = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'plugin.json'), 'utf8'));
-  assert.strictEqual(coreManifest.version, '6.0.11');
+  assert.strictEqual(coreManifest.version, '6.0.12');
   assert.ok(coreManifest.dependencies.every((d) => d.version === undefined), 'no version ranges in the core dependencies');
   // The root marketplace is repository-only; the npm package does not ship it.
   const rootMarket = path.resolve(PLUGIN, '..', '.claude-plugin', 'marketplace.json');
@@ -563,9 +615,9 @@ test('5.4.0: aldc-extras holds the moved roles, depends on aldc and both plugins
     assert.deepStrictEqual(market.plugins.map((p) => p.name).sort(), ['aldc', 'aldc-extras', 'aldc-verify']);
     assert.strictEqual(entry('aldc').source, './claude-plugin');
     assert.strictEqual(entry('aldc-extras').source, './claude-plugin-extras');
-    for (const n of ['aldc', 'aldc-extras']) assert.strictEqual(entry(n).version, '6.0.11', n + ' version');
+    for (const n of ['aldc', 'aldc-extras']) assert.strictEqual(entry(n).version, '6.0.12', n + ' version');
   }
-  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'marketplace.json'), 'utf8')).plugins[0].version, '6.0.11');
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'marketplace.json'), 'utf8')).plugins[0].version, '6.0.12');
 });
 
 test('5.4.0: core and extras name only files they ship; extras reach the core through <aldc-root>', () => {

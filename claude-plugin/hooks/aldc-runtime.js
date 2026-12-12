@@ -120,7 +120,21 @@ function bcqualityRoot() {
   const dir = market?.source?.source === 'directory' ? (market.installLocation || market.source.path) : null;
   if (dir && fs.existsSync(path.join(dir, 'skills', 'al-code-review', 'SKILL.md'))) return dir;
   const install = Array.isArray(entry?.[1]) ? entry[1][0]?.installPath : entry?.[1]?.installPath;
-  return install && fs.existsSync(install) ? install : null;
+  if (install && fs.existsSync(install)) return install;
+  // 6.0.12: Copilot CLI keeps its plugins side by side (installed-plugins/_direct/<owner>--<repo>-<id>) and has no
+  // installed_plugins.json: a BCQuality installed only there is the folder beside this plugin.
+  return bcqualityBeside(PLUGIN_ROOT);
+}
+
+/** A BCQuality plugin folder next to `pluginRoot`, or under another folder of Copilot CLI's installed-plugins
+ *  (a plugin installed from a marketplace is not in _direct); the last by name when there are several, or null. */
+function bcqualityBeside(pluginRoot) {
+  const list = (d) => { try { return fs.readdirSync(d).map((n) => path.join(d, n)); } catch { return []; } };
+  const home = path.dirname(path.dirname(pluginRoot));
+  const all = [...list(path.dirname(pluginRoot)), ...(path.basename(home) === 'installed-plugins' ? list(home).flatMap(list) : [])];
+  const hit = [...new Set(all)].filter((d) => /bcquality/i.test(path.basename(d)))
+    .filter((d) => fs.existsSync(path.join(d, 'skills', 'al-code-review', 'SKILL.md'))).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).at(-1);
+  return hit || null;
 }
 
 /** What was observed about a BCQuality root: where it came from, the plugin version and the git HEAD
@@ -293,4 +307,4 @@ function enabledPluginIds(name, cwd = process.cwd()) {
   }).map(([id]) => id);
 }
 
-module.exports = { testRunner, readState, writeState, bcqualityDisabled, bcqualityDisabledLeaves, bcqualitySetting, bcqualityRoot, bcqualityProvenance, bcqualitySkill, bcqualityArticles, bcqualitySelection, alSource, briefFiles, pluginInstalled, enabledPluginIds, configDir, PLUGIN_ROOT, autonomy, plansRoot, bcqualityInstalled, rulesBrief, sessionFile, readStdin, toolFile, toolText, agentType, forHost, yamlValue, read };
+module.exports = { testRunner, readState, writeState, bcqualityDisabled, bcqualityDisabledLeaves, bcqualitySetting, bcqualityRoot, bcqualityBeside, bcqualityProvenance, bcqualitySkill, bcqualityArticles, bcqualitySelection, alSource, briefFiles, pluginInstalled, enabledPluginIds, configDir, PLUGIN_ROOT, autonomy, plansRoot, bcqualityInstalled, rulesBrief, sessionFile, readStdin, toolFile, toolText, agentType, forHost, yamlValue, read };

@@ -103,20 +103,32 @@ function certifiedVerdict(cwd) {
   return { file: path.relative(cwd, full).split(path.sep).join('/'), verdict: data.verdict || 'unreadable', mtime: fs.statSync(full).mtimeMs };
 }
 
+/** 6.0.12: the review by domain of a requirement (`<req>-bcquality-review.json` in its plan folder), when the provider ran. */
+function domainReview(planDir) {
+  if (!planDir) return null;
+  let names = []; try { names = fs.readdirSync(planDir); } catch { return null; }
+  const file = names.filter((n) => /-bcquality-review\.json$/.test(n)).sort().pop();
+  if (!file) return null;
+  const data = runtime.readState(path.join(planDir, file));
+  return data?.provider?.executed === true ? { file, skills: data['skills-run'] || [] } : null;
+}
+
 /**
  * Problems that keep a final report from closing a plan; empty when the evidence agrees with it.
- * `requireReview` (pre-approved): brake 2 must have produced a verdict for the current code, or the report
- * must say why the BCQuality review did not run.
+ * `requireReview` (pre-approved): BCQuality's review skill must have run for this requirement, by domain
+ * (`planDir` holds its report; a correction made after it does not void it) or as a certified review of the
+ * current code, or the report must say why the BCQuality review did not run.
  */
-function finalReportProblems(cwd, reportText, { requireReview = false } = {}) {
+function finalReportProblems(cwd, reportText, { requireReview = false, planDir = null } = {}) {
   const problems = [];
   if (requireReview) {
     const v = certifiedVerdict(cwd);
+    const stale = !v || v.mtime + 1000 < newestAl(cwd);
     const said = /bcquality[^\n]{0,80}(not[- ]?(run|certified|installed)|no certificad|sin certificar)/i.test(reportText);
-    if ((!v || v.mtime + 1000 < newestAl(cwd)) && !said)
+    if (stale && !said && !domainReview(planDir))
       problems.push(v ? `BCQuality: the certified review (${v.file}) is older than the last AL change. Run it again (al-conductor Completion step 0) or say in the report why it was not run.`
-        : 'BCQuality: no certified review ran for this code. Run tools/bcquality/certified-review.js (al-conductor Completion step 0), or say in the report why the BCQuality review did not run.');
-    else if (v && v.verdict !== 'certified' && !said && !reportText.includes(path.basename(v.file)))
+        : 'BCQuality: no BCQuality review ran for this requirement. Run the review by domain (al-conductor Final review step 0: tools/factory/factory.js <req> --step review), or say in the report why the BCQuality review did not run.');
+    else if (v && !stale && v.verdict !== 'certified' && !said && !reportText.includes(path.basename(v.file)))
       problems.push(`BCQuality: the review verdict is ${v.verdict} (${v.file}); the report must say "BCQuality review: not certified" and cite that file.`);
   }
   const b = build(cwd);
@@ -133,4 +145,4 @@ function finalReportProblems(cwd, reportText, { requireReview = false } = {}) {
   return problems;
 }
 
-module.exports = { build, permissionGaps, testClaims, certifiedVerdict, finalReportProblems, alFiles, isTestApp };
+module.exports = { build, permissionGaps, testClaims, certifiedVerdict, domainReview, finalReportProblems, alFiles, isTestApp };

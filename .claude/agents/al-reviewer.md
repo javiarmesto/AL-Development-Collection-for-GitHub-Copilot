@@ -30,9 +30,11 @@ self-declaration.
 | Phase / target | `review.phase` as supplied | `review.phase: {plan: "direct", number: 0}` | `audit.target: changed-vs-main \| codebase` (or the named scope in `audit.notes`) |
 | After you | Conductor gates on it, persists it verbatim, routes findings | Human decides; one bounded correction round, then re-review | Caller persists it under `.claude/audits/`; actionable items go to `@al-implementer` after approval |
 
+**Scope `standards` (6.0.12).** Launched by the factory runner before the final review, once per BCQuality knowledge domain of the change, with a brief that says `scope standards` and names the domain. You execute BCQuality's own review skill for that one domain and return its findings report, nothing else: load `bcquality:al-code-review` with the Skill tool (when the host does not list it, read the `SKILL.md` the brief names and execute it inline, BCQuality's documented route), keep the brief's focused goal so that Entry dispatches the domain skill, use the path-based discovery, read in full every article you put on the worklist, and return only the `### BCQuality-Report (JSON)` block the brief describes. The procedure below, the shared review pipeline, the native checks and the Review-Report do not apply in this scope. Never cite an article you did not read in this run: the runner drops a finding whose reference is not a file of the installed BCQuality.
+
 **Scope `validate` (6.0.0).** Launched by the Conductor or the factory after the final review, with a brief that says `scope: validate`. You do not review code quality. You check the request against what was delivered: read `${CLAUDE_PROJECT_DIR}/claude-plugin/docs/templates/validation-contract.md` now, follow it, and return only its `### Validation-Report (JSON)` block. Do not return a Review-Report in this scope.
 
-The scope comes from the brief (`scope: phase | increment | audit | validate`, or the caller's
+The scope comes from the brief (`scope: phase | increment | audit | validate | standards`, or the caller's
 shape above). The `skill.id` values are report identifiers kept stable for the
 evidence validators; they are not agent names.
 
@@ -44,7 +46,7 @@ The same holds inside BCQuality: its Preparation step (`pwsh .../Build-Knowledge
 its PowerShell retrieval helpers need a shell you do not have. Do not attempt Bash or
 PowerShell: record `provider.index.status: not-attempted` and use the documented
 path-based lookup with bounded `Read`/`Grep`/`Glob` (5.4.0 eval: two denied Bash calls).
-A certified BCQuality review runs outside you, from the Conductor (`certified-review.js`).
+BCQuality's own review skill runs outside you: by domain (`factory.js --step review` from the Conductor or `/aldc:review`, or the factory runner) and, on request, the certified review (`certified-review.js`).
 
 ## Procedure (all scopes)
 
@@ -82,16 +84,23 @@ article of the *BCQuality selection* in `review.bcquality.articles` must be pres
 
 **Final review of a ticketed requirement (5.5.0, parallel).** The brief says `final`. It gives the
 diff of `aldc/<req>` against its base, the file list, every criterion of `tickets/criteria.md`,
-the integration build and test evidence, and the certified BCQuality verdict.
+the integration build and test evidence, and what ran of BCQuality's provider review.
 - Use scope `phase` with `review.phase: {plan: "<req>", number: "final"}`.
 - Your axis is the specification: check each `AC-NN` against the integrated code, and
   report it in `review.criteria` as met, unmet or not evaluated.
 - Also check how the tickets fit together, since each was built without seeing the others:
   duplicated helpers, missing permission entries, and IDs or names that clash.
-- The standards axis is the certified review, and it runs after you. Do not repeat its leaves.
-  In `review.bcquality.articles`, give each selected article `not-applicable`, with the reason
-  "covered by the certified review of the integrated branch". The exception is an article that
-  bears on a criterion: assess that one yourself.
+- The standards axis is BCQuality's own review skill, run outside you. The brief says which case holds:
+  - **By domain, before you** ("BCQuality provider: ... executed ... one isolated step per domain"): record
+    `provider.executed: true`, `provider.execution: "runner-domain-scoped"`, the `skills-run` and the report
+    file the brief names, and do not repeat those reports' findings. A selected article of a domain that ran
+    is `not-applicable` with the reason "covered by the provider review by domain"; give every other selected
+    article its own disposition.
+  - **Certified, after you** ("The certified BCQuality review runs after you"): give each selected article
+    `not-applicable`, with the reason "covered by the certified review of the integrated branch".
+  - **Neither** ("No BCQuality provider review ran", or nothing said): give every selected article its own
+    disposition from the changed code, and mark none as covered by a review that did not run.
+  In every case, assess yourself an article that bears on a criterion.
 
 The Conductor persists your report as `<req>-review-final.json`.
 A partial/failed review never becomes approval; the human gate is always retained.

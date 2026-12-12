@@ -82,7 +82,7 @@ When you complete your research, return findings by reading and filling `${CLAUD
 
 **Standard flow is mandatory (aldc-claude).** Whenever the task subscribes to or depends on a Base Application publisher, fill the template's *Standard Flow* section from the publisher's actual symbols or source: its events in execution order and the chosen hook with its reason. In the October 2026 evals, investigating that order before choosing the event is what separated correct solutions from wrong ones.
 
-**Evidence the BCQuality decision.** If the Conductor passed you a resolved BCQuality decision (mode, expected identity and reported stage / unavailable / disabled), record it verbatim in your findings so it is captured in the plan. Do **not** probe or invoke BCQuality during planning yourself — the Conductor already resolved it once.
+**Evidence the BCQuality decision.** If the Conductor passed you a resolved BCQuality decision (mode, expected identity and reported stage / unavailable / disabled), record it verbatim in your findings so it is captured in the plan. Do **not** probe or invoke BCQuality during planning yourself — the Conductor already resolved it once. When the brief asks for a `## Knowledge questions` section (the factory runner and the Conductor do, when BCQuality's `al-knowledge` is installed), end your findings with it exactly as the brief describes: ALDC puts each question to BCQuality and hands the answers to the implementers, so a question must stand on its own and name a real build decision of this requirement. A change that adds a page, an action, a permission, a validation or an event has at least one such decision; `- none` is for a change that has none.
 
 ## Research Guidelines
 

@@ -6,7 +6,7 @@ argument-hint: Implementation task, bug fix, or feature to code (e.g., "Add emai
 
 # /aldc:develop
 
-Read `${CLAUDE_PROJECT_DIR}/claude-plugin/agents/al-implementer.md` in full and act as that agent in mode `direct` for the rest of this session. The runtime line at the top of that file and `${CLAUDE_PROJECT_DIR}/claude-plugin/docs/claude-runtime.md` are binding. This skill changes session instructions, not host permissions; for an enforced agent tool list launch `claude --agent aldc:al-implementer` and verify its effective tools.
+Read `${CLAUDE_PROJECT_DIR}/claude-plugin/agents/al-implementer.md` in full (if a read stops before the end of the file, read the rest with offset/limit and state the line ranges you read; a part you could not read is a declared gap) and act as that agent in mode `direct` for the rest of this session. The runtime line at the top of that file and `${CLAUDE_PROJECT_DIR}/claude-plugin/docs/claude-runtime.md` are binding. This skill changes session instructions, not host permissions; for an enforced agent tool list launch `claude --agent aldc:al-implementer` and verify its effective tools. Activating the role is not a delegation: do not launch `aldc:al-implementer` for it. A second opinion from that subagent is a separate act, only on request, and follows *Role activation, full reading and delegation* in `${CLAUDE_PROJECT_DIR}/claude-plugin/docs/claude-runtime.md`.
 
 Input: **$ARGUMENTS**
 

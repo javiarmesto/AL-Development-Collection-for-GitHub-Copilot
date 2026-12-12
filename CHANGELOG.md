@@ -1,5 +1,56 @@
 # ALDC Changelog
 
+## [Claude Code plugin 6.0.13] - 2026-12-12
+
+BCQuality's findings reach the correction, security and privacy are reviewed, and the interactive roles find the plugin on Copilot CLI. A complete run on Windows with 6.0.12 (Copilot CLI, GitHub's models, 43 steps, 1167 seconds, 3.52 USD) executed both BCQuality steps for the first time on that host, and showed three gaps: its two minor style findings (a tooltip with a run of spaces, an indentation) were left in the delivered code because they were at medium confidence; the limit of four domains left security and privacy out, while `web-services` took a place and found nothing to review; and a correction that the next review contradicted had no second chance. Offline, Copilot CLI also showed that the interactive Conductor and `/aldc:review` could not run their BCQuality steps there: that CLI does not expand `${CLAUDE_PLUGIN_ROOT}`. Every change below applies to both hosts (Claude Code and Copilot CLI) and to both modes (the factory and the interactive roles). `aldc` and `aldc-extras` move to 6.0.13.
+
+### Changed
+- **A BCQuality minor finding at medium confidence joins the correction when it says where and how.** Until now only minor findings at high confidence did. A minor finding at medium confidence now joins too when it has a file location and a `fix-hint` or `suggested-code`. The `--step review` output marks each finding that a correction takes with `fix: true` and carries its `fix-hint` and `suggested-code`. The Conductor's correction, `/aldc:review` and the direct developer (`/aldc:develop`) follow the same rule.
+- **Security and privacy first, and five domains.** The review by domain takes security and privacy first whenever the change matches them (`"priority"` in `crew.json`), then the other matching domains by number of articles, up to five (four until now). A domain whose skill finds nothing to review (`not-applicable`, `no-knowledge`) gives its place to the next matching domain, once; the report records it as `replaces`.
+- **A finding that the review repeats gets a second correction.** When the review after the correction of minor findings repeats one of the corrected findings (same file, and the same id or lines at most ten apart), the runner makes one second correction and one more review; after that, what is left is reported. The interactive Conductor (new paragraph "Correction of minor findings") and the direct developer follow the same rule.
+- **The step finds its host.** `factory.js --step` and the factory run on Copilot CLI with no `--host`, because that CLI sets `COPILOT_CLI` in its agents' shell. `ALDC_FACTORY_HOST` and `--host` still override it. The Conductor and `/aldc:review` no longer say "add `--host copilot`".
+
+### Fixed
+- **On Copilot CLI, the interactive roles did not know where the plugin is.** Copilot CLI does not expand `${CLAUDE_PLUGIN_ROOT}` in an agent's or a skill's text (21 literal occurrences reached the Conductor's model, 2 the review skill's) and does not set it in the agent's shell, so `node "${CLAUDE_PLUGIN_ROOT}/tools/factory/factory.js" --step …` could not run. Under Copilot CLI, the plugin's session hook now gives the main session the plugin's real folder, and its subagent hook gives it to every ALDC subagent, at launch or at start. Claude Code is unchanged: it expands the variable itself.
+
+### What changes for you
+- Nothing to configure. `crew.json` now reads `"bcquality": { "questions": 3, "domains": 5, "priority": ["security", "privacy"] }`; `"priority": []` keeps the plain order by articles, a lower `"domains"` saves cost (about 0.4 USD per domain).
+- Update on Claude Code: `claude plugin marketplace update aldc-marketplace`, then `claude plugin update aldc@aldc-marketplace`, and open a new session.
+- Update on Copilot CLI: `copilot plugin update aldc` (or install again from `javiarmesto/ALDC-AL-Development-Collection:claude-plugin`), and open a new session.
+- The guide is in [BCQuality by phase](docs/bcquality.md#bcquality-by-phase): which phase calls which skill, in the factory and in the interactive roles, and what happens to each finding.
+
+### Measured
+- **Windows, Copilot CLI, GitHub's models, plugin 6.0.12, BCQuality 1.11.0, a new project** (the reason for this release): finished, 43 steps, 1167 seconds, 3.52 USD. Three `al-knowledge` consultations of 50 to 60 seconds (two kept, five and one references; one `no-knowledge`). Review by domain: `ui`, `performance` and `style` completed, `web-services` not applicable; `al-style-review` left two minor findings at medium confidence, each with a location and a `fix-hint`, which were reported and not corrected; security and privacy were left out by the limit. Final review `APPROVED_WITH_RECOMMENDATIONS`. With 6.0.13's rule both findings are marked `fix: true` (checked against that run's report).
+- **Claude Code, a real model (Sonnet), `--step review` on the code that run delivered**, with 6.0.13's priority and four places: security and privacy ran first and completed, then `ui` and `performance`, no finding, 42 seconds, 1.73 USD. That order pushed `style`, the one domain with findings to fix, out of the four places; the default is five since then. The run with five places has not been made with a real model.
+- **Copilot CLI 1.0.124, offline, Linux**: `COPILOT_CLI=1` is set in an agent's shell; `${CLAUDE_PLUGIN_ROOT}` reaches the model unexpanded in the Conductor's and the review skill's text and is not set in the shell. After the fix, the plugin's folder reaches the main session's first request and a delegated ALDC subagent (the opt-in live test checks both).
+- The suite (`npm test`) passes, with new tests for the medium-confidence rule, the second correction, the domain order and the replacement, the host detection and the Copilot CLI note.
+- **Not measured:** a complete run with 6.0.13 on either host; the review with five domains, a replacement and a second correction with a real model (offline tests only); the interactive Conductor, `/aldc:review` and `/aldc:develop` on Copilot CLI with GitHub's models; `COPILOT_CLI` on Windows (measured on Linux); `/aldc:audit` (unchanged); `al runtests` as the test command.
+
+### En castellano
+
+Los hallazgos de BCQuality llegan a la corrección, seguridad y privacidad se revisan, y los roles interactivos encuentran el plugin en Copilot CLI. Una ejecución completa en Windows con la 6.0.12 (Copilot CLI, modelos de GitHub, 43 pasos, 1167 segundos, 3,52 USD) ejecutó por primera vez en ese anfitrión los dos pasos de BCQuality y dejó ver tres huecos: sus dos hallazgos menores de estilo (un tooltip con espacios de más y una sangría) quedaron en el código entregado por tener confianza media; el límite de cuatro dominios dejó fuera seguridad y privacidad, mientras `web-services` ocupaba un sitio sin nada que revisar; y una corrección que la revisión siguiente contradecía no tenía segunda oportunidad. Sin conexión, Copilot CLI mostró además que el Conductor interactivo y `/aldc:review` no podían lanzar allí sus pasos de BCQuality, porque esa CLI no expande `${CLAUDE_PLUGIN_ROOT}`. Todos los cambios valen para los dos anfitriones (Claude Code y Copilot CLI) y los dos modos (la fábrica y los roles interactivos). `aldc` y `aldc-extras` pasan a la 6.0.13.
+
+**Cambiado**
+- **Un hallazgo menor de BCQuality con confianza media entra en la corrección si dice dónde y cómo**: con ubicación y `fix-hint` o `suggested-code`. La salida de `--step review` marca con `fix: true` lo que entra en la corrección. El Conductor, `/aldc:review` y el desarrollo directo (`/aldc:develop`) siguen la misma regla.
+- **Seguridad y privacidad primero, y cinco dominios.** La revisión por dominio empieza por seguridad y privacidad cuando el cambio las toca, y sigue por el resto hasta cinco (antes cuatro). Un dominio que no tiene nada que revisar cede su sitio al siguiente, una vez.
+- **Un hallazgo que la revisión repite tiene una segunda corrección**, y una revisión más; lo que quede después se informa.
+- **El paso encuentra su anfitrión.** En Copilot CLI ya no hace falta `--host copilot`.
+
+**Corregido**
+- **En Copilot CLI los roles interactivos no sabían dónde está el plugin.** Esa CLI no expande `${CLAUDE_PLUGIN_ROOT}` ni lo define en la consola del agente. Ahora los hooks del plugin dan su carpeta real a la sesión principal y a cada subagente de ALDC. En Claude Code no cambia nada.
+
+**Qué cambia para ti**
+- No hay nada que configurar. `crew.json` pasa a `"domains": 5, "priority": ["security", "privacy"]`; `"priority": []` mantiene el orden por artículos y un `"domains"` menor ahorra coste (unos 0,4 USD por dominio).
+- Para actualizar en Claude Code: `claude plugin marketplace update aldc-marketplace` y `claude plugin update aldc@aldc-marketplace`. En Copilot CLI: `copilot plugin update aldc`. Después, una sesión nueva.
+- La guía está en [BCQuality by phase](docs/bcquality.md#bcquality-by-phase).
+
+**Medido**
+- En Windows con la 6.0.12 y los modelos de GitHub, la ejecución completa descrita arriba: los dos hallazgos que quedaron sin corregir quedan marcados `fix: true` con la regla de la 6.0.13 (comprobado sobre su informe).
+- En Claude Code con un modelo real (Sonnet), `--step review` sobre ese mismo código con cuatro sitios: seguridad y privacidad primero, sin hallazgos, 42 segundos, 1,73 USD. Ese orden dejó fuera `style`, el único dominio con algo que corregir; por eso el valor por defecto pasa a cinco. Con cinco sitios no se ha ejecutado aún con un modelo real.
+- Con Copilot CLI sin conexión (Linux), la carpeta del plugin llega a la sesión principal y a un subagente delegado.
+- La batería de pruebas (`npm test`) pasa.
+- **Sin medir:** una ejecución completa con la 6.0.13 en cualquiera de los dos anfitriones; los cinco dominios, una sustitución y una segunda corrección con un modelo real; los roles interactivos en Copilot CLI con modelos de GitHub; `COPILOT_CLI` en Windows; `al runtests`.
+
 ## [Claude Code plugin 6.0.12] - 2026-12-12
 
 The factory calls BCQuality's skills itself. Two complete runs on Windows (6.0.10 and 6.0.11, Copilot CLI) finished with BCQuality selected by keyword and `provider.executed: false`, `skills-run: []`: the contracts told a role to load the skills "when feasible", and no role did. The interactive roles had the same gap in Claude Code: the Conductor called no BCQuality skill unless the certified review ran. `aldc` and `aldc-extras` move to 6.0.12.

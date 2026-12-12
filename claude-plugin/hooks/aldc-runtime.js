@@ -104,6 +104,15 @@ const toolFile = (input) => String(input?.file_path ?? input?.path ?? '');
 const toolText = (input) => String(input?.content ?? input?.file_text ?? input?.new_string ?? input?.new_str ?? (input?.edits || []).map((e) => e.new_string).join('\n'));
 /** The agent a delegation names, under either host. */
 const agentType = (input) => input?.subagent_type ?? input?.agent_type;
+/** 6.0.13: Claude Code expands ${CLAUDE_PLUGIN_ROOT} in agent and skill text; Copilot CLI (checked with 1.0.124)
+ *  expands it in neither and does not set it in its agents' shell, so a command such as
+ *  node "${CLAUDE_PLUGIN_ROOT}/tools/factory/factory.js" found no file there. Under Copilot CLI the hooks give the
+ *  model the path; elsewhere this is empty. */
+function pluginRootNote(env = process.env, root = path.resolve(__dirname, '..')) {
+  if (!env.COPILOT_CLI) return '';
+  return `ALDC on Copilot CLI: this host does not expand \`\${CLAUDE_PLUGIN_ROOT}\` in ALDC's agent and skill instructions, and that variable is not set in your shell. Read it as ${root} and write that path in every command, for example node "${path.join(root, 'tools', 'factory', 'factory.js')}".`;
+}
+
 /** Copilot CLI reads a hook's context from additionalContext at the top level; Claude Code from hookSpecificOutput. */
 const forHost = (out) => (process.env.COPILOT_CLI && out?.hookSpecificOutput?.additionalContext
   ? { ...out, additionalContext: out.hookSpecificOutput.additionalContext } : out);
@@ -307,4 +316,4 @@ function enabledPluginIds(name, cwd = process.cwd()) {
   }).map(([id]) => id);
 }
 
-module.exports = { testRunner, readState, writeState, bcqualityDisabled, bcqualityDisabledLeaves, bcqualitySetting, bcqualityRoot, bcqualityBeside, bcqualityProvenance, bcqualitySkill, bcqualityArticles, bcqualitySelection, alSource, briefFiles, pluginInstalled, enabledPluginIds, configDir, PLUGIN_ROOT, autonomy, plansRoot, bcqualityInstalled, rulesBrief, sessionFile, readStdin, toolFile, toolText, agentType, forHost, yamlValue, read };
+module.exports = { pluginRootNote, testRunner, readState, writeState, bcqualityDisabled, bcqualityDisabledLeaves, bcqualitySetting, bcqualityRoot, bcqualityBeside, bcqualityProvenance, bcqualitySkill, bcqualityArticles, bcqualitySelection, alSource, briefFiles, pluginInstalled, enabledPluginIds, configDir, PLUGIN_ROOT, autonomy, plansRoot, bcqualityInstalled, rulesBrief, sessionFile, readStdin, toolFile, toolText, agentType, forHost, yamlValue, read };

@@ -10,6 +10,57 @@ opt-in. No provider is installed or invoked simply by declaring it in `aldc.yaml
 | `external-multiroot` | External folder configured by `home` | `entryPoint`, default `skills/entry.md` | Full native A–G |
 | Either with `enabled: false` | None read | No probe or invocation | Full native A–G |
 
+## BCQuality by phase
+
+The Claude Code edition (`claude-plugin/`, 6.0.12 and later) calls BCQuality's skills itself
+at two points of a requirement, on Claude Code and on GitHub Copilot CLI, in the unattended
+factory and in the interactive roles. Each call is an isolated subsession started by
+`factory.js`, not a skill that the calling agent loads.
+
+| Phase | BCQuality skill | Factory (`factory.js <req>`) | Interactive |
+|---|---|---|---|
+| Is it installed? | none (no model, no cost) | at the start | Conductor: `factory.js --step probe` |
+| Before the tickets | `al-knowledge`, up to 3 questions | after the research | Conductor: `--step knowledge` |
+| Before the final review | `al-code-review`, once per domain, up to 5 | before the spec review | Conductor and `/aldc:review`: `--step review` |
+| On request | the whole `al-code-review` composition | `--certified` | when the user or the requirement asks |
+
+`/aldc:develop` reaches the review step through `/aldc:review`. The host is detected: Copilot
+CLI sets `COPILOT_CLI` in its agents' shell, and `ALDC_FACTORY_HOST` or `--host` overrides it.
+
+**Which domains.** The plugin's keyword selection gives the knowledge domains of the changed AL
+files, most matching articles first. Security and privacy go first whenever the change matches
+them (6.0.13). A domain whose skill finds nothing to review (`not-applicable`, `no-knowledge`)
+gives its place to the next matching domain, once. The domains left out are listed in
+`<req>-bcquality-review.json` and in the final report.
+
+**What happens to a finding.**
+
+| Finding | What is done |
+|---|---|
+| Blocker or major | Gates the final review: one correction, then the review again |
+| Minor at high confidence | Joins the correction of minor findings |
+| Minor at medium confidence with a location and a `fix-hint` or `suggested-code` | Joins the correction of minor findings (6.0.13) |
+| Any other | Reported, with its article |
+| Cites an article the installed BCQuality does not have | Dropped and counted |
+
+Findings that join the correction are marked `fix: true` in the step's output. When the review
+after the correction repeats one of them (same file, and the same id or lines at most ten
+apart), there is one second correction and one more review; what is left is reported.
+
+**Settings.**
+
+| Setting | Effect |
+|---|---|
+| `"bcquality": { "questions": 3, "domains": 5, "priority": ["security", "privacy"] }` in `crew.json` | The limits; `"domains": 0` turns the review by domain off, `"priority": []` keeps the plain order |
+| `--bcquality off` (factory) | Both steps off for that run |
+| `external.bcquality.enabled: false` in `aldc.yaml` | No BCQuality step anywhere |
+| `--minor report` (factory) | Minor findings are only listed, never corrected |
+
+**Cost.** Measured with a real model (Sonnet) on Claude Code: about 0.3 USD per knowledge
+question and about 0.4 USD per review domain, the domains in parallel (some 40 to 60 seconds
+in all). With GitHub's models on Copilot CLI, a complete factory run on Windows with three
+questions and four domains cost 3.52 USD in all.
+
 ## Plugin configuration
 
 Merge this small block into the **project's** configuration, preserving other

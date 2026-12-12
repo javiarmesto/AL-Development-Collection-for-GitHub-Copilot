@@ -160,6 +160,32 @@ function minorFindings(report) {
     .filter((f) => { const key = f.id || f.message || JSON.stringify(f); if (seen.has(key)) return false; seen.add(key); return true; });
 }
 
+/** 6.0.13: a minor BCQuality finding the runner may send to a correction. Confidence high, or medium with a
+ * location and a fix (suggested code or a fix hint). On Windows (cronus-042, 6.0.12) two medium-confidence
+ * style findings with a location and a fix were only reported, and the delivered tooltip kept a run of
+ * seventeen spaces. Low confidence, and anything without a location, stays a recommendation. */
+function fixable(f) {
+  if (!f || String(f.severity || '').toLowerCase() !== 'minor' || f.actionable === false || !(f.message || f.title)) return false;
+  const c = String(f.confidence || '').toLowerCase();
+  return c === 'high' || (c === 'medium' && !!f.location?.file && !!(f['suggested-code'] || f['fix-hint']));
+}
+
+/** 6.0.13: whether a finding of a re-review is one already sent to a correction: the same file, and the same
+ * id or lines at most ten apart (either finding without a line counts as the same place). */
+function sameFinding(a, b) {
+  const file = (x) => String(x?.location?.file || '').replace(/\\/g, '/').split('/').pop().toLowerCase();
+  if (!file(a) || file(a) !== file(b)) return false;
+  if (a.id && b.id && a.id === b.id) return true;
+  const la = +a.location?.line || 0, lb = +b.location?.line || 0;
+  return !la || !lb || Math.abs(la - lb) <= 10;
+}
+
+/** 6.0.13: the host a lone step runs on. Copilot CLI sets COPILOT_CLI in the shell of its agents (checked
+ * with 1.0.124), so the Conductor and /aldc:review need no --host there. */
+function defaultHost(env = process.env) {
+  return env.ALDC_FACTORY_HOST || (env.COPILOT_CLI ? 'copilot' : 'claude');
+}
+
 /** The last fenced JSON block of an answer that parses and that `accept` takes; null when there is none. */
 function lastJson(text, accept = () => true) {
   const blocks = [...String(text || '').matchAll(/^[ \t]*```[a-z]*[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*```[ \t]*$/gm)].map((m) => m[1]);
@@ -457,7 +483,7 @@ async function bcqKnowledge({ req, dir, project, bcq, limits = { questions: 3 },
  * composition: that stays the certified review, on request, and when one is configured this step
  * leaves the provider to it. Returns the findings the correction loop may use.
  */
-async function bcqReview({ req, dir, project, bcq, limits = { domains: 4 }, role = true, certified = false, files, evidence = '', ask, note, by = 'the factory runner', out = null }) {
+async function bcqReview({ req, dir, project, bcq, limits = { domains: 5, priority: ['security', 'privacy'] }, role = true, certified = false, files, evidence = '', ask, note, by = 'the factory runner', out = null }) {
   const none = { findings: [], provider: null };
   if (bcq === undefined) return none;
   const skip = (reason) => { note('bcquality', { phase: 'review', result: 'not-run', reason }); return none; };
@@ -468,15 +494,32 @@ async function bcqReview({ req, dir, project, bcq, limits = { domains: 4 }, role
   const al = files.filter((f) => /\.al$/i.test(f) && fs.existsSync(path.join(project, f)));
   if (!al.length) return skip('no AL file changed');
   if (bcq.runtime === false) return skip('the plugin runtime that selects the domains of a change is not beside this copy of the runner');
-  const matched = bcq.select(al).filter((d) => bcq.leaf(d.domain));
+  // 6.0.13: the domains in bcquality.priority (security, privacy) come first when the change matches them;
+  // the rest follow by number of matching articles. On Windows and on Claude the keyword order left both out,
+  // and with four places they pushed style out, the one domain with findings to fix on Windows: five places.
+  const priority = (Array.isArray(limits.priority) ? limits.priority : ['security', 'privacy']).map((d) => String(d).toLowerCase());
+  const rank = (d) => { const i = priority.indexOf(d.domain); return i === -1 ? priority.length : i; };
+  const matched = bcq.select(al).filter((d) => bcq.leaf(d.domain)).map((d, i) => ({ ...d, i })).sort((a, b) => rank(a) - rank(b) || a.i - b.i).map(({ i, ...d }) => d);
   const picked = matched.slice(0, limits.domains);
   if (!picked.length) return skip('no BCQuality review domain matched the changed files');
   out = out || path.join(dir, `${req}-bcquality-review.json`);
   const head = (spawnSync('git', ['rev-parse', 'HEAD'], { cwd: project, encoding: 'utf8' }).stdout || '').trim();
   const version = bcVersion(project);
-  const settled = await Promise.allSettled(picked.map((d) => ask('standards', { prompt: P.standards(req, d.domain, bcq, al, evidence, version), detail: { domain: d.domain } })));
-  const stop = settled.find((x) => x.status === 'rejected' && x.reason instanceof Blocked);
+  const runAll = (list) => Promise.allSettled(list.map((d) => ask('standards', { prompt: P.standards(req, d.domain, bcq, al, evidence, version), detail: { domain: d.domain, ...(d.replaces ? { replaces: d.replaces } : {}) } })));
+  const settled = await runAll(picked);
+  let stop = settled.find((x) => x.status === 'rejected' && x.reason instanceof Blocked);
   if (stop) throw stop.reason;
+  // 6.0.13: a domain whose skill found nothing in the change to review gives its place to the next one
+  // that matched, once (web-services took a place on Windows for a change with no web service).
+  const answer = (x) => (x.status === 'fulfilled' && x.value.ok ? titledBlock(x.value.text, 'BCQuality-Report', (v) => v && v.report) || lastJson(x.value.text, (v) => v.report) : null);
+  const idle = picked.filter((d, i) => ['not-applicable', 'no-knowledge'].includes(answer(settled[i])?.report?.outcome));
+  const more = matched.slice(picked.length, picked.length + idle.length).map((d, i) => ({ ...d, replaces: idle[i].domain }));
+  if (more.length) {
+    const extra = await runAll(more);
+    stop = extra.find((x) => x.status === 'rejected' && x.reason instanceof Blocked);
+    if (stop) throw stop.reason;
+    picked.push(...more); settled.push(...extra);
+  }
   const domains = []; const findings = []; const reports = []; const rejected = [];
   picked.forEach((d, i) => {
     const res = settled[i].status === 'fulfilled' ? settled[i].value : { ok: false, text: '', error: settled[i].reason?.message };
@@ -485,7 +528,7 @@ async function bcqReview({ req, dir, project, bcq, limits = { domains: 4 }, role
     const skill = r?.skill?.id || null;
     // Entry's own record (no-match, failed) has no findings; a failed report's findings are not reliable (DO).
     const usable = !!r && skill !== 'entry' && ['completed', 'partial'].includes(r.outcome) && Array.isArray(r.findings);
-    const row = { domain: d.domain, articles: d.articles, skill, outcome: !res.ok ? 'failed' : r ? r.outcome || null : 'unreadable',
+    const row = { domain: d.domain, articles: d.articles, ...(d.replaces ? { replaces: d.replaces } : {}), ...(priority.includes(d.domain) ? { priority: true } : {}), skill, outcome: !res.ok ? 'failed' : r ? r.outcome || null : 'unreadable',
       ...(!res.ok ? { reason: clip(res.error, 200) || 'the step failed' } : !r ? { reason: 'no BCQuality-Report JSON in the answer' } : r['outcome-reason'] && !usable ? { reason: clip(r['outcome-reason'], 300) } : {}),
       route: parsed?.invocation?.route || null, index: parsed?.invocation?.index ? clip(parsed.invocation.index, 120) : null, articlesRead: (parsed?.invocation?.articlesRead || []).length, findings: 0 };
     if (usable) {
@@ -502,11 +545,11 @@ async function bcqReview({ req, dir, project, bcq, limits = { domains: 4 }, role
   const ran = domains.filter((x) => ['completed', 'partial', 'no-knowledge', 'not-applicable'].includes(x.outcome) && x.skill && x.skill !== 'entry');
   const counts = Object.fromEntries(['blocker', 'major', 'minor', 'info'].map((k) => [k, findings.filter((f) => String(f.severity).toLowerCase() === k).length]));
   fs.writeFileSync(out, JSON.stringify({ requirement: req, commit: head, provider: { name: 'bcquality', root: bcq.root.split(path.sep).join('/'), version: bcq.version, executed: ran.length > 0, execution: 'runner-domain-scoped',
-    note: `BCQuality's review skill, run by ${by} with one isolated step per knowledge domain of the change (${picked.length} of the ${matched.length} that matched). It is not the whole al-code-review composition: the certified review, on request, runs that.` },
-    'skills-run': ran.map((x) => x.skill), domains, 'not-run': matched.slice(limits.domains).map((d) => ({ domain: d.domain, articles: d.articles, reason: `over the limit of ${limits.domains} domains (crew bcquality.domains)` })),
+    note: `BCQuality's review skill, run by ${by} with one isolated step per knowledge domain of the change (${picked.length} of the ${matched.length} that matched; ${priority.join(' and ')} first when they match${more.length ? `; ${more.length} in place of a domain that did not apply` : ''}). It is not the whole al-code-review composition: the certified review, on request, runs that.` },
+    'skills-run': ran.map((x) => x.skill), domains, 'not-run': matched.slice(picked.length).map((d) => ({ domain: d.domain, articles: d.articles, reason: `over the limit of ${limits.domains} domains (crew bcquality.domains)` })),
     counts, findings, rejected, 'sub-results': reports }, null, 2) + '\n');
   note('bcquality', { phase: 'review', result: ran.length ? 'executed' : 'failed', execution: 'runner-domain-scoped', 'skills-run': ran.map((x) => x.skill), domains: Object.fromEntries(domains.map((x) => [x.domain, x.outcome])), findings: counts,
-    ...(rejected.length ? { rejected: rejected.length } : {}), ...(matched.length > picked.length ? { 'not-run': matched.slice(limits.domains).map((d) => d.domain) } : {}), file: path.basename(out) });
+    ...(rejected.length ? { rejected: rejected.length } : {}), ...(more.length ? { replaced: Object.fromEntries(more.map((d) => [d.replaces, d.domain])) } : {}), ...(matched.length > picked.length ? { 'not-run': matched.slice(picked.length).map((d) => d.domain) } : {}), file: path.basename(out) });
   return { findings, provider: ran.length ? { skills: ran.map((x) => x.skill), file: out, sent: [] } : null };
 }
 
@@ -523,7 +566,7 @@ async function bcqStep(opts) {
   const crew = opts.crew || JSON.parse(read(path.join(__dirname, 'crew.json')));
   const host = opts.host;
   const bcq = typeof opts.bcquality === 'function' ? opts.bcquality() : opts.bcquality;
-  const limits = { questions: 3, domains: 4, ...(crew.bcquality || {}), ...(opts.limits || {}) };
+  const limits = { questions: 3, domains: 5, priority: ['security', 'privacy'], ...(crew.bcquality || {}), ...(opts.limits || {}) };
   const dir = path.join(plansRoot(project), req);
   // What an agent writes down as its BCQuality decision: what is installed, read by code. No model,
   // no cost, no log. A real Conductor run took "no bcquality block in aldc.yaml" for "not configured",
@@ -572,9 +615,10 @@ async function bcqStep(opts) {
     const evidence = diff ? [`Diff against the base ${String(base).slice(0, 12)}${diff.length > 60000 ? ' (first 60000 characters; read the files for the rest)' : ''} (you have no shell):`, '', diff.slice(0, 60000)].join('\n') : '';
     const r = await bcqReview({ req, dir, project, bcq, limits, role: !!crew.roles.standards, certified: !!opts.certified, files, evidence, ask, note, by, out: opts.out ? path.resolve(project, opts.out) : null });
     const n = run.steps.filter((x) => x.kind === 'bcquality').at(-1) || {};
-    const brief = (x) => ({ id: x.id || null, severity: x.severity, confidence: x.confidence || null, message: clip(x.message || x.title, 300), file: x.location?.file || null, line: x.location?.line || null, skill: x['from-sub-skill'] || null });
+    // 6.0.13: fix true marks what a correction takes (gating findings, and minor ones that fixable() accepts).
+    const brief = (x) => ({ id: x.id || null, severity: x.severity, confidence: x.confidence || null, fix: /^(blocker|major)$/i.test(String(x.severity)) || fixable(x), message: clip(x.message || x.title, 300), file: x.location?.file || null, line: x.location?.line || null, skill: x['from-sub-skill'] || null, ...(x['fix-hint'] ? { 'fix-hint': clip(x['fix-hint'], 300) } : {}), ...(x['suggested-code'] ? { 'suggested-code': clip(String(x['suggested-code']), 600) } : {}) });
     result = n.result === 'not-run' ? { result: 'not-run', reason: n.reason }
-      : { result: n.result || 'failed', execution: n.execution, 'skills-run': n['skills-run'] || [], domains: n.domains || {}, ...(n['not-run'] ? { 'not-run': n['not-run'] } : {}), counts: n.findings || {}, ...(n.rejected ? { rejected: n.rejected } : {}),
+      : { result: n.result || 'failed', execution: n.execution, 'skills-run': n['skills-run'] || [], domains: n.domains || {}, ...(n['not-run'] ? { 'not-run': n['not-run'] } : {}), ...(n.replaced ? { replaced: n.replaced } : {}), counts: n.findings || {}, ...(n.rejected ? { rejected: n.rejected } : {}),
         file: r.provider?.file || (n.file ? path.join(dir, n.file) : null), gating: r.findings.filter((x) => /^(blocker|major)$/i.test(String(x.severity))).map(brief), other: r.findings.filter((x) => !/^(blocker|major)$/i.test(String(x.severity))).map(brief) };
   } else throw new Error(`unknown step ${which}: probe, knowledge or review`);
   run.cost = +run.steps.reduce((t, x) => t + (x.cost || 0), 0).toFixed(4);
@@ -635,7 +679,7 @@ async function runFactory(opts) {
   const fixMinor = !/^(report|off|none|no)$/i.test(String(opts.minor ?? crew.minor ?? 'fix').trim());
   // 6.0.12: BCQuality as the caller resolved it (the CLI does); undefined leaves both BCQuality steps out.
   const bcq = typeof opts.bcquality === 'function' ? opts.bcquality() : opts.bcquality;
-  const limits = { questions: 3, domains: 4, ...(crew.bcquality || {}) };
+  const limits = { questions: 3, domains: 5, priority: ['security', 'privacy'], ...(crew.bcquality || {}) };
   const dir = path.join(plansRoot(project), req);
   const logFile = path.join(dir, 'factory-run.json');
   const history = JSON.parse(read(logFile) || '{"runs":[]}');
@@ -966,11 +1010,14 @@ async function runFactory(opts) {
       return [`Evidence from the runner (you have no shell): build ${said('verify')}; tests ${said('test')}. Treat not-run as not-run.`,
         `Diff against the base ${String(from).slice(0, 12)}${cut ? ' (first 60000 characters; read the files for the rest)' : ''}:`, '', diff.slice(0, 60000) || '(empty)'].join('\n');
     };
-    // One correction for gating findings and, since 6.0.11, one for minor ones: three reviews at most.
-    const corrected = { gating: false, minor: false };
+    // One correction for gating findings and, since 6.0.11, one for minor ones; since 6.0.13 a second one for
+    // minor findings when the re-review repeats one already sent. Four reviews at most.
+    const corrected = { gating: false, minor: 0 };
+    const sentMinor = [];
     // 5a. BCQuality provider review (6.0.12), once, on the integrated code. Its findings join the
     // correction loop below: blocker and major ones gate, minor ones go to the correction of minor
-    // findings only at high confidence, and the rest are reported.
+    // findings when fixable() takes them (6.0.13: medium confidence with a location and a fix too), and
+    // the rest are reported.
     const std = await standards(changed(), reviewEvidence(base));
     let stdLeft = std.findings;
     const sev = (f) => String(f.severity || '').toLowerCase();
@@ -982,17 +1029,19 @@ async function runFactory(opts) {
       fs.writeFileSync(finalFile, JSON.stringify(report, null, 2) + '\n');
       const sg = stdLeft.filter((f) => ['blocker', 'major'].includes(sev(f)));
       const g = [...gating(report), ...sg];
-      const sm = g.length ? [] : stdLeft.filter((f) => sev(f) === 'minor' && String(f.confidence || '').toLowerCase() === 'high' && f.actionable !== false && (f.message || f.title));
+      const sm = g.length ? [] : stdLeft.filter(fixable);
       const m = g.length ? [] : [...minorFindings(report), ...sm];
+      const repeated = corrected.minor ? m.filter((f) => sentMinor.some((x) => sameFinding(x, f))) : [];
       // A correction of minor findings costs an integrator and one more review: it is skipped when the
       // run could not also pay for what follows (validation, report), so it never blocks a run on a cap.
       const last = run.steps.filter((x) => x.kind === 'role' && x.role === 'spec-reviewer').at(-1) || {};
-      const why = !m.length ? null : !fixMinor ? 'turned off (minor: report)' : corrected.minor ? 'one correction already made' :
+      const why = !m.length ? null : !fixMinor ? 'turned off (minor: report)' : corrected.minor >= 2 ? 'two corrections already made' :
+        corrected.minor && !repeated.length ? 'one correction already made, and the review repeats none of its findings' :
         caps.budgetUsd - spent() - reserved < 3 * (last.cost || 0) ? 'not enough of the run budget left' :
         caps.hours * 3600e3 - (Date.now() - started) < 3000 * (last.seconds || 0) ? 'not enough of the run time left' : null;
       // 6.0.8: the log names what gated; the report file is overwritten by the next attempt.
       note('review', { axis: 'spec', verdict: (report.review || report['Review-Report']?.review || {}).verdict || null, gating: g.length, ...(g.length ? { findings: g.map((f) => ({ id: f.id || null, severity: f.severity || null, message: clip(f.message || f.title || '', 300) })) } : {}),
-        ...(m.length ? { minor: m.map((f) => f.id || clip(f.message || f.title, 80)), minorCorrection: why ? `not made: ${why}` : 'sent to the integration step' } : {}), ...(sg.length || sm.length ? { fromBcquality: sg.length + sm.length } : {}) });
+        ...(m.length ? { minor: m.map((f) => f.id || clip(f.message || f.title, 80)), minorCorrection: why ? `not made: ${why}` : corrected.minor ? `second correction: the review repeats ${repeated.length} finding(s) of the first` : 'sent to the integration step' } : {}), ...(sg.length || sm.length ? { fromBcquality: sg.length + sm.length } : {}) });
       if (g.length) {
         if (corrected.gating) throw new Blocked(`the final review still has ${g.length} gating finding(s) after one correction`);
         corrected.gating = true;
@@ -1003,7 +1052,8 @@ async function runFactory(opts) {
         continue;
       }
       if (!m.length || why) break;
-      corrected.minor = true;
+      corrected.minor++;
+      sentMinor.push(...m);
       if (sm.length) sent(sm);
       const before = shipping();
       await step('integrator', { prompt: P.minor(req, m) });
@@ -1108,7 +1158,7 @@ const hosts = () => fs.readdirSync(path.join(__dirname, 'hosts')).filter((f) => 
 async function main(argv) {
   const args = argv.slice(2);
   const opt = (name, d) => { const i = args.indexOf(name); if (i === -1) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
-  const project = opt('--project', '.'), hostName = opt('--host', process.env.ALDC_FACTORY_HOST || 'claude'), crewFile = opt('--crew');
+  const project = opt('--project', '.'), hostName = opt('--host', defaultHost()), crewFile = opt('--crew');
   const budget = opt('--budget'), hours = opt('--hours'), parallel = opt('--parallel'), minor = opt('--minor'), bcquality = opt('--bcquality');
   const verify = opt('--verify'), test = opt('--test'), certified = opt('--certified'), request = opt('--request');
   const only = opt('--step'), base = opt('--base'), files = opt('--files'), out = opt('--out'), minutes = opt('--minutes'), questions = opt('--questions'), domains = opt('--domains');
@@ -1141,4 +1191,4 @@ async function main(argv) {
 }
 
 if (require.main === module) main(process.argv).then((code) => { process.exitCode = code; });
-module.exports = { signoff, clip, firstError, nativePaths, certifiedSpend, certifiedCommand, runFactory, sharedEntries, sharedSection, sharedFrom, declaredName, cannotRun, findVerify, verifyCommand, reviewReport, validationReport, gating, minorFindings, lastJson, knowledgeQuestions, knowledgeDomains, bcqProvider, bcqKnowledge, bcqReview, bcqStep, bcVersion, pluginRuntime, Blocked, P, main };
+module.exports = { fixable, sameFinding, defaultHost, signoff, clip, firstError, nativePaths, certifiedSpend, certifiedCommand, runFactory, sharedEntries, sharedSection, sharedFrom, declaredName, cannotRun, findVerify, verifyCommand, reviewReport, validationReport, gating, minorFindings, lastJson, knowledgeQuestions, knowledgeDomains, bcqProvider, bcqKnowledge, bcqReview, bcqStep, bcVersion, pluginRuntime, Blocked, P, main };

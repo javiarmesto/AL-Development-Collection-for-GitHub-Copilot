@@ -5,6 +5,11 @@ Codex and the VSIX. Sources are `scripts/sync-copilot-cli.js`,
 `scripts/copilot-cli-adapter.js` and `scripts/copilot-cli-bootstrap.js`.
 `copilot-cli-plugin/` is generated. Never patch its files directly.
 
+> The Claude Code edition (`claude-plugin/`) also runs on Copilot CLI, with the unattended
+> factory, tickets and BCQuality by phase. Install and run it as described in
+> [On GitHub Copilot CLI](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/claude-plugin/README.md#on-github-copilot-cli-preview);
+> this page covers the `aldc-cli` distribution only.
+
 ## Architecture and format decision
 
 Retain the supported **legacy** manifest. It already describes the CLI-specific

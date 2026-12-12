@@ -128,6 +128,9 @@ collisions with a recoverable backup. The initializer copies the AL rules, seeds
 in `CLAUDE.md`, preserving surrounding project instructions. `--verify` reports
 receipt drift; `--rollback` restores the preceding initialization and refuses to
 overwrite later changes. It installs no software and configures no MCP server.
+When its result has `warnings`, show each one to the user with its files and action
+before applying: they name instruction files that Copilot CLI would load next to this
+plugin, such as files left by the ALDC 5.3.0 collection. The initializer never deletes them.
 
 **Human Review:** confirm the rules are loaded before environment setup.
 

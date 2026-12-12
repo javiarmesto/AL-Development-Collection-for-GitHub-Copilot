@@ -21,6 +21,7 @@ factory and in the interactive roles. Each call is an isolated subsession starte
 |---|---|---|---|
 | Is it installed? | none (no model, no cost) | at the start | Conductor: `factory.js --step probe` |
 | Before the tickets | `al-knowledge`, up to 3 questions | after the research | Conductor: `--step knowledge` |
+| Before the review by domain | none: stray whitespace, fixed by code (6.0.14) | before it, and after each correction | Conductor and `/aldc:develop`: `--step whitespace --fix`; `/aldc:review` lists only |
 | Before the final review | `al-code-review`, once per domain, up to 5 | before the spec review | Conductor and `/aldc:review`: `--step review` |
 | On request | the whole `al-code-review` composition | `--certified` | when the user or the requirement asks |
 
@@ -29,7 +30,10 @@ CLI sets `COPILOT_CLI` in its agents' shell, and `ALDC_FACTORY_HOST` or `--host`
 
 **Which domains.** The plugin's keyword selection gives the knowledge domains of the changed AL
 files, most matching articles first. Security and privacy go first whenever the change matches
-them (6.0.13). A domain whose skill finds nothing to review (`not-applicable`, `no-knowledge`)
+them (6.0.13). Next come the domains that the changed file types point to (6.0.14): a table or
+table extension → `data-modeling`, a permission set → `security`, a report → `reporting`, a query
+→ `query`, an API page → `web-services`, an install or upgrade codeunit → `breaking-changes`. A
+domain whose skill finds nothing to review (`not-applicable`, `no-knowledge`)
 gives its place to the next matching domain, once. The domains left out are listed in
 `<req>-bcquality-review.json` and in the final report.
 
@@ -55,6 +59,7 @@ apart), there is one second correction and one more review; what is left is repo
 | `--bcquality off` (factory) | Both steps off for that run |
 | `external.bcquality.enabled: false` in `aldc.yaml` | No BCQuality step anywhere |
 | `--minor report` (factory) | Minor findings are only listed, never corrected |
+| `"whitespace": "fix"` in `crew.json`, or `--whitespace` | Stray whitespace: `fix` (default), `report` or `off` |
 
 **Cost.** Measured with a real model (Sonnet) on Claude Code: about 0.3 USD per knowledge
 question and about 0.4 USD per review domain, the domains in parallel (some 40 to 60 seconds

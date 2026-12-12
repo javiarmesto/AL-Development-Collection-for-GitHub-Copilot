@@ -4,7 +4,7 @@
   "generator": "maintained claude surface (see claude-plugin-extras/README.md)",
   "sources": {},
   "outputs": {
-    ".claude-plugin/plugin.json": "d874f0878896e3c8e3dbc35c58e983beab58cfb485f32568c1f959ce8a2a4ae5",
+    ".claude-plugin/plugin.json": "dd0ccb0fed462b0617af556e3954663bd72f077cd90e4d9d637f76ea760ff5f4",
     "README.md": "b55b85753d1c7d2562621dda29fa75ecaf17585ee5bfd9de261c31337611c7c2",
     "agents/al-agent-builder.md": "9e4ef2998fe380b522ee7b08e0f06bc9ec013a8672bcb96452753ad3c980c225",
     "agents/al-presales.md": "22b45b45f03613d68ca8cb54a32632e913300751db51f2c0e4a25633c8d14f0b",

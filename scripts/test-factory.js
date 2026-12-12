@@ -1552,3 +1552,91 @@ test('6.0.13: a lone step finds its host: Copilot CLI sets COPILOT_CLI in its ag
   assert.strictEqual(F.defaultHost({ COPILOT_CLI: '1' }), 'copilot');
   assert.strictEqual(F.defaultHost({ COPILOT_CLI: '1', ALDC_FACTORY_HOST: 'fake' }), 'fake');
 });
+
+test('6.0.14: stray whitespace on the added AL lines is found and fixed by code, never inside a quoted name', () => {
+  const { root } = project();
+  const file = path.join(root, 'App', 'src', 'Cue.Table.al');
+  fs.writeFileSync(file, 'table 50100 Cue\n{\n    // Old  comment  with  runs\n    Caption = \'Old\';\n}\n');
+  git(root, 'add', '-A'); git(root, ...ID, 'commit', '-qm', 'cue');
+  const base = git(root, 'rev-parse', 'HEAD');
+  fs.writeFileSync(file, [
+    'table 50100 Cue', '{', '    // Old  comment  with  runs', '    Caption = \'Old\';',
+    '    ToolTip = \'Incidents assigned to you    that are open.\';',
+    '    CalcFormula = count(Inc where(Status =          filter(<> Closed)));   ',
+    '    x := Rec."Assigned  To";', '    Message(\'It\'\'s ok\'); // a  note', '}', ''].join('\r\n'));
+  fs.writeFileSync(path.join(root, 'App', 'src', 'New.Page.al'), "page 50101 New\n{\n    Caption = 'New  page';\n}\n");
+  const found = F.strayWhitespace(root, base);
+  assert.deepStrictEqual(found.map((x) => [x.file, x.line, x.kinds]), [
+    ['App/src/Cue.Table.al', 5, ['string']], ['App/src/Cue.Table.al', 6, ['code', 'trailing']], ['App/src/New.Page.al', 3, ['string']]]);
+  assert.deepStrictEqual(F.fixWhitespace(root, found).sort(), ['App/src/Cue.Table.al', 'App/src/New.Page.al']);
+  const after = fs.readFileSync(file, 'utf8').split('\r\n');
+  assert.strictEqual(after[4], '    ToolTip = \'Incidents assigned to you that are open.\';');
+  assert.strictEqual(after[5], '    CalcFormula = count(Inc where(Status = filter(<> Closed)));');
+  assert.strictEqual(after[6], '    x := Rec."Assigned  To";', 'a quoted name keeps its spaces');
+  assert.strictEqual(after[2], '    // Old  comment  with  runs', 'a line the change did not add is not touched');
+  assert.match(fs.readFileSync(path.join(root, 'App', 'src', 'New.Page.al'), 'utf8'), /Caption = 'New page';/);
+  assert.deepStrictEqual(F.strayWhitespace(root, base), []);
+});
+
+test('6.0.14: the factory removes stray whitespace before the review, with one build check and one style commit; report lists, off does not look', async () => {
+  const { root } = project();
+  const s = script((c) => {
+    if (c.role === 'implementer' && c.ticket === 'T-01') return { cost: 0.5,
+      files: { 'App/src/T-01.Codeunit.al': "codeunit 50100 \"Feature T-01\"\n{\n    var\n        Msg:   Label 'Open  incidents';\n}\n" },
+      text: `## T-01 Implementation Summary\n\n### Shared File Entries\n- ${PERMS}: codeunit "Feature T-01" = X\n` };
+    return null;
+  });
+  const { run, calls } = await factory(root, s);
+  assert.strictEqual(run.outcome, 'finished', run.reason);
+  const ws = run.steps.filter((x) => x.kind === 'whitespace');
+  assert.deepStrictEqual(ws.map((x) => [x.stage, x.result]), [['before the review', 'fixed']]);
+  assert.deepStrictEqual(ws[0].files, ['App/src/T-01.Codeunit.al']);
+  assert.match(git(root, 'log', '-1', '--format=%s', ws[0].commit), /^style\(demo\): stray whitespace in edited lines$/);
+  assert.match(git(root, 'show', 'HEAD:App/src/T-01.Codeunit.al'), /Msg: Label 'Open incidents';/);
+  // The reviewer saw the clean code: the style commit came before it.
+  const review = calls.findIndex((c) => c.role === 'spec-reviewer');
+  assert.ok(review > -1 && run.steps.indexOf(ws[0]) < run.steps.findIndex((x) => x.kind === 'review'));
+  // report lists the lines and changes nothing; off does not look.
+  const two = project();
+  const r2 = await factory(two.root, s, { whitespace: 'report' });
+  assert.deepStrictEqual(r2.run.steps.filter((x) => x.kind === 'whitespace').map((x) => [x.result, x.lines]), [['reported', ['App/src/T-01.Codeunit.al:4 (string, code)']]]);
+  assert.match(git(two.root, 'show', 'HEAD:App/src/T-01.Codeunit.al'), /Msg:   Label 'Open  incidents';/);
+  const three = project();
+  const r3 = await factory(three.root, s, { whitespace: 'off' });
+  assert.deepStrictEqual(r3.run.steps.filter((x) => x.kind === 'whitespace'), []);
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'tools', 'factory', 'crew.json'), 'utf8')).whitespace, 'fix');
+});
+
+test('6.0.14: --step whitespace reports, or fixes with --fix, for the Conductor, /aldc:review and the direct developer', async () => {
+  const { root } = project();
+  const base = git(root, 'rev-parse', 'HEAD');
+  fs.writeFileSync(path.join(root, 'App', 'src', 'A.Page.al'), "page 50100 A\n{\n    Caption = 'A  page';\n}\n");
+  const out = [];
+  const log = console.log; console.log = (x) => out.push(String(x));
+  try {
+    assert.strictEqual(await F.main(['node', 'factory.js', '--step', 'whitespace', '--project', root, '--base', base]), 0);
+    assert.strictEqual(await F.main(['node', 'factory.js', '--step', 'whitespace', '--project', root, '--base', base, '--fix']), 0);
+    assert.strictEqual(await F.main(['node', 'factory.js', '--step', 'whitespace', '--project', root, '--base', base]), 0);
+  } finally { console.log = log; }
+  const [found, fixed, clean] = out.map((x) => JSON.parse(x));
+  assert.deepStrictEqual([found.result, found.lines.map((x) => [x.file, x.line, x.fix])], ['found', [['App/src/A.Page.al', 3, true]]]);
+  assert.deepStrictEqual([fixed.result, fixed.files, fixed.next], ['fixed', ['App/src/A.Page.al'], 'build, then commit']);
+  assert.strictEqual(clean.result, 'clean');
+});
+
+test('6.0.14: after security and privacy, the domains the changed file types touch come before the keyword order', async () => {
+  const home = bcqHome();
+  for (const d of ['security', 'privacy', 'data-modeling', 'performance']) fs.writeFileSync(path.join(home, 'microsoft', 'skills', 'review', `al-${d}-review.md`), `---\nid: al-${d}-review\n---\n`);
+  // Keyword order: ui 3, performance 2, style 2, data-modeling 1, security 1.
+  const rt = runtimeStub({ bcqualitySelection: () => ({ articles: ['ui/a.md', 'ui/b.md', 'ui/c.md', 'performance/a.md', 'performance/b.md', 'style/a.md', 'style/b.md', 'data-modeling/a.md', 'security/a.md'].map((p) => ({ path: `microsoft/knowledge/${p}` })) }) });
+  const { root, dir } = project();
+  fs.writeFileSync(path.join(root, 'App', 'src', 'Cue.Table.al'), 'table 50100 Cue\n{\n}\n');
+  fs.writeFileSync(path.join(root, 'App', 'src', 'Demo.PermissionSet.al'), 'permissionset 50149 Demo\n{\n}\n');
+  const calls = [];
+  const host = fake.create({ calls, script: script((c) => { const d = (c.prompt.match(/domain "([a-z-]+)"/) || [])[1]; return { cost: 0.2, text: BCQ_REPORT(`al-${d}-review`, 'completed') }; }) });
+  await F.bcqStep({ project: root, req: 'demo', host, step: 'review', files: 'App/src/Cue.Table.al,App/src/Demo.PermissionSet.al', limits: { domains: 3 }, bcquality: () => F.bcqProvider(root, { BCQUALITY_HOME: home }, rt) });
+  assert.deepStrictEqual(calls.filter((c) => c.role === 'standards').map((c) => (c.prompt.match(/domain "([a-z-]+)"/) || [])[1]), ['security', 'data-modeling', 'ui']);
+  const saved = JSON.parse(fs.readFileSync(path.join(dir, 'demo-bcquality-review.json'), 'utf8'));
+  assert.deepStrictEqual(saved.domains.map((x) => [x.domain, !!x.priority, !!x.touched]), [['security', true, false], ['data-modeling', false, true], ['ui', false, false]]);
+  assert.match(saved.provider.note, /then those the changed file types touch \(data-modeling\)/);
+});

@@ -345,6 +345,10 @@ test('6.0.12: the Conductor and /aldc:review call BCQuality by phase through fac
   const text = (rel) => fs.readFileSync(path.resolve(HOOKS, '..', rel), 'utf8');
   const conductor = text('agents/al-conductor.md');
   assert.match(conductor, /tools\/factory\/factory\.js" <req> --step knowledge --project \./);
+  // A real Conductor run decided by itself that BCQuality was "not configured": code decides now.
+  assert.match(conductor, /\*\*Probe first \(6\.0\.12\)\.\*\*[^\n]*factory\.js" <req> --step probe --project \.[^\n]*An installed BCQuality is used by default/);
+  assert.match(conductor, /When the probe says `knowledge: true`, always ask the researcher[^\n]*never tell it to skip the section/);
+  assert.match(conductor, /Then, whatever the research says, run `node "\$\{CLAUDE_PLUGIN_ROOT\}\/tools\/factory\/factory\.js" <req> --step knowledge/);
   assert.match(conductor, /0\. \*\*Standards, by domain \(6\.0\.12\)\.\*\* Run `node "\$\{CLAUDE_PLUGIN_ROOT\}\/tools\/factory\/factory\.js" <req> --step review --project \. --base <baseCommit>`/);
   assert.match(conductor, /0\. \*\*Certified BCQuality review, on request \(6\.0\.12\)\.\*\*[^\n]*never run it unasked/);
   assert.doesNotMatch(conductor, /In `pre-approved` mode, run it once for the whole requirement/);

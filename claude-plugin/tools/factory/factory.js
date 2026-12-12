@@ -525,6 +525,16 @@ async function bcqStep(opts) {
   const bcq = typeof opts.bcquality === 'function' ? opts.bcquality() : opts.bcquality;
   const limits = { questions: 3, domains: 4, ...(crew.bcquality || {}), ...(opts.limits || {}) };
   const dir = path.join(plansRoot(project), req);
+  // What an agent writes down as its BCQuality decision: what is installed, read by code. No model,
+  // no cost, no log. A real Conductor run took "no bcquality block in aldc.yaml" for "not configured",
+  // told the researcher to skip the knowledge questions and never ran the knowledge step.
+  if (which === 'probe') {
+    if (!bcq || !bcq.root) return { step: 'probe', requirement: req, result: 'not-available', reason: bcq?.reason || 'turned off' };
+    const knowledge = !!bcq.knowledge && limits.questions > 0 && !!crew.roles.knowledge;
+    const review = !!bcq.review && limits.domains > 0 && !!crew.roles.standards;
+    return { step: 'probe', requirement: req, result: 'available', root: bcq.root, version: bcq.version, knowledge, review,
+      questions: knowledge ? limits.questions : 0, 'domain-limit': review ? limits.domains : 0, domains: knowledgeDomains(bcq.root) };
+  }
   const logFile = path.join(dir, 'bcquality-steps.json');
   const history = (() => { try { return JSON.parse(read(logFile) || ''); } catch { return { runs: [] }; } })();
   const run = { id: new Date().toISOString(), host: host.name, step: which, steps: [] };
@@ -566,7 +576,7 @@ async function bcqStep(opts) {
     result = n.result === 'not-run' ? { result: 'not-run', reason: n.reason }
       : { result: n.result || 'failed', execution: n.execution, 'skills-run': n['skills-run'] || [], domains: n.domains || {}, ...(n['not-run'] ? { 'not-run': n['not-run'] } : {}), counts: n.findings || {}, ...(n.rejected ? { rejected: n.rejected } : {}),
         file: r.provider?.file || (n.file ? path.join(dir, n.file) : null), gating: r.findings.filter((x) => /^(blocker|major)$/i.test(String(x.severity))).map(brief), other: r.findings.filter((x) => !/^(blocker|major)$/i.test(String(x.severity))).map(brief) };
-  } else throw new Error(`unknown step ${which}: knowledge or review`);
+  } else throw new Error(`unknown step ${which}: probe, knowledge or review`);
   run.cost = +run.steps.reduce((t, x) => t + (x.cost || 0), 0).toFixed(4);
   run.seconds = Math.round((Date.now() - started) / 1000);
   run.result = result.result;
@@ -1103,7 +1113,7 @@ async function main(argv) {
   const verify = opt('--verify'), test = opt('--test'), certified = opt('--certified'), request = opt('--request');
   const only = opt('--step'), base = opt('--base'), files = opt('--files'), out = opt('--out'), minutes = opt('--minutes'), questions = opt('--questions'), domains = opt('--domains');
   const [req] = args;
-  if (!req && !only) { console.error(`usage: factory.js <req> [--project .] [--host ${hosts().join('|')}] [--crew crew.json] [--budget USD] [--hours H] [--parallel N] [--verify cmd] [--test cmd] [--certified cmd] [--minor fix|report] [--bcquality on|off]\n       factory.js [<req>] --step knowledge|review [--project .] [--host …] [--base <commit>] [--files a.al,b.al] [--questions N] [--domains N] [--out file]`); return 3; }
+  if (!req && !only) { console.error(`usage: factory.js <req> [--project .] [--host ${hosts().join('|')}] [--crew crew.json] [--budget USD] [--hours H] [--parallel N] [--verify cmd] [--test cmd] [--certified cmd] [--minor fix|report] [--bcquality on|off]\n       factory.js [<req>] --step probe|knowledge|review [--project .] [--host …] [--base <commit>] [--files a.al,b.al] [--questions N] [--domains N] [--out file]`); return 3; }
   let host;
   try { host = require(path.join(__dirname, 'hosts', `${hostName}.js`)).create({ project }); }
   catch (e) { console.error(`factory: no host adapter ${hostName} (${e.message}); available: ${hosts().join(', ')}`); return 3; }

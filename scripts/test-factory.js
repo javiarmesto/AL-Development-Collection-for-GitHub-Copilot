@@ -1433,6 +1433,15 @@ test('6.0.12: one BCQuality step alone (--step), for the Conductor and /aldc:rev
   const provider = () => F.bcqProvider(root, { BCQUALITY_HOME: home }, runtimeStub());
   const calls = [];
   const host = fake.create({ script: withBcq(), calls });
+  // Probe: what is installed, read by code. No model call, no log. A real Conductor run took a project
+  // with no bcquality block in aldc.yaml for "not configured" and skipped the knowledge step.
+  const probe = await F.bcqStep({ project: root, req: 'demo', host, step: 'probe', bcquality: provider });
+  assert.deepStrictEqual([probe.result, probe.root, probe.knowledge, probe.review, probe.questions, probe['domain-limit']], ['available', home, true, true, 3, 4]);
+  assert.ok(probe.domains.includes('ui') && probe.domains.includes('error-handling'), 'the domains a researcher may name');
+  const off = await F.bcqStep({ project: root, req: 'demo', host, step: 'probe', bcquality: { root: null, reason: 'BCQuality is not installed' } });
+  assert.deepStrictEqual([off.result, off.reason], ['not-available', 'BCQuality is not installed']);
+  assert.strictEqual(calls.length, 0, 'the probe asks no model');
+  assert.ok(!fs.existsSync(path.join(dir, 'bcquality-steps.json')), 'the probe writes no log');
   // Knowledge: no research yet, then the researcher's questions.
   const early = await F.bcqStep({ project: root, req: 'demo', host, step: 'knowledge', bcquality: provider });
   assert.deepStrictEqual([early.result, early.reason], ['not-run', 'the research has no "Knowledge questions" section']);

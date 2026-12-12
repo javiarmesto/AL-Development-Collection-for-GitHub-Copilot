@@ -406,6 +406,174 @@ const P = {
   ].join('\n'),
 };
 
+// ── BCQuality by phase (6.0.12) ───────────────────────────────────────────────────
+/** Cited paths that are not files of the installed BCQuality. */
+const notInBcq = (root, paths) => paths.filter((p) => !p || path.isAbsolute(p) || p.split(/[\\/]/).includes('..') || !fs.existsSync(path.join(root, p)));
+
+/**
+ * 6.0.12: the researcher's knowledge questions go to BCQuality's al-knowledge, one isolated
+ * consultation each. The runner keeps an answer only when it repeats the question as asked and every
+ * article it cites is a file of the installed BCQuality; knowledge.md is what the implementers read.
+ */
+async function bcqKnowledge({ req, dir, project, bcq, limits = { questions: 3 }, role = true, ask, note, by = 'the factory runner' }) {
+  const file = path.join(dir, 'knowledge.md');
+  if (bcq === undefined || fs.existsSync(file)) return;
+  const skip = (reason) => note('bcquality', { phase: 'knowledge', result: 'not-run', reason });
+  if (!bcq || !bcq.root) return skip(bcq?.reason || 'turned off');
+  if (!bcq.knowledge) return skip('the installed BCQuality has no al-knowledge skill');
+  if (!(limits.questions > 0) || !role) return skip('turned off (bcquality.questions 0, or the crew has no knowledge role)');
+  const asked = knowledgeQuestions(read(path.join(dir, 'research.md')), limits.questions);
+  if (!asked) return skip('the research has no "Knowledge questions" section');
+  if (!asked.length) return skip('the researcher named no knowledge question');
+  const version = bcVersion(project);
+  const settled = await Promise.allSettled(asked.map((q, i) => ask('knowledge', { prompt: P.knowledge(q, bcq, version), detail: { consultation: `K-${String(i + 1).padStart(2, '0')}` } })));
+  const stop = settled.find((x) => x.status === 'rejected' && x.reason instanceof Blocked);
+  if (stop) throw stop.reason;
+  fs.mkdirSync(path.join(dir, 'knowledge'), { recursive: true });
+  const body = [`# BCQuality knowledge: ${req}`, '',
+    `Consulted by ${by} through BCQuality's al-knowledge skill (BCQuality ${bcq.version || 'version unknown'}), one isolated step per question. It is design context for the build, not review coverage. An answer is kept only when it repeats the question as asked and every article it cites exists in the installed BCQuality.`, ''];
+  asked.forEach((q, i) => {
+    const id = `K-${String(i + 1).padStart(2, '0')}`;
+    const res = settled[i].status === 'fulfilled' ? settled[i].value : { ok: false, text: '', error: settled[i].reason?.message };
+    const parsed = lastJson(res.text, (v) => v.response || v.outcome);
+    const r = parsed?.response || (parsed?.outcome ? parsed : null);
+    const cited = (Array.isArray(r?.references) ? r.references : []).map((x) => String(x?.path || ''));
+    const missing = r ? notInBcq(bcq.root, cited) : [];
+    const why = !res.ok ? `the consultation failed: ${clip(res.error, 200) || 'no error text'}` : !r ? 'no knowledge-response JSON in the answer'
+      : r.question !== q.question ? 'the answer does not repeat the question as asked' : missing.length ? `it cites ${missing.length} article(s) that are not in the installed BCQuality`
+      : !['completed', 'partial'].includes(r.outcome) ? `outcome ${r.outcome || 'missing'}${r['outcome-reason'] ? `: ${clip(r['outcome-reason'], 200)}` : ''}` : null;
+    fs.writeFileSync(path.join(dir, 'knowledge', `${id}.json`), JSON.stringify({ id, domain: q.domain, question: q.question, kept: !why, ...(why ? { reason: why } : {}), invocation: parsed?.invocation || null, response: r }, null, 2) + '\n');
+    note('bcquality', { phase: 'knowledge', consultation: id, domain: q.domain, skill: 'al-knowledge', result: why ? 'not kept' : 'kept', ...(why ? { reason: why } : {}), outcome: r?.outcome || null, route: parsed?.invocation?.route || null, references: cited.length, ...(missing.length ? { missing } : {}) });
+    body.push(`## ${id} · ${q.domain}`, '', `**Question:** ${q.question}`, '');
+    if (why) body.push(`Not kept: ${why}. Nothing from this consultation is guidance.`, '');
+    else body.push(`**Outcome:** ${r.outcome}${r['outcome-reason'] ? ` (${r['outcome-reason']})` : ''}`, '', String(r.answer || '').trim(), '', '**References:**', ...(cited.length ? cited.map((p) => `- ${p}`) : ['- none']), '');
+  });
+  fs.writeFileSync(file, body.join('\n'));
+}
+/**
+ * 6.0.12: BCQuality's review skill, run by the runner for the knowledge domains of the change, one
+ * isolated step per domain. A focused goal makes BCQuality's Entry dispatch the domain skill, which
+ * is the unit its contract wants in its own context. This is not the whole al-code-review
+ * composition: that stays the certified review, on request, and when one is configured this step
+ * leaves the provider to it. Returns the findings the correction loop may use.
+ */
+async function bcqReview({ req, dir, project, bcq, limits = { domains: 4 }, role = true, certified = false, files, evidence = '', ask, note, by = 'the factory runner', out = null }) {
+  const none = { findings: [], provider: null };
+  if (bcq === undefined) return none;
+  const skip = (reason) => { note('bcquality', { phase: 'review', result: 'not-run', reason }); return none; };
+  if (!bcq || !bcq.root) return skip(bcq?.reason || 'turned off');
+  if (certified) return skip('the certified BCQuality review runs the whole composition in this run');
+  if (!bcq.review) return skip('the installed BCQuality has no al-code-review skill');
+  if (!(limits.domains > 0) || !role) return skip('turned off (bcquality.domains 0, or the crew has no standards role)');
+  const al = files.filter((f) => /\.al$/i.test(f) && fs.existsSync(path.join(project, f)));
+  if (!al.length) return skip('no AL file changed');
+  if (bcq.runtime === false) return skip('the plugin runtime that selects the domains of a change is not beside this copy of the runner');
+  const matched = bcq.select(al).filter((d) => bcq.leaf(d.domain));
+  const picked = matched.slice(0, limits.domains);
+  if (!picked.length) return skip('no BCQuality review domain matched the changed files');
+  out = out || path.join(dir, `${req}-bcquality-review.json`);
+  const head = (spawnSync('git', ['rev-parse', 'HEAD'], { cwd: project, encoding: 'utf8' }).stdout || '').trim();
+  const version = bcVersion(project);
+  const settled = await Promise.allSettled(picked.map((d) => ask('standards', { prompt: P.standards(req, d.domain, bcq, al, evidence, version), detail: { domain: d.domain } })));
+  const stop = settled.find((x) => x.status === 'rejected' && x.reason instanceof Blocked);
+  if (stop) throw stop.reason;
+  const domains = []; const findings = []; const reports = []; const rejected = [];
+  picked.forEach((d, i) => {
+    const res = settled[i].status === 'fulfilled' ? settled[i].value : { ok: false, text: '', error: settled[i].reason?.message };
+    const parsed = titledBlock(res.text, 'BCQuality-Report', (v) => v && v.report) || lastJson(res.text, (v) => v.report);
+    const r = parsed?.report || null;
+    const skill = r?.skill?.id || null;
+    // Entry's own record (no-match, failed) has no findings; a failed report's findings are not reliable (DO).
+    const usable = !!r && skill !== 'entry' && ['completed', 'partial'].includes(r.outcome) && Array.isArray(r.findings);
+    const row = { domain: d.domain, articles: d.articles, skill, outcome: !res.ok ? 'failed' : r ? r.outcome || null : 'unreadable',
+      ...(!res.ok ? { reason: clip(res.error, 200) || 'the step failed' } : !r ? { reason: 'no BCQuality-Report JSON in the answer' } : r['outcome-reason'] && !usable ? { reason: clip(r['outcome-reason'], 300) } : {}),
+      route: parsed?.invocation?.route || null, index: parsed?.invocation?.index ? clip(parsed.invocation.index, 120) : null, articlesRead: (parsed?.invocation?.articlesRead || []).length, findings: 0 };
+    if (usable) {
+      reports.push(r);
+      for (const f of r.findings) {
+        const cited = (Array.isArray(f?.references) ? f.references : []).map((x) => String(x?.path || ''));
+        // A finding that cites an article BCQuality does not have is not BCQuality's: it is kept out of the correction.
+        if (notInBcq(bcq.root, cited).length) { rejected.push({ domain: d.domain, id: f.id || null, reason: 'cites an article that is not in the installed BCQuality' }); continue; }
+        findings.push({ ...f, source: 'bcquality', 'from-sub-skill': skill }); row.findings++;
+      }
+    }
+    domains.push(row);
+  });
+  const ran = domains.filter((x) => ['completed', 'partial', 'no-knowledge', 'not-applicable'].includes(x.outcome) && x.skill && x.skill !== 'entry');
+  const counts = Object.fromEntries(['blocker', 'major', 'minor', 'info'].map((k) => [k, findings.filter((f) => String(f.severity).toLowerCase() === k).length]));
+  fs.writeFileSync(out, JSON.stringify({ requirement: req, commit: head, provider: { name: 'bcquality', root: bcq.root.split(path.sep).join('/'), version: bcq.version, executed: ran.length > 0, execution: 'runner-domain-scoped',
+    note: `BCQuality's review skill, run by ${by} with one isolated step per knowledge domain of the change (${picked.length} of the ${matched.length} that matched). It is not the whole al-code-review composition: the certified review, on request, runs that.` },
+    'skills-run': ran.map((x) => x.skill), domains, 'not-run': matched.slice(limits.domains).map((d) => ({ domain: d.domain, articles: d.articles, reason: `over the limit of ${limits.domains} domains (crew bcquality.domains)` })),
+    counts, findings, rejected, 'sub-results': reports }, null, 2) + '\n');
+  note('bcquality', { phase: 'review', result: ran.length ? 'executed' : 'failed', execution: 'runner-domain-scoped', 'skills-run': ran.map((x) => x.skill), domains: Object.fromEntries(domains.map((x) => [x.domain, x.outcome])), findings: counts,
+    ...(rejected.length ? { rejected: rejected.length } : {}), ...(matched.length > picked.length ? { 'not-run': matched.slice(limits.domains).map((d) => d.domain) } : {}), file: path.basename(out) });
+  return { findings, provider: ran.length ? { skills: ran.map((x) => x.skill), file: out, sent: [] } : null };
+}
+
+/**
+ * 6.0.12: one BCQuality step alone ("knowledge" or "review"), outside a factory run. The Conductor and
+ * /aldc:review call it from a shell, so the interactive roles get BCQuality's skills from the same code
+ * as a factory run: isolated subsessions that a model does not compose. It logs to bcquality-steps.json
+ * in the plan folder and returns a summary; it never changes code.
+ */
+async function bcqStep(opts) {
+  const project = path.resolve(opts.project || '.');
+  const req = opts.req || 'direct';
+  const which = opts.step;
+  const crew = opts.crew || JSON.parse(read(path.join(__dirname, 'crew.json')));
+  const host = opts.host;
+  const bcq = typeof opts.bcquality === 'function' ? opts.bcquality() : opts.bcquality;
+  const limits = { questions: 3, domains: 4, ...(crew.bcquality || {}), ...(opts.limits || {}) };
+  const dir = path.join(plansRoot(project), req);
+  const logFile = path.join(dir, 'bcquality-steps.json');
+  const history = (() => { try { return JSON.parse(read(logFile) || ''); } catch { return { runs: [] }; } })();
+  const run = { id: new Date().toISOString(), host: host.name, step: which, steps: [] };
+  history.runs.push(run);
+  const started = Date.now();
+  const save = () => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(logFile, JSON.stringify(history, null, 2) + '\n'); };
+  const note = (kind, detail) => { run.steps.push({ at: new Date().toISOString(), kind, ...detail }); save(); };
+  // A step called from an agent's shell has to end inside that shell's limit (10 minutes on Claude Code).
+  const minutes = +opts.minutes > 0 ? +opts.minutes : 9;
+  const ask = async (role, { prompt, detail = {} }) => {
+    const r = crew.roles[role];
+    const agent = r.agent?.[host.name] ?? null;
+    const res = await host.run({ role, agent, prompt, cwd: project, ticket: null, attempt: 1, budget: r.budget, timeoutMs: Math.min(r.timeoutMin, minutes) * 60e3, project, req });
+    note('role', { role, agent, ...detail, ok: res.ok, exit: res.exit, cost: res.cost, seconds: res.seconds, session: res.session, ...(res.ok ? {} : { error: clip(res.error) || 'no error text, and no answer' }) });
+    return res;
+  };
+  const by = 'ALDC (factory.js --step, outside the calling agent)';
+  const git = (...a) => (spawnSync('git', a, { cwd: project, encoding: 'utf8', maxBuffer: 64 << 20 }).stdout || '');
+  let result = {};
+  if (which === 'knowledge') {
+    const file = path.join(dir, 'knowledge.md');
+    const had = fs.existsSync(file);
+    await bcqKnowledge({ req, dir, project, bcq, limits, role: !!crew.roles.knowledge, ask, note, by });
+    const notes = run.steps.filter((x) => x.kind === 'bcquality');
+    const skipped = notes.find((x) => x.result === 'not-run');
+    result = had ? { result: 'kept', reason: 'knowledge.md already exists; delete it to consult again', file }
+      : skipped ? { result: 'not-run', reason: skipped.reason }
+        : { result: notes.some((x) => x.result === 'kept') ? 'consulted' : 'nothing kept', file, consultations: notes.map((x) => ({ id: x.consultation, domain: x.domain, result: x.result, outcome: x.outcome, references: x.references, ...(x.reason ? { reason: x.reason } : {}) })) };
+  } else if (which === 'review') {
+    const base = opts.base || null;
+    const listed = (Array.isArray(opts.files) ? opts.files : String(opts.files || '').split(/[,\n]/)).map((x) => x.trim()).filter(Boolean);
+    // With a base: what differs from it in the working tree, plus files git does not track yet.
+    const files = listed.length ? listed : base ? [...new Set([...git('diff', '--name-only', base).split(/\r?\n/), ...git('ls-files', '--others', '--exclude-standard').split(/\r?\n/)].filter(Boolean))] : [];
+    const diff = base ? git('diff', '--no-color', base, '--', ...files.filter((x) => /\.al$/i.test(x))) : '';
+    const evidence = diff ? [`Diff against the base ${String(base).slice(0, 12)}${diff.length > 60000 ? ' (first 60000 characters; read the files for the rest)' : ''} (you have no shell):`, '', diff.slice(0, 60000)].join('\n') : '';
+    const r = await bcqReview({ req, dir, project, bcq, limits, role: !!crew.roles.standards, certified: !!opts.certified, files, evidence, ask, note, by, out: opts.out ? path.resolve(project, opts.out) : null });
+    const n = run.steps.filter((x) => x.kind === 'bcquality').at(-1) || {};
+    const brief = (x) => ({ id: x.id || null, severity: x.severity, confidence: x.confidence || null, message: clip(x.message || x.title, 300), file: x.location?.file || null, line: x.location?.line || null, skill: x['from-sub-skill'] || null });
+    result = n.result === 'not-run' ? { result: 'not-run', reason: n.reason }
+      : { result: n.result || 'failed', execution: n.execution, 'skills-run': n['skills-run'] || [], domains: n.domains || {}, ...(n['not-run'] ? { 'not-run': n['not-run'] } : {}), counts: n.findings || {}, ...(n.rejected ? { rejected: n.rejected } : {}),
+        file: r.provider?.file || (n.file ? path.join(dir, n.file) : null), gating: r.findings.filter((x) => /^(blocker|major)$/i.test(String(x.severity))).map(brief), other: r.findings.filter((x) => !/^(blocker|major)$/i.test(String(x.severity))).map(brief) };
+  } else throw new Error(`unknown step ${which}: knowledge or review`);
+  run.cost = +run.steps.reduce((t, x) => t + (x.cost || 0), 0).toFixed(4);
+  run.seconds = Math.round((Date.now() - started) / 1000);
+  run.result = result.result;
+  save();
+  return { step: which, requirement: req, ...result, cost: run.cost, seconds: run.seconds, log: logFile };
+}
+
 // ── The run ───────────────────────────────────────────────────────────────────────
 /** Cost and verdict file from certified-review.js's summary line (`… | 3.41 USD | <verdict.json>`); 0 when absent.
  * 6.0.4 (H2): `status` is the line's first word (certified, not-certified, not-run) and `reason` its second
@@ -466,12 +634,17 @@ async function runFactory(opts) {
   const started = Date.now();
   const spent = () => run.steps.reduce((s, x) => s + (x.cost || 0), 0);
   let reserved = 0;   // budget handed to steps still running
+  const waiting = []; // steps waiting for a running one to give its budget back
   const save = () => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(logFile, JSON.stringify(history, null, 2) + '\n'); };
   const note = (kind, detail) => { run.steps.push({ at: new Date().toISOString(), kind, ...detail }); save(); };
 
   async function step(role, { prompt, cwd = project, ticket = null, attempt = 1, detail = {} }) {
     const r = crew.roles[role];
     if (!r) throw new Error(`crew has no role ${role}`);
+    // 6.0.12: budget that steps still running hold is not spent. A step that cannot get its role's budget
+    // waits for one of them to end; before, four BCQuality steps in parallel reserved the whole cap and the
+    // run stopped with "budget cap reached: 2.16 of 6 USD" (first run with a real model on Claude Code).
+    while (reserved > 0 && caps.budgetUsd - spent() - reserved < r.budget) await new Promise((ok) => waiting.push(ok));
     const left = caps.budgetUsd - spent() - reserved;
     const timeLeft = caps.hours * 3600e3 - (Date.now() - started);
     if (left <= 0) throw new Blocked(`budget cap reached: ${spent().toFixed(2)} of ${caps.budgetUsd} USD`);
@@ -481,7 +654,8 @@ async function runFactory(opts) {
     reserved += budget;
     let res;
     try { res = await host.run({ role, agent, prompt, cwd, ticket, attempt, budget, timeoutMs: Math.min(r.timeoutMin * 60e3, timeLeft), project, req }); }
-    finally { reserved -= budget; }
+    // The waiters resume after this function has logged the step's cost: nothing awaits in between.
+    finally { reserved -= budget; waiting.splice(0).forEach((ok) => ok()); }
     note('role', { role, agent, ticket, ...detail, attempt, cwd: path.relative(project, cwd).split(path.sep).join('/') || '.', ok: res.ok, exit: res.exit, cost: res.cost, seconds: res.seconds, session: res.session,
       // 6.0.6: a failed role says why in the log; before, only its exit code was kept.
       ...(res.ok ? {} : { error: clip(res.error) || 'no error text, and no answer' }) });
@@ -608,106 +782,10 @@ async function runFactory(opts) {
   }
 
   /** Paths a BCQuality answer cites that are not files of the installed BCQuality. */
-  const notInBcq = (paths) => paths.filter((p) => !p || path.isAbsolute(p) || p.split(/[\\/]/).includes('..') || !fs.existsSync(path.join(bcq.root, p)));
-  /**
-   * 6.0.12: the researcher's knowledge questions go to BCQuality's al-knowledge, one isolated
-   * consultation each. The runner keeps an answer only when it repeats the question as asked and every
-   * article it cites is a file of the installed BCQuality; knowledge.md is what the implementers read.
-   */
-  async function knowledge() {
-    const out = path.join(dir, 'knowledge.md');
-    if (bcq === undefined || fs.existsSync(out)) return;
-    const skip = (reason) => note('bcquality', { phase: 'knowledge', result: 'not-run', reason });
-    if (!bcq || !bcq.root) return skip(bcq?.reason || 'turned off');
-    if (!bcq.knowledge) return skip('the installed BCQuality has no al-knowledge skill');
-    if (!(limits.questions > 0) || !crew.roles.knowledge) return skip('turned off (bcquality.questions 0, or the crew has no knowledge role)');
-    const asked = knowledgeQuestions(read(path.join(dir, 'research.md')), limits.questions);
-    if (!asked) return skip('the research has no "Knowledge questions" section');
-    if (!asked.length) return skip('the researcher named no knowledge question');
-    const version = bcVersion(project);
-    const settled = await Promise.allSettled(asked.map((q, i) => step('knowledge', { prompt: P.knowledge(q, bcq, version), detail: { consultation: `K-${String(i + 1).padStart(2, '0')}` } })));
-    const stop = settled.find((x) => x.status === 'rejected' && x.reason instanceof Blocked);
-    if (stop) throw stop.reason;
-    fs.mkdirSync(path.join(dir, 'knowledge'), { recursive: true });
-    const body = [`# BCQuality knowledge: ${req}`, '',
-      `Consulted by the factory runner through BCQuality's al-knowledge skill (BCQuality ${bcq.version || 'version unknown'}), one isolated step per question. It is design context for the build, not review coverage. An answer is kept only when it repeats the question as asked and every article it cites exists in the installed BCQuality.`, ''];
-    asked.forEach((q, i) => {
-      const id = `K-${String(i + 1).padStart(2, '0')}`;
-      const res = settled[i].status === 'fulfilled' ? settled[i].value : { ok: false, text: '', error: settled[i].reason?.message };
-      const parsed = lastJson(res.text, (v) => v.response || v.outcome);
-      const r = parsed?.response || (parsed?.outcome ? parsed : null);
-      const cited = (Array.isArray(r?.references) ? r.references : []).map((x) => String(x?.path || ''));
-      const missing = r ? notInBcq(cited) : [];
-      const why = !res.ok ? `the consultation failed: ${clip(res.error, 200) || 'no error text'}` : !r ? 'no knowledge-response JSON in the answer'
-        : r.question !== q.question ? 'the answer does not repeat the question as asked' : missing.length ? `it cites ${missing.length} article(s) that are not in the installed BCQuality`
-        : !['completed', 'partial'].includes(r.outcome) ? `outcome ${r.outcome || 'missing'}${r['outcome-reason'] ? `: ${clip(r['outcome-reason'], 200)}` : ''}` : null;
-      fs.writeFileSync(path.join(dir, 'knowledge', `${id}.json`), JSON.stringify({ id, domain: q.domain, question: q.question, kept: !why, ...(why ? { reason: why } : {}), invocation: parsed?.invocation || null, response: r }, null, 2) + '\n');
-      note('bcquality', { phase: 'knowledge', consultation: id, domain: q.domain, skill: 'al-knowledge', result: why ? 'not kept' : 'kept', ...(why ? { reason: why } : {}), outcome: r?.outcome || null, route: parsed?.invocation?.route || null, references: cited.length, ...(missing.length ? { missing } : {}) });
-      body.push(`## ${id} · ${q.domain}`, '', `**Question:** ${q.question}`, '');
-      if (why) body.push(`Not kept: ${why}. Nothing from this consultation is guidance.`, '');
-      else body.push(`**Outcome:** ${r.outcome}${r['outcome-reason'] ? ` (${r['outcome-reason']})` : ''}`, '', String(r.answer || '').trim(), '', '**References:**', ...(cited.length ? cited.map((p) => `- ${p}`) : ['- none']), '');
-    });
-    fs.writeFileSync(out, body.join('\n'));
-  }
-  /**
-   * 6.0.12: BCQuality's review skill, run by the runner for the knowledge domains of the change, one
-   * isolated step per domain. A focused goal makes BCQuality's Entry dispatch the domain skill, which
-   * is the unit its contract wants in its own context. This is not the whole al-code-review
-   * composition: that stays the certified review, on request, and when one is configured this step
-   * leaves the provider to it. Returns the findings the correction loop may use.
-   */
-  async function standards(files, evidence) {
-    const none = { findings: [], provider: null };
-    if (bcq === undefined) return none;
-    const skip = (reason) => { note('bcquality', { phase: 'review', result: 'not-run', reason }); return none; };
-    if (!bcq || !bcq.root) return skip(bcq?.reason || 'turned off');
-    if (commands.certified) return skip('the certified BCQuality review runs the whole composition in this run');
-    if (!bcq.review) return skip('the installed BCQuality has no al-code-review skill');
-    if (!(limits.domains > 0) || !crew.roles.standards) return skip('turned off (bcquality.domains 0, or the crew has no standards role)');
-    const al = files.filter((f) => /\.al$/i.test(f) && fs.existsSync(path.join(project, f)));
-    if (!al.length) return skip('no AL file changed');
-    if (bcq.runtime === false) return skip('the plugin runtime that selects the domains of a change is not beside this copy of the runner');
-    const matched = bcq.select(al).filter((d) => bcq.leaf(d.domain));
-    const picked = matched.slice(0, limits.domains);
-    if (!picked.length) return skip('no BCQuality review domain matched the changed files');
-    const out = path.join(dir, `${req}-bcquality-review.json`);
-    const head = (spawnSync('git', ['rev-parse', 'HEAD'], { cwd: project, encoding: 'utf8' }).stdout || '').trim();
-    const version = bcVersion(project);
-    const settled = await Promise.allSettled(picked.map((d) => step('standards', { prompt: P.standards(req, d.domain, bcq, al, evidence, version), detail: { domain: d.domain } })));
-    const stop = settled.find((x) => x.status === 'rejected' && x.reason instanceof Blocked);
-    if (stop) throw stop.reason;
-    const domains = []; const findings = []; const reports = []; const rejected = [];
-    picked.forEach((d, i) => {
-      const res = settled[i].status === 'fulfilled' ? settled[i].value : { ok: false, text: '', error: settled[i].reason?.message };
-      const parsed = titledBlock(res.text, 'BCQuality-Report', (v) => v && v.report) || lastJson(res.text, (v) => v.report);
-      const r = parsed?.report || null;
-      const skill = r?.skill?.id || null;
-      // Entry's own record (no-match, failed) has no findings; a failed report's findings are not reliable (DO).
-      const usable = !!r && skill !== 'entry' && ['completed', 'partial'].includes(r.outcome) && Array.isArray(r.findings);
-      const row = { domain: d.domain, articles: d.articles, skill, outcome: !res.ok ? 'failed' : r ? r.outcome || null : 'unreadable',
-        ...(!res.ok ? { reason: clip(res.error, 200) || 'the step failed' } : !r ? { reason: 'no BCQuality-Report JSON in the answer' } : r['outcome-reason'] && !usable ? { reason: clip(r['outcome-reason'], 300) } : {}),
-        route: parsed?.invocation?.route || null, index: parsed?.invocation?.index ? clip(parsed.invocation.index, 120) : null, articlesRead: (parsed?.invocation?.articlesRead || []).length, findings: 0 };
-      if (usable) {
-        reports.push(r);
-        for (const f of r.findings) {
-          const cited = (Array.isArray(f?.references) ? f.references : []).map((x) => String(x?.path || ''));
-          // A finding that cites an article BCQuality does not have is not BCQuality's: it is kept out of the correction.
-          if (notInBcq(cited).length) { rejected.push({ domain: d.domain, id: f.id || null, reason: 'cites an article that is not in the installed BCQuality' }); continue; }
-          findings.push({ ...f, source: 'bcquality', 'from-sub-skill': skill }); row.findings++;
-        }
-      }
-      domains.push(row);
-    });
-    const ran = domains.filter((x) => ['completed', 'partial', 'no-knowledge', 'not-applicable'].includes(x.outcome) && x.skill && x.skill !== 'entry');
-    const counts = Object.fromEntries(['blocker', 'major', 'minor', 'info'].map((k) => [k, findings.filter((f) => String(f.severity).toLowerCase() === k).length]));
-    fs.writeFileSync(out, JSON.stringify({ requirement: req, commit: head, provider: { name: 'bcquality', root: bcq.root.split(path.sep).join('/'), version: bcq.version, executed: ran.length > 0, execution: 'runner-domain-scoped',
-      note: `BCQuality's review skill, run by the factory runner with one isolated step per knowledge domain of the change (${picked.length} of the ${matched.length} that matched). It is not the whole al-code-review composition: the certified review (--certified) runs that.` },
-      'skills-run': ran.map((x) => x.skill), domains, 'not-run': matched.slice(limits.domains).map((d) => ({ domain: d.domain, articles: d.articles, reason: `over the limit of ${limits.domains} domains (crew bcquality.domains)` })),
-      counts, findings, rejected, 'sub-results': reports }, null, 2) + '\n');
-    note('bcquality', { phase: 'review', result: ran.length ? 'executed' : 'failed', execution: 'runner-domain-scoped', 'skills-run': ran.map((x) => x.skill), domains: Object.fromEntries(domains.map((x) => [x.domain, x.outcome])), findings: counts,
-      ...(rejected.length ? { rejected: rejected.length } : {}), ...(matched.length > picked.length ? { 'not-run': matched.slice(limits.domains).map((d) => d.domain) } : {}), file: path.basename(out) });
-    return { findings, provider: ran.length ? { skills: ran.map((x) => x.skill), file: out, sent: [] } : null };
-  }
+  // 6.0.12: the two BCQuality steps live at module level (bcqKnowledge, bcqReview): tools/bcquality/by-phase.js
+  // runs the same code for the Conductor and for /aldc:review.
+  const knowledge = () => bcqKnowledge({ req, dir, project, bcq, limits, role: !!crew.roles.knowledge, ask: step, note });
+  const standards = (files, evidence) => bcqReview({ req, dir, project, bcq, limits, role: !!crew.roles.standards, certified: !!commands.certified, files, evidence, ask: step, note });
 
   /** Retro on close: proposals in retro.md, never applied. It never changes the outcome. */
   async function retro() {
@@ -1023,11 +1101,22 @@ async function main(argv) {
   const project = opt('--project', '.'), hostName = opt('--host', process.env.ALDC_FACTORY_HOST || 'claude'), crewFile = opt('--crew');
   const budget = opt('--budget'), hours = opt('--hours'), parallel = opt('--parallel'), minor = opt('--minor'), bcquality = opt('--bcquality');
   const verify = opt('--verify'), test = opt('--test'), certified = opt('--certified'), request = opt('--request');
+  const only = opt('--step'), base = opt('--base'), files = opt('--files'), out = opt('--out'), minutes = opt('--minutes'), questions = opt('--questions'), domains = opt('--domains');
   const [req] = args;
-  if (!req) { console.error(`usage: factory.js <req> [--project .] [--host ${hosts().join('|')}] [--crew crew.json] [--budget USD] [--hours H] [--parallel N] [--verify cmd] [--test cmd] [--certified cmd] [--minor fix|report] [--bcquality on|off]`); return 3; }
+  if (!req && !only) { console.error(`usage: factory.js <req> [--project .] [--host ${hosts().join('|')}] [--crew crew.json] [--budget USD] [--hours H] [--parallel N] [--verify cmd] [--test cmd] [--certified cmd] [--minor fix|report] [--bcquality on|off]\n       factory.js [<req>] --step knowledge|review [--project .] [--host …] [--base <commit>] [--files a.al,b.al] [--questions N] [--domains N] [--out file]`); return 3; }
   let host;
   try { host = require(path.join(__dirname, 'hosts', `${hostName}.js`)).create({ project }); }
   catch (e) { console.error(`factory: no host adapter ${hostName} (${e.message}); available: ${hosts().join(', ')}`); return 3; }
+  const bcquality_ = /^(off|none|no)$/i.test(String(bcquality || '').trim()) ? { root: null, reason: 'turned off (--bcquality off)' } : () => bcqProvider(path.resolve(project));
+  if (only) {
+    // 6.0.12: one BCQuality step alone. Exit 0 when it ran or had nothing to do, 1 when it failed.
+    try {
+      const limits = { ...(questions != null ? { questions: +questions } : {}), ...(domains != null ? { domains: +domains } : {}) };
+      const r = await bcqStep({ project, req, host, step: only, crew: crewFile ? JSON.parse(fs.readFileSync(crewFile, 'utf8')) : undefined, base, files, out, minutes, limits, certified: !!certified, bcquality: bcquality_ });
+      console.log(JSON.stringify(r));
+      return r.result === 'failed' ? 1 : 0;
+    } catch (e) { console.error(`factory: ${e.message}`); return 3; }
+  }
   const caps = {};
   if (budget) caps.budgetUsd = +budget;
   if (hours) caps.hours = +hours;
@@ -1035,11 +1124,11 @@ async function main(argv) {
     const run = await runFactory({ project, req, host, crew: crewFile ? JSON.parse(fs.readFileSync(crewFile, 'utf8')) : undefined, caps, parallel, verify, test, certified, request, minor, findVerify: () => verifyCommand(findVerify()),
       // 6.0.12: the test command the project configured, and BCQuality as installed on this machine.
       findTest: () => { const rt = pluginRuntime(); return rt ? rt.testRunner(path.resolve(project)) : null; },
-      bcquality: /^(off|none|no)$/i.test(String(bcquality || '').trim()) ? { root: null, reason: 'turned off (--bcquality off)' } : () => bcqProvider(path.resolve(project)) });
+      bcquality: bcquality_ });
     console.log(JSON.stringify({ outcome: run.outcome, reason: run.reason, cost: run.cost, seconds: run.seconds, steps: run.steps.length, ...(run.signoff?.length ? { signoff: run.signoff.map((x) => `${x.domain}: ${x.check} (${x.objects.join(', ') || 'objects not named'})`) } : {}) }));
     return run.outcome === 'finished' ? 0 : 1;
   } catch (e) { console.error(`factory: ${e.message}`); return 3; }
 }
 
 if (require.main === module) main(process.argv).then((code) => { process.exitCode = code; });
-module.exports = { signoff, clip, firstError, nativePaths, certifiedSpend, certifiedCommand, runFactory, sharedEntries, sharedSection, sharedFrom, declaredName, cannotRun, findVerify, verifyCommand, reviewReport, validationReport, gating, minorFindings, lastJson, knowledgeQuestions, knowledgeDomains, bcqProvider, bcVersion, pluginRuntime, Blocked, main };
+module.exports = { signoff, clip, firstError, nativePaths, certifiedSpend, certifiedCommand, runFactory, sharedEntries, sharedSection, sharedFrom, declaredName, cannotRun, findVerify, verifyCommand, reviewReport, validationReport, gating, minorFindings, lastJson, knowledgeQuestions, knowledgeDomains, bcqProvider, bcqKnowledge, bcqReview, bcqStep, bcVersion, pluginRuntime, Blocked, P, main };

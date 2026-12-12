@@ -304,7 +304,7 @@ test('5.5.0: stop-guard does not let a final report close on a red or stale buil
   assert.strictEqual(run('stop-guard.js', { cwd, session_id: s }), null, 'human mode never blocks');
 });
 
-test('5.5.0: with BCQuality installed, pre-approved needs a certified-review verdict for the current code', () => {
+test('5.5.0, 6.0.12: with BCQuality installed, pre-approved needs a BCQuality review: by domain for the requirement, or a certified verdict for the current code', () => {
   const cwd = project();
   const bcq = fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-bcq-'));
   const env = { ALDC_GATES: 'pre-approved', BCQUALITY_HOME: bcq };
@@ -315,7 +315,7 @@ test('5.5.0: with BCQuality installed, pre-approved needs a certified-review ver
   const stop = () => { const s = sid(); run('session-context.js', { cwd, session_id: s }); return run('stop-guard.js', { cwd, session_id: s }, env); };
   fs.writeFileSync(report, '| Tests executed | not-run |');
   verifyState(cwd, 'green');
-  assert.match(stop().reason, /BCQuality: no certified review ran for this code/);
+  assert.match(stop().reason, /BCQuality: no BCQuality review ran for this requirement\. Run the review by domain .*factory\.js <req> --step review/);
   const audits = path.join(cwd, '.claude', 'audits');
   fs.mkdirSync(audits, { recursive: true });
   const verdict = (v) => fs.writeFileSync(path.join(audits, 'bcquality-certified-20261116-120000.verdict.json'), JSON.stringify({ verdict: v }));
@@ -325,9 +325,38 @@ test('5.5.0: with BCQuality installed, pre-approved needs a certified-review ver
   assert.match(stop().reason, /verdict is not-certified .*must say "BCQuality review: not certified"/);
   fs.writeFileSync(report, '| Tests executed | not-run |\n| BCQuality review | not certified: 2 leaves failed (bcquality-certified-20261116-120000.verdict.json) |');
   assert.strictEqual(stop(), null);
+  // 6.0.12: the review by domain of this requirement satisfies it; a report where the provider did not run does not.
+  fs.rmSync(audits, { recursive: true });
+  fs.writeFileSync(report, '| Tests executed | not-run |');
+  const byDomain = (executed) => fs.writeFileSync(path.join(plan, 'feat-bcquality-review.json'), JSON.stringify({ provider: { executed }, 'skills-run': executed ? ['al-ui-review'] : [] }));
+  byDomain(false);
+  assert.match(stop().reason, /no BCQuality review ran for this requirement/);
+  byDomain(true);
+  assert.strictEqual(stop(), null);
+  fs.rmSync(path.join(plan, 'feat-bcquality-review.json'));
+  fs.writeFileSync(report, '| Tests executed | not-run |\n| BCQuality review by domain | not-run: BCQuality has no al-code-review skill |');
+  assert.strictEqual(stop(), null, 'a report that says why it did not run closes');
   const cli = path.resolve(HOOKS, '..', 'tools', 'bcquality', 'certified-review.js');
   assert.ok(fs.existsSync(cli));
   assert.match(fs.readFileSync(path.resolve(HOOKS, '..', 'agents', 'al-conductor.md'), 'utf8'), /certified-review\.js" --project \. --base main --detach/);
+});
+
+test('6.0.12: the Conductor and /aldc:review call BCQuality by phase through factory.js --step; the certified review is on request', () => {
+  const text = (rel) => fs.readFileSync(path.resolve(HOOKS, '..', rel), 'utf8');
+  const conductor = text('agents/al-conductor.md');
+  assert.match(conductor, /tools\/factory\/factory\.js" <req> --step knowledge --project \./);
+  assert.match(conductor, /0\. \*\*Standards, by domain \(6\.0\.12\)\.\*\* Run `node "\$\{CLAUDE_PLUGIN_ROOT\}\/tools\/factory\/factory\.js" <req> --step review --project \. --base <baseCommit>`/);
+  assert.match(conductor, /0\. \*\*Certified BCQuality review, on request \(6\.0\.12\)\.\*\*[^\n]*never run it unasked/);
+  assert.doesNotMatch(conductor, /In `pre-approved` mode, run it once for the whole requirement/);
+  assert.match(conductor, /when `<req>\/knowledge\.md` exists, its absolute path/);
+  const review = text('skills/review/SKILL.md');
+  assert.match(review, /factory\.js" --step review --project \. --base main/);
+  const reviewer = text('agents/al-reviewer.md');
+  assert.match(reviewer, /\*\*By domain, before you\*\*[\s\S]*runner-domain-scoped[\s\S]*\*\*Certified, after you\*\*[\s\S]*\*\*Neither\*\*/);
+  // The step the contracts name exists in the runner the plugin ships.
+  const F = require(path.resolve(HOOKS, '..', 'tools', 'factory', 'factory.js'));
+  assert.strictEqual(typeof F.bcqStep, 'function');
+  assert.match(text('docs/templates/plan-complete-template.md'), /\| BCQuality review by domain \|/);
 });
 
 test('flow-scout: bloquea una vez un suscriptor a un publisher no investigado', () => {

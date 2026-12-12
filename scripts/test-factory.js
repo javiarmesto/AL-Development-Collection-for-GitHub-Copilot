@@ -1406,3 +1406,67 @@ test('6.0.12: a BCQuality that only Copilot CLI installed is found beside the pl
   fs.writeFileSync(path.join(home, 'bcquality', 'bcquality', 'skills', 'al-code-review', 'SKILL.md'), '# review\n');
   assert.strictEqual(rt.bcqualityBeside(aldc), path.join(home, 'bcquality', 'bcquality'));
 });
+
+test('6.0.12: budget held by steps still running is not spent, so a parallel BCQuality step waits instead of blocking the run', async () => {
+  // First run with a real model on Claude Code: four domain steps reserved 1.5 USD each and the run stopped
+  // with "budget cap reached: 2.16 of 6 USD".
+  const home = bcqHome();
+  const provider = () => F.bcqProvider('.', { BCQUALITY_HOME: home }, runtimeStub());
+  const crew = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'tools', 'factory', 'crew.json'), 'utf8'));
+  crew.roles.standards = { ...crew.roles.standards, budget: 4 };
+  const free = await factory(project().root, withBcq(), { bcquality: provider, crew });
+  const before = free.run.steps.slice(0, free.run.steps.findIndex((x) => x.role === 'standards')).reduce((t, x) => t + (x.cost || 0), 0);
+  // The cap leaves exactly one standards budget after what was spent before the review.
+  const tight = await factory(project().root, withBcq(), { bcquality: provider, crew, caps: { budgetUsd: +(before + 4).toFixed(2) } });
+  assert.strictEqual(tight.run.outcome, 'finished', tight.run.reason);
+  assert.strictEqual(tight.calls.filter((c) => c.role === 'standards').length, 2);
+  assert.ok(tight.calls.filter((c) => c.role === 'standards').every((c) => c.budget === 4 || c.budget > 3), 'each step got its role budget, not what a sibling left');
+  // Money really spent still stops the run.
+  const spent = await factory(project().root, withBcq(), { bcquality: provider, crew, caps: { budgetUsd: 0.3 } });
+  assert.strictEqual(spent.run.outcome, 'blocked');
+  assert.match(spent.run.reason, /budget cap reached/);
+});
+
+test('6.0.12: one BCQuality step alone (--step), for the Conductor and /aldc:review: same checks, its own log, no factory run', async () => {
+  const home = bcqHome();
+  const { root, dir } = project();
+  const provider = () => F.bcqProvider(root, { BCQUALITY_HOME: home }, runtimeStub());
+  const calls = [];
+  const host = fake.create({ script: withBcq(), calls });
+  // Knowledge: no research yet, then the researcher's questions.
+  const early = await F.bcqStep({ project: root, req: 'demo', host, step: 'knowledge', bcquality: provider });
+  assert.deepStrictEqual([early.result, early.reason], ['not-run', 'the research has no "Knowledge questions" section']);
+  fs.writeFileSync(path.join(dir, 'research.md'), `# Research: demo\n\n${QUESTIONS}`);
+  const k = await F.bcqStep({ project: root, req: 'demo', host, step: 'knowledge', bcquality: provider });
+  assert.strictEqual(k.result, 'consulted');
+  assert.deepStrictEqual(k.consultations.map((x) => [x.id, x.domain, x.result]), [['K-01', 'error-handling', 'kept'], ['K-02', 'ui', 'not kept']]);
+  assert.match(fs.readFileSync(path.join(dir, 'knowledge.md'), 'utf8'), /Consulted by ALDC \(factory\.js --step, outside the calling agent\)/);
+  assert.strictEqual((await F.bcqStep({ project: root, req: 'demo', host, step: 'knowledge', bcquality: provider })).result, 'kept');
+  assert.strictEqual(calls.filter((c) => c.role === 'knowledge').length, 2, 'an existing knowledge.md is not consulted again');
+  // Review: the files that differ from the base (one committed, one not tracked yet), with the diff as evidence.
+  fs.writeFileSync(path.join(root, 'App', 'src', 'One.Page.al'), 'page 50100 One\n{\n}\n');
+  git(root, 'add', 'App/src/One.Page.al'); git(root, ...ID, 'commit', '-qm', 'one');
+  fs.writeFileSync(path.join(root, 'App', 'src', 'Two.Page.al'), 'page 50101 Two\n{\n}\n');
+  const r = await F.bcqStep({ project: root, req: 'demo', host, step: 'review', base: 'HEAD~1', bcquality: provider });
+  assert.strictEqual(r.result, 'executed');
+  assert.deepStrictEqual([r['skills-run'], r.domains, r.counts], [['al-ui-review', 'al-style-review'], { ui: 'completed', style: 'no-knowledge' }, { blocker: 0, major: 1, minor: 2, info: 0 }]);
+  assert.deepStrictEqual([r.gating.map((x) => x.severity), r.other.length, r.rejected], [['major'], 2, 1]);
+  const brief = calls.find((c) => c.role === 'standards').prompt;
+  assert.match(brief, /- App\/src\/One\.Page\.al\n- App\/src\/Two\.Page\.al/);
+  assert.match(brief, /Diff against the base HEAD~1 \(you have no shell\):[\s\S]*\+page 50100 One/);
+  const saved = JSON.parse(fs.readFileSync(path.join(dir, 'demo-bcquality-review.json'), 'utf8'));
+  assert.deepStrictEqual([saved.provider.executed, saved.provider.execution, r.file], [true, 'runner-domain-scoped', path.join(dir, 'demo-bcquality-review.json')]);
+  assert.match(saved.provider.note, /run by ALDC \(factory\.js --step/);
+  // Named files and no requirement (/aldc:review): the plan folder "direct"; a certified review asked for leaves it out.
+  const direct = await F.bcqStep({ project: root, host, step: 'review', files: 'App/src/Two.Page.al', limits: { domains: 1 }, bcquality: provider });
+  assert.deepStrictEqual([direct.requirement, direct['skills-run'], direct['not-run']], ['direct', ['al-ui-review'], ['style']]);
+  assert.ok(fs.existsSync(path.join(path.dirname(dir), 'direct', 'direct-bcquality-review.json')));
+  const cert = await F.bcqStep({ project: root, req: 'demo', host, step: 'review', base: 'HEAD~1', certified: true, bcquality: provider });
+  assert.deepStrictEqual([cert.result, cert.reason], ['not-run', 'the certified BCQuality review runs the whole composition in this run']);
+  // Its own log, with what each call cost; no factory run was recorded.
+  const log = JSON.parse(fs.readFileSync(path.join(dir, 'bcquality-steps.json'), 'utf8'));
+  assert.deepStrictEqual(log.runs.map((x) => [x.step, x.result]), [['knowledge', 'not-run'], ['knowledge', 'consulted'], ['knowledge', 'kept'], ['review', 'executed'], ['review', 'not-run']]);
+  assert.ok(log.runs[1].cost > 0 && log.runs[3].cost > 0);
+  assert.ok(!fs.existsSync(path.join(dir, 'factory-run.json')));
+  await assert.rejects(F.bcqStep({ project: root, req: 'demo', host, step: 'cut', bcquality: provider }), /unknown step cut/);
+});

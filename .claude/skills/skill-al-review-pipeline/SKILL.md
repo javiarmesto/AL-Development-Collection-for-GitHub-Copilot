@@ -97,8 +97,9 @@ open each listed article and give it a disposition in `review.bcquality.articles
 applicable article: report it as a finding instead.
 
 **Two paths for BCQuality (aldc-claude).** In Claude Code the Skill tool can load
-`bcquality:al-code-review` inside a subagent, but no run so far has been observed
-completing Entry → dispatch → leaves there. So:
+`bcquality:al-code-review` inside a subagent. The whole composition has not been observed
+completing Entry → dispatch → leaves there; one domain with a focused goal has (6.0.12, a
+factory run with a real model: four domain skills completed). So:
 1. **ALDC selection (always).** The plugin's *BCQuality selection* is an ALDC keyword
    match over the installed BCQuality root, not a provider execution. Read every
    selected article and give each a disposition, then set
@@ -112,8 +113,8 @@ completing Entry → dispatch → leaves there. So:
    Entry. If it completes, keep its sub-results verbatim, set `outcome: "completed"`
    and `provider.executed: true`. If it does not complete, record that in
    `provider.detail` and keep the selection result; it is not a failure.
-3. **Provider by domain, run by the factory (6.0.12).** In a factory run the runner
-   executes the provider itself before the final review: one isolated step per
+3. **Provider by domain, run outside you (6.0.12).** The factory runner, the Conductor and
+   `/aldc:review` (`factory.js --step review`) execute the provider before the review: one isolated step per
    knowledge domain of the change (reviewer scope `standards`), each with a focused
    goal that Entry dispatches to the domain skill. When the brief says so, record
    `provider.executed: true`, `provider.execution: "runner-domain-scoped"`, the

@@ -72,9 +72,9 @@ function unsupportedReports(cwd, since) {
       const full = path.join(dir, f);
       // 2 s tolerance: file times and Date.now() tick at different resolutions on Windows.
       if (since && fs.statSync(full).mtimeMs < since - 2000) continue;
-      // Brake 2 is only required where it can run: BCQuality installed and not disabled for the project.
+      // A BCQuality review is only required where it can run: BCQuality installed and not disabled for the project.
       const requireReview = !!runtime.bcqualityRoot() && !runtime.bcqualityDisabled(cwd);
-      const problems = evidence.finalReportProblems(cwd, runtime.read(full) || '', { requireReview });
+      const problems = evidence.finalReportProblems(cwd, runtime.read(full) || '', { requireReview, planDir: dir });
       if (problems.length) out.push({ report: path.relative(cwd, full).split(path.sep).join('/'), problems });
     }
   }

@@ -91,7 +91,8 @@ function context(payload, pluginRoot = path.resolve(__dirname, '..')) {
   const warn = warnings(cwd).map((w) => `⚠️ ALDC: ${w}\n`).join('');
   return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext:
     fs.readFileSync(path.join(pluginRoot,'project-guidance.md'),'utf8') + gateText(runtime.autonomy(cwd)) + testText(runtime.testRunner(cwd)) + resumeText(cwd) + warn + offerText() + waitText() +
-    `Read the terminal tool contract at ${path.join(pluginRoot,'skills/skill-migrate/references/cli-al-tools.md')}. Plugin root: ${pluginRoot}. Initialization is an explicit user action.\n` },
+    `Read the terminal tool contract at ${path.join(pluginRoot,'skills/skill-migrate/references/cli-al-tools.md')}. Plugin root: ${pluginRoot}. Initialization is an explicit user action.\n` +
+    (runtime.pluginRootNote(process.env, pluginRoot) ? `${runtime.pluginRootNote(process.env, pluginRoot)}\n` : '') },
     ...(warn ? { systemMessage: warn.trim() } : {}) };
 }
 if (require.main === module) {

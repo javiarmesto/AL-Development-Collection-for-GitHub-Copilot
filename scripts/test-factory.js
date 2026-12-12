@@ -874,7 +874,7 @@ test('6.0.11: the minor findings of an approved review get one correction and on
   const { root, dir } = project();
   let reviews = 0;
   const s = script((c) => {
-    if (c.role === 'spec-reviewer') return { cost: 0.4, text: APPROVED_WITH(++reviews === 1 ? [TOOLTIP, NOT_FIXABLE, NOTE] : [{ ...TOOLTIP, id: 'native:style:another' }]) };
+    if (c.role === 'spec-reviewer') return { cost: 0.4, text: APPROVED_WITH(++reviews === 1 ? [TOOLTIP, NOT_FIXABLE, NOTE] : [{ ...TOOLTIP, id: 'native:style:another', location: { file: 'App/src/T-02.Codeunit.al', line: 2 } }]) };
     if (c.role === 'integrator' && /left these minor findings/.test(c.prompt)) return { cost: 0.1, files: { 'App/src/T-01.Codeunit.al': 'codeunit 50100 "Feature T-01"\n{\n    // tooltip corrected\n}\n' } };
     return null;
   });
@@ -887,7 +887,7 @@ test('6.0.11: the minor findings of an approved review get one correction and on
   const logged = run.steps.filter((x) => x.kind === 'review');
   assert.strictEqual(logged.length, 2, 'one more review, and the minor findings of that one are only reported');
   assert.deepStrictEqual([logged[0].minor, logged[0].minorCorrection], [['native:style:cue-tooltip-wording'], 'sent to the integration step']);
-  assert.deepStrictEqual([logged[1].minor, logged[1].minorCorrection], [['native:style:another'], 'not made: one correction already made']);
+  assert.deepStrictEqual([logged[1].minor, logged[1].minorCorrection], [['native:style:another'], 'not made: one correction already made, and the review repeats none of its findings']);
   const fix = run.steps.find((x) => x.kind === 'minor-correction');
   assert.deepStrictEqual([fix.result, fix.files], ['committed', ['App/src/T-01.Codeunit.al']]);
   assert.match(git(root, 'log', '--format=%s', '-1'), /^fix\(demo\): final review recommendations$/);
@@ -1436,7 +1436,7 @@ test('6.0.12: one BCQuality step alone (--step), for the Conductor and /aldc:rev
   // Probe: what is installed, read by code. No model call, no log. A real Conductor run took a project
   // with no bcquality block in aldc.yaml for "not configured" and skipped the knowledge step.
   const probe = await F.bcqStep({ project: root, req: 'demo', host, step: 'probe', bcquality: provider });
-  assert.deepStrictEqual([probe.result, probe.root, probe.knowledge, probe.review, probe.questions, probe['domain-limit']], ['available', home, true, true, 3, 4]);
+  assert.deepStrictEqual([probe.result, probe.root, probe.knowledge, probe.review, probe.questions, probe['domain-limit']], ['available', home, true, true, 3, 5]);
   assert.ok(probe.domains.includes('ui') && probe.domains.includes('error-handling'), 'the domains a researcher may name');
   const off = await F.bcqStep({ project: root, req: 'demo', host, step: 'probe', bcquality: { root: null, reason: 'BCQuality is not installed' } });
   assert.deepStrictEqual([off.result, off.reason], ['not-available', 'BCQuality is not installed']);
@@ -1478,4 +1478,77 @@ test('6.0.12: one BCQuality step alone (--step), for the Conductor and /aldc:rev
   assert.ok(log.runs[1].cost > 0 && log.runs[3].cost > 0);
   assert.ok(!fs.existsSync(path.join(dir, 'factory-run.json')));
   await assert.rejects(F.bcqStep({ project: root, req: 'demo', host, step: 'cut', bcquality: provider }), /unknown step cut/);
+});
+
+// 6.0.13: what Javier's run on Windows with 6.0.12 showed (cronus-042, Copilot CLI): two medium-confidence style
+// findings of BCQuality with a location and a fix were only reported, the correction of the reviewer's own
+// minor findings did not settle the tooltip, and the second review found it again with no correction left.
+test('6.0.13: a minor finding the re-review repeats gets a second correction; a third time it is reported', async () => {
+  const { root } = project();
+  let reviews = 0, fixes = 0;
+  const at = (id, line) => ({ ...TOOLTIP, id, location: { file: 'App/src/T-01.Codeunit.al', line } });
+  const s = script((c) => {
+    if (c.role === 'spec-reviewer') { reviews++; return { cost: 0.4, text: APPROVED_WITH([at(`native:style:pass-${reviews}`, 2 + reviews)]) }; }
+    if (c.role === 'integrator' && /left these minor findings/.test(c.prompt)) return { cost: 0.1, files: { 'App/src/T-01.Codeunit.al': `codeunit 50100 "Feature T-01"\n{\n    // correction ${++fixes}\n}\n` } };
+    return null;
+  });
+  const { run } = await factory(root, s);
+  assert.strictEqual(run.outcome, 'finished', run.reason);
+  const logged = run.steps.filter((x) => x.kind === 'review');
+  assert.deepStrictEqual(logged.map((x) => x.minorCorrection), ['sent to the integration step', 'second correction: the review repeats 1 finding(s) of the first', 'not made: two corrections already made']);
+  assert.deepStrictEqual(run.steps.filter((x) => x.kind === 'minor-correction').map((x) => x.result), ['committed', 'committed']);
+  assert.match(git(root, 'show', 'HEAD:App/src/T-01.Codeunit.al'), /correction 2/);
+  assert.deepStrictEqual([F.sameFinding(at('a', 10), at('b', 20)), F.sameFinding(at('a', 10), at('b', 21)), F.sameFinding(at('a', 10), at('a', 90)), F.sameFinding(at('a', 10), { ...at('b', 10), location: { file: 'App\\src\\T-02.Codeunit.al', line: 10 } })], [true, false, true, false]);
+});
+
+test('6.0.13: a BCQuality minor finding at medium confidence with a location and a fix joins the correction', async () => {
+  const { root, dir } = project();
+  const home = bcqHome();
+  const MEDIUM = { id: 'al-style-review:agent-tooltip-spaces', severity: 'minor', confidence: 'medium', message: 'The ToolTip has a run of spaces', location: { file: 'App/src/T-02.Codeunit.al', line: 1 }, references: [], 'fix-hint': 'Collapse the spaces.' };
+  const LOW = { ...MEDIUM, id: 'al-style-review:agent-maybe', confidence: 'low', message: 'Maybe rename the variable' };
+  const s = withBcq((c) => (c.role === 'standards' && /domain "ui"/.test(c.prompt) ? { cost: 0.3, text: BCQ_REPORT('al-ui-review', 'completed', [MEDIUM, BCQ_UNSURE, LOW]) } : null));
+  const { run, calls } = await factory(root, s, { bcquality: () => F.bcqProvider(root, { BCQUALITY_HOME: home }, runtimeStub()) });
+  assert.strictEqual(run.outcome, 'finished', run.reason);
+  const minor = calls.find((c) => c.role === 'integrator' && /left these minor findings/.test(c.prompt)).prompt;
+  assert.match(minor, /- The ToolTip has a run of spaces \(App\/src\/T-02\.Codeunit\.al:1\)\n {2}Fix hint: Collapse the spaces\./);
+  assert.doesNotMatch(minor, /too long|rename the variable/, 'no fix, or low confidence: reported only');
+  const done = run.steps.find((x) => x.kind === 'bcquality' && x.result === 'findings handled');
+  assert.deepStrictEqual([done.corrected, done.reported.sort()], [['al-style-review:agent-tooltip-spaces'], ['al-style-review:agent-maybe', 'al-ui-review:agent-tooltip']]);
+  assert.deepStrictEqual([F.fixable(MEDIUM), F.fixable(BCQ_UNSURE), F.fixable(LOW), F.fixable(BCQ_MINOR), F.fixable({ ...MEDIUM, location: null })], [true, false, false, true, false]);
+  assert.ok(fs.existsSync(path.join(dir, 'demo-bcquality-review.json')));
+});
+
+test('6.0.13: security and privacy review first when they match, and a domain that does not apply gives its place', async () => {
+  const home = bcqHome();
+  for (const d of ['security', 'privacy', 'web-services']) {
+    const leaf = path.join(home, 'microsoft', 'skills', 'review', `al-${d}-review.md`);
+    fs.writeFileSync(leaf, `---\nid: al-${d}-review\n---\n`);
+  }
+  // Keyword order: ui 3, style 2, web-services 2, security 1, privacy 1.
+  const rt = runtimeStub({ bcqualitySelection: () => ({ articles: ['ui/a.md', 'ui/b.md', 'ui/c.md', 'style/one.md', 'style/two.md', 'web-services/a.md', 'web-services/b.md', 'security/x.md', 'privacy/x.md'].map((p) => ({ path: `microsoft/knowledge/${p}` })) }) });
+  const { root, dir } = project();
+  fs.writeFileSync(path.join(root, 'App', 'src', 'One.Page.al'), 'page 50100 One\n{\n}\n');
+  const calls = [];
+  const FIXME = { id: 'al-ui-review:agent-caption', severity: 'minor', confidence: 'medium', message: 'Caption has two spaces', location: { file: 'App/src/One.Page.al', line: 1 }, references: [], 'suggested-code': "Caption = 'One';" };
+  const host = fake.create({ calls, script: script((c) => {
+    const d = (c.prompt.match(/domain "([a-z-]+)"/) || [])[1];
+    return { cost: 0.2, text: BCQ_REPORT(`al-${d}-review`, d === 'security' ? 'not-applicable' : 'completed', d === 'ui' ? [FIXME] : []) };
+  }) });
+  const r = await F.bcqStep({ project: root, req: 'demo', host, step: 'review', files: 'App/src/One.Page.al', limits: { domains: 3 }, bcquality: () => F.bcqProvider(root, { BCQUALITY_HOME: home }, rt) });
+  assert.deepStrictEqual(calls.filter((c) => c.role === 'standards').map((c) => (c.prompt.match(/domain "([a-z-]+)"/) || [])[1]), ['security', 'privacy', 'ui', 'style']);
+  assert.deepStrictEqual([r.result, r.domains, r.replaced, r['not-run']], ['executed', { security: 'not-applicable', privacy: 'completed', ui: 'completed', style: 'completed' }, { security: 'style' }, ['web-services']]);
+  assert.deepStrictEqual(r.other.map((x) => [x.id, x.fix, x['suggested-code']]), [['al-ui-review:agent-caption', true, "Caption = 'One';"]]);
+  const saved = JSON.parse(fs.readFileSync(path.join(dir, 'demo-bcquality-review.json'), 'utf8'));
+  assert.deepStrictEqual(saved.domains.map((x) => [x.domain, x.priority || false, x.replaces || null]), [['security', true, null], ['privacy', true, null], ['ui', false, null], ['style', false, 'security']]);
+  assert.match(saved.provider.note, /security and privacy first when they match; 1 in place of a domain that did not apply/);
+  // A crew may set its own order, or none.
+  const plain = await F.bcqStep({ project: root, req: 'plain', host, step: 'review', files: 'App/src/One.Page.al', limits: { domains: 2, priority: [] }, bcquality: () => F.bcqProvider(root, { BCQUALITY_HOME: home }, rt) });
+  assert.deepStrictEqual(Object.keys(plain.domains), ['ui', 'style']);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'tools', 'factory', 'crew.json'), 'utf8')).bcquality, { questions: 3, domains: 5, priority: ['security', 'privacy'] });
+});
+
+test('6.0.13: a lone step finds its host: Copilot CLI sets COPILOT_CLI in its agents\' shell', () => {
+  assert.strictEqual(F.defaultHost({}), 'claude');
+  assert.strictEqual(F.defaultHost({ COPILOT_CLI: '1' }), 'copilot');
+  assert.strictEqual(F.defaultHost({ COPILOT_CLI: '1', ALDC_FACTORY_HOST: 'fake' }), 'fake');
 });

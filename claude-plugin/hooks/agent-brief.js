@@ -72,6 +72,9 @@ function sections(subagentType, cwd, prompt) {
   // M9: investigate the standard flow before hooking into it.
   if (FLOW_ROLES.test(role) && !prompt.includes('Standard Flow'))
     extra.push('Standard Flow: before subscribing to a Base Application publisher, list its events in execution order from its symbols or source, and choose the event that runs after everything your logic depends on (amounts, discounts, status changes, inserts, posting). Planner: report it in the Standard Flow section. Implementer: write a one-line comment above each such subscriber saying why that event.');
+  // 6.0.13: under Copilot CLI a subagent's instructions name ${CLAUDE_PLUGIN_ROOT}, which that host does not expand.
+  const root = runtime.pluginRootNote();
+  if (root && !prompt.includes('ALDC on Copilot CLI: this host does not expand')) extra.push(root);
   const mode = runtime.autonomy(payload.cwd);
   if (mode.gates === 'pre-approved' && !prompt.includes('ALDC autonomy: pre-approved'))
     extra.push('ALDC autonomy: pre-approved. Do not wait for approval and do not stop to ask: decide, state each assumption and decision in your structured output, and finish the task.');

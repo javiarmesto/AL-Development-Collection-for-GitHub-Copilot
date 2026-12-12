@@ -150,6 +150,8 @@ test('the plugin hooks act on the real Copilot CLI: session context, Flow Scout,
     { tool: 'edit', args: { path: file, old_str: al(''), new_str: al('    // After posting: the amounts are final.\n') } }]));
   assert.strictEqual(gates.exit, 0);
   assert.ok(gates.said('Initialization is an explicit user action'), 'the session context reaches the model');
+  // 6.0.13: this host does not expand ${CLAUDE_PLUGIN_ROOT}; the session is given the path instead.
+  assert.ok(gates.said(`Read it as ${path.join(repo, 'claude-plugin')} and write that path in every command`), 'the plugin root reaches the session');
   assert.ok(gates.said('Denied by preToolUse hook: ALDC BC Flow Scout'), 'Flow Scout denies the first write');
   assert.ok(gates.said('has [EventSubscriber] without a one-line comment'), 'the subscriber gate blocks the uncommented write');
   assert.match(fs.readFileSync(file, 'utf8'), /After posting/);
@@ -168,6 +170,7 @@ test('the plugin hooks act on the real Copilot CLI: session context, Flow Scout,
   const child = brief.requests.find(sub);
   assert.ok(child, 'the delegation ran');
   assert.match(JSON.stringify(child.messages.filter((m) => m.role === 'user')), /ALDC autonomy: pre-approved/);
+  assert.match(JSON.stringify(child.messages.filter((m) => m.role === 'user')), /ALDC on Copilot CLI: this host does not expand/, 'and the subagent');
   assert.strictEqual(child.tools.filter((t) => /^al-symbols-mcp-/.test(t.function.name)).length, 6);
 });
 

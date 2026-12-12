@@ -130,8 +130,9 @@ node tools/bcquality/config.js /absolute/project > /tmp/bcquality-config.json
 python3 tools/context-doctor/aldc_context_doctor.py --workspace /absolute/project --host claude --bcquality-config /tmp/bcquality-config.json --runtime /tmp/runtime.json --json
 ```
 
-The exporter requires the declared `js-yaml` dependency (root npm install or an
-explicit install in `tools/aldc-validate`). For Codex local bootstrap, tools live
+The exporter uses an installed `js-yaml` (root npm install or an explicit install in
+`tools/aldc-validate`) when one resolves, else the copy the plugin ships in
+`tools/vendor/js-yaml` (6.0.16). For Codex local bootstrap, tools live
 under `.agents/skills/aldc/scripts/`, including `bcquality/config.js` and
 `aldc-validate/package.json`. Use those paths instead of `tools/`. Export as UTF-8;
 in Windows PowerShell 5 use `[IO.File]::WriteAllText` with UTF8Encoding rather than

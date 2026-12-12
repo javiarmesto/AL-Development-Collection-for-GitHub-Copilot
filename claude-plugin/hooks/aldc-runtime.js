@@ -3,6 +3,7 @@
 // (no js-yaml): hooks must work in any project, before `npm install` of anything.
 const fs = require('fs');
 const os = require('os');
+const crypto = require('crypto');
 const path = require('path');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..');
@@ -117,22 +118,72 @@ function pluginRootNote(env = process.env, root = path.resolve(__dirname, '..'))
 const forHost = (out) => (process.env.COPILOT_CLI && out?.hookSpecificOutput?.additionalContext
   ? { ...out, additionalContext: out.hookSpecificOutput.additionalContext } : out);
 
-/** Root of the bcquality plugin, the same one the host loads its skills from:
- *  BCQUALITY_HOME, else a directory-sourced marketplace (the host loads skills from that
- *  folder, not from the cache), else the installed cache path. A different root from the
- *  skill's made the reviewer distrust the selection and skip the provider (evals Oct 2026). */
-function bcqualityRoot() {
-  if (process.env.BCQUALITY_HOME && fs.existsSync(process.env.BCQUALITY_HOME)) return process.env.BCQUALITY_HOME;
+/** Case-insensitive on Windows only: the same folder written two ways is one root. */
+const samePath = (a, b) => {
+  const n = (p) => { const r = path.resolve(String(p || '')); return process.platform === 'win32' ? r.toLowerCase() : r; };
+  return !!a && !!b && n(a) === n(b);
+};
+
+/** Whether a folder is a BCQuality plugin: its review skill is there and its manifest, when it has one, names bcquality. */
+function isBcqualityRoot(dir) {
+  if (!dir || !fs.existsSync(path.join(dir, 'skills', 'al-code-review', 'SKILL.md'))) return false;
+  const manifest = readJson(path.join(dir, 'plugin.json')) || readJson(path.join(dir, '.claude-plugin', 'plugin.json'));
+  return !manifest?.name || manifest.name === 'bcquality';
+}
+
+/** The BCQuality copy Claude Code loads: a directory-sourced marketplace (the host loads skills from that folder,
+ *  not from the cache), else the installed cache path; {root, source} or null. Claude Code's files only. */
+function bcqualityClaudeInstall() {
   const data = readJson(path.join(pluginsDir(), 'installed_plugins.json'));
   const entry = Object.entries(data?.plugins || {}).find(([k]) => /^bcquality@/.test(k));
-  const market = entry && readJson(path.join(pluginsDir(), 'known_marketplaces.json'))?.[entry[0].split('@')[1]];
+  if (!entry) return null;
+  const market = readJson(path.join(pluginsDir(), 'known_marketplaces.json'))?.[entry[0].split('@')[1]];
   const dir = market?.source?.source === 'directory' ? (market.installLocation || market.source.path) : null;
-  if (dir && fs.existsSync(path.join(dir, 'skills', 'al-code-review', 'SKILL.md'))) return dir;
-  const install = Array.isArray(entry?.[1]) ? entry[1][0]?.installPath : entry?.[1]?.installPath;
-  if (install && fs.existsSync(install)) return install;
+  if (dir && isBcqualityRoot(dir)) return { root: dir, source: 'directory-marketplace' };
+  const install = Array.isArray(entry[1]) ? entry[1][0]?.installPath : entry[1]?.installPath;
+  return install && fs.existsSync(install) ? { root: install, source: 'cache' } : null;
+}
+
+/**
+ * 6.0.16: the one BCQuality root of this session: {root, source, declared, problem, note}.
+ * source is env, directory-marketplace, cache, plugin-folder or none.
+ * - BCQUALITY_HOME, when set, is that folder or nothing. A declared folder that does not exist or is not a
+ *   BCQuality plugin gives root null and a problem, never a silent switch to another copy: in the 12 Dec 2026
+ *   Copilot CLI rehearsal the session loaded BCQuality 1.11.0 from --plugin-dir while the hook briefed the
+ *   architect from Claude Code's 1.9.0 cache.
+ * - Under Copilot CLI, only Copilot's own plugin folders (beside this plugin): Claude Code's installed_plugins.json
+ *   describes the other host.
+ * - Under Claude Code, the copy Claude Code loads, else a folder beside this plugin.
+ * A launcher that knows the path passes the same one to --plugin-dir and BCQUALITY_HOME.
+ */
+function bcqualityResolve(env = process.env) {
+  const fix = 'Set BCQUALITY_HOME to the folder the host loads the bcquality plugin from (the path given to --plugin-dir, or the installed plugin folder), or unset it.';
+  if (env.BCQUALITY_HOME) {
+    const declared = path.resolve(String(env.BCQUALITY_HOME));
+    const none = { root: null, source: 'env', declared, note: null };
+    if (!fs.existsSync(declared)) return { ...none, problem: `BCQUALITY_HOME names ${declared}, which does not exist. ALDC does not fall back to another BCQuality copy. ${fix}` };
+    if (!isBcqualityRoot(declared)) return { ...none, problem: `BCQUALITY_HOME names ${declared}, which is not a BCQuality plugin (no skills/al-code-review/SKILL.md, or its plugin.json names another plugin). ALDC does not fall back to another BCQuality copy. ${fix}` };
+    const other = env.COPILOT_CLI ? null : bcqualityClaudeInstall();
+    const note = other && !samePath(other.root, declared)
+      ? `Claude Code also has BCQuality installed at ${other.root}. ALDC uses BCQUALITY_HOME; if this session loads the other copy, point BCQUALITY_HOME at it.` : null;
+    return { root: declared, source: 'env', declared, problem: null, note };
+  }
+  if (env.COPILOT_CLI) {
+    const beside = bcqualityBeside(PLUGIN_ROOT);
+    return { root: beside, source: beside ? 'plugin-folder' : 'none', declared: null, problem: null,
+      note: beside ? null : 'Under Copilot CLI, ALDC finds BCQuality only beside its own plugin folder. If you load BCQuality with --plugin-dir, set BCQUALITY_HOME to that same path.' };
+  }
+  const claude = bcqualityClaudeInstall();
+  if (claude) return { ...claude, declared: null, problem: null, note: null };
   // 6.0.12: Copilot CLI keeps its plugins side by side (installed-plugins/_direct/<owner>--<repo>-<id>) and has no
   // installed_plugins.json: a BCQuality installed only there is the folder beside this plugin.
-  return bcqualityBeside(PLUGIN_ROOT);
+  const beside = bcqualityBeside(PLUGIN_ROOT);
+  return { root: beside, source: beside ? 'plugin-folder' : 'none', declared: null, problem: null, note: null };
+}
+
+/** Root of the bcquality plugin this session uses, or null (see bcqualityResolve). */
+function bcqualityRoot(env = process.env) {
+  return bcqualityResolve(env).root;
 }
 
 /** A BCQuality plugin folder next to `pluginRoot`, or under another folder of Copilot CLI's installed-plugins
@@ -146,16 +197,15 @@ function bcqualityBeside(pluginRoot) {
   return hit || null;
 }
 
-/** What was observed about a BCQuality root: where it came from, the plugin version and the git HEAD
- *  (read from .git, no git process). Recorded in briefs so a selection carries its provenance. */
-function bcqualityProvenance(root) {
+/** What is known about a BCQuality root: where it came from (the resolver's source when it is the session's root),
+ *  the version its plugin.json declares and the git HEAD observed in its .git (read from the files, no git process). */
+function bcqualityProvenance(root, env = process.env) {
   if (!root) return { rootSource: 'none', version: null, head: null };
-  const norm = (p) => path.resolve(String(p || '')).toLowerCase();
-  let rootSource = 'cache';
-  if (process.env.BCQUALITY_HOME && norm(process.env.BCQUALITY_HOME) === norm(root)) rootSource = 'env';
-  else {
-    const markets = readJson(path.join(pluginsDir(), 'known_marketplaces.json')) || {};
-    if (Object.values(markets).some((m) => m?.source?.source === 'directory' && norm(m.installLocation || m.source.path) === norm(root))) rootSource = 'directory-marketplace';
+  const session = bcqualityResolve(env);
+  let rootSource = samePath(session.root, root) ? session.source : null;
+  if (!rootSource) {
+    const claude = env.COPILOT_CLI ? null : bcqualityClaudeInstall();
+    rootSource = claude && samePath(claude.root, root) ? claude.source : (samePath(env.BCQUALITY_HOME, root) ? 'env' : 'given');
   }
   const manifest = readJson(path.join(root, 'plugin.json')) || readJson(path.join(root, '.claude-plugin', 'plugin.json'));
   let head = null;
@@ -167,37 +217,59 @@ function bcqualityProvenance(root) {
   return { rootSource, version: manifest?.version || null, head };
 }
 
+/** One line for a brief: the root, its source, the declared version and the observed revision, kept apart. */
+function bcqualityProvenanceLine(root, env = process.env) {
+  const p = bcqualityProvenance(root, env);
+  return `Provenance: root ${String(root).split(path.sep).join('/')} (${p.rootSource}) · bcquality ${p.version || 'version unknown'} (declared in its plugin.json) · ${p.head ? 'git HEAD ' + p.head + ' (observed)' : 'no git HEAD observed'}`;
+}
+
+/** BCQuality's knowledge layers this session reads: BCQUALITY_ENABLED_LAYERS (comma-separated, the variable
+ *  certified-review.js passes as -EnabledLayers), else Entry's default of all three. */
+function bcqualityLayers(env = process.env) {
+  const all = ['microsoft', 'community', 'custom'];
+  const asked = String(env.BCQUALITY_ENABLED_LAYERS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const valid = all.filter((l) => asked.includes(l));
+  return valid.length ? valid : all;
+}
+
 /** Path of a skill of the installed BCQuality plugin (e.g. 'al-knowledge'), or null when absent. */
 function bcqualitySkill(name, root = bcqualityRoot()) {
   const file = root && path.join(root, 'skills', name, 'SKILL.md');
   return file && fs.existsSync(file) ? file : null;
 }
 
-/** BCQuality knowledge articles {path, domain, keywords, title}; cached per root and plugin version. */
-function bcqualityArticles(root) {
-  const version = bcqualityProvenance(root);
-  const cache = path.join(os.tmpdir(), 'aldc-claude-bcq-' + Buffer.from(root + '|' + version.version + '|' + version.head).toString('hex').slice(-32) + '.json');
-  const cached = readJson(cache);
-  if (cached?.root === root) return cached.articles;
-  const articles = [];
+/** BCQuality knowledge articles {path, domain, keywords, title} of the enabled layers. 6.0.16: the cache is keyed by
+ *  root, layers and a fingerprint of every article's path, size and modification time, so an edit without a version
+ *  change, or a layer turned off, is seen at once (it was keyed by root, version and HEAD only). */
+function bcqualityArticles(root, layers = bcqualityLayers()) {
+  const files = [];
   const walk = (dir) => {
     let entries; try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
     for (const e of entries) {
       const full = path.join(dir, e.name);
       if (e.isDirectory()) walk(full);
       else if (e.name.endsWith('.md') && e.name !== 'README.md') {
-        const text = read(full) || '';
-        const front = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
-        if (!front) continue;
-        const keywords = ((front[1].match(/^keywords:\s*\[(.*)\]/m) || [])[1] || '').split(',').map((k) => k.trim()).filter(Boolean);
-        if (!keywords.length) continue;
-        articles.push({ path: path.relative(root, full).split(path.sep).join('/'), domain: ((front[1].match(/^domain:\s*(.+)$/m) || [])[1] || '').trim(),
-          keywords, title: ((text.match(/^# (.+)$/m) || [])[1] || e.name).trim() });
+        let st; try { st = fs.statSync(full); } catch { continue; }
+        files.push({ full, stamp: `${path.relative(root, full)}|${st.size}|${st.mtimeMs}` });
       }
     }
   };
-  for (const layer of ['microsoft', 'community', 'custom']) walk(path.join(root, layer, 'knowledge'));
-  try { fs.writeFileSync(cache, JSON.stringify({ root, articles })); } catch { /* best effort */ }
+  for (const layer of layers) walk(path.join(root, layer, 'knowledge'));
+  const fingerprint = crypto.createHash('sha256').update([root, layers.join(','), ...files.map((f) => f.stamp)].join('\n')).digest('hex');
+  const cache = path.join(os.tmpdir(), 'aldc-claude-bcq-' + fingerprint.slice(0, 32) + '.json');
+  const cached = readJson(cache);
+  if (cached?.root === root && cached.fingerprint === fingerprint) return cached.articles;
+  const articles = [];
+  for (const { full } of files) {
+    const text = read(full) || '';
+    const front = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+    if (!front) continue;
+    const keywords = ((front[1].match(/^keywords:\s*\[(.*)\]/m) || [])[1] || '').split(',').map((k) => k.trim()).filter(Boolean);
+    if (!keywords.length) continue;
+    articles.push({ path: path.relative(root, full).split(path.sep).join('/'), domain: ((front[1].match(/^domain:\s*(.+)$/m) || [])[1] || '').trim(),
+      keywords, title: ((text.match(/^# (.+)$/m) || [])[1] || path.basename(full)).trim() });
+  }
+  try { fs.writeFileSync(cache, JSON.stringify({ root, fingerprint, articles })); } catch { /* best effort */ }
   return articles;
 }
 
@@ -268,19 +340,23 @@ function bcqualityDisabledLeaves(cwd) {
 
 /** Up to max BCQuality articles whose keywords occur in the phase's AL files (or the whole project) and the brief.
  *  Scoped to the files the brief names, so a small phase gets a short, relevant list (aldc-claude M11).
- *  Null when the project disabled BCQuality: nothing is discovered or scanned. */
-function bcqualitySelection(cwd, brief, max = 15) {
+ *  Null when the project disabled BCQuality or none is found: nothing is discovered or scanned.
+ *  6.0.16: {root: null, problem, articles: []} when the declared root is unusable, so the brief can say why.
+ *  opts.root: the root the caller resolved (the factory runner's), so both use one copy. */
+function bcqualitySelection(cwd, brief, max = 15, opts = {}) {
   if (bcqualityDisabled(cwd)) return null;
-  const root = bcqualityRoot();
+  const resolved = opts.root ? { root: opts.root, problem: null } : bcqualityResolve(opts.env || process.env);
+  if (resolved.problem) return { root: null, problem: resolved.problem, articles: [], scope: null };
+  const root = resolved.root;
   if (!root) return null;
   const files = briefFiles(cwd, brief);
   const source = files.length ? files.map((f) => (read(f) || '').toLowerCase()).join('\n') : alSource(cwd);
   const haystack = source + '\n' + String(brief || '').toLowerCase();
   const words = (k) => k.toLowerCase().split('-').filter((w) => w.length > 3);
-  const scored = bcqualityArticles(root)
+  const scored = bcqualityArticles(root, bcqualityLayers(opts.env || process.env))
     .map((a) => ({ a, s: a.keywords.reduce((n, k) => n + (words(k).length && words(k).every((w) => haystack.includes(w)) ? 1 : 0), 0) }))
     .filter((x) => x.s >= 2).sort((x, y) => y.s - x.s).slice(0, max);
-  return { root: root.split(path.sep).join('/'), articles: scored.map((x) => x.a), scope: files.length ? `${files.length} file(s) named in the brief` : 'whole project' };
+  return { root: root.split(path.sep).join('/'), rawRoot: root, problem: null, articles: scored.map((x) => x.a), scope: files.length ? `${files.length} file(s) named in the brief` : 'whole project' };
 }
 
 /** Whether a plugin id prefix is installed for this user (installed_plugins.json). */
@@ -316,4 +392,4 @@ function enabledPluginIds(name, cwd = process.cwd()) {
   }).map(([id]) => id);
 }
 
-module.exports = { pluginRootNote, testRunner, readState, writeState, bcqualityDisabled, bcqualityDisabledLeaves, bcqualitySetting, bcqualityRoot, bcqualityBeside, bcqualityProvenance, bcqualitySkill, bcqualityArticles, bcqualitySelection, alSource, briefFiles, pluginInstalled, enabledPluginIds, configDir, PLUGIN_ROOT, autonomy, plansRoot, bcqualityInstalled, rulesBrief, sessionFile, readStdin, toolFile, toolText, agentType, forHost, yamlValue, read };
+module.exports = { pluginRootNote, testRunner, readState, writeState, bcqualityDisabled, bcqualityDisabledLeaves, bcqualitySetting, bcqualityRoot, bcqualityResolve, bcqualityLayers, bcqualityProvenanceLine, isBcqualityRoot, bcqualityBeside, bcqualityProvenance, bcqualitySkill, bcqualityArticles, bcqualitySelection, alSource, briefFiles, pluginInstalled, enabledPluginIds, configDir, PLUGIN_ROOT, autonomy, plansRoot, bcqualityInstalled, rulesBrief, sessionFile, readStdin, toolFile, toolText, agentType, forHost, yamlValue, read };

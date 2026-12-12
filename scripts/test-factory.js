@@ -1239,7 +1239,7 @@ test('6.0.12: the runner reads what BCQuality offers on this machine, and the qu
   assert.deepStrictEqual(F.knowledgeDomains(home), ['error-handling', 'style', 'ui']);
   // Not installed, turned off in the project, or no runtime beside the runner: the reason is kept.
   assert.match(F.bcqProvider(root, {}, runtimeStub()).reason, /not installed/);
-  assert.match(F.bcqProvider(root, { BCQUALITY_HOME: path.join(home, 'gone') }, null).reason, /not installed/);
+  assert.match(F.bcqProvider(root, { BCQUALITY_HOME: path.join(home, 'gone') }, null).reason, /does not exist; the runner does not fall back to another BCQuality copy/);
   assert.match(F.bcqProvider(root, { BCQUALITY_HOME: home }, runtimeStub({ bcqualityDisabled: () => true })).reason, /turned off for this project/);
   assert.deepStrictEqual(F.bcqProvider(root, { BCQUALITY_HOME: home }, null).select(['App/src/A.Page.al']), []);
   assert.deepStrictEqual([p.runtime, F.bcqProvider(root, { BCQUALITY_HOME: home }, null).runtime], [true, false]);
@@ -1639,4 +1639,63 @@ test('6.0.14: after security and privacy, the domains the changed file types tou
   const saved = JSON.parse(fs.readFileSync(path.join(dir, 'demo-bcquality-review.json'), 'utf8'));
   assert.deepStrictEqual(saved.domains.map((x) => [x.domain, !!x.priority, !!x.touched]), [['security', true, false], ['data-modeling', false, true], ['ui', false, false]]);
   assert.match(saved.provider.note, /then those the changed file types touch \(data-modeling\)/);
+});
+
+test('6.0.16: one BCQuality root per run: the copy the steps load, never a silent switch to another one', async () => {
+  // Two copies with the same version in different folders: the check tells them apart by path.
+  const stable = bcqHome(), pilot = bcqHome();
+  const aldc = fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-plugin-'));
+  const dirs = [aldc, pilot].join(path.delimiter);
+  assert.deepStrictEqual(F.bcqRoot({ ALDC_FACTORY_PLUGIN_DIRS: dirs }), { root: pilot, source: 'plugin-dir', problem: null });
+  assert.deepStrictEqual(F.bcqRoot({ ALDC_FACTORY_PLUGIN_DIRS: dirs, BCQUALITY_HOME: pilot }), { root: pilot, source: 'env', problem: null });
+  const mixed = F.bcqRoot({ ALDC_FACTORY_PLUGIN_DIRS: dirs, BCQUALITY_HOME: stable });
+  assert.strictEqual(mixed.root, null);
+  assert.ok(mixed.problem.includes(stable) && mixed.problem.includes(pilot), mixed.problem);
+  const { root } = project();
+  assert.match(F.bcqProvider(root, { ALDC_FACTORY_PLUGIN_DIRS: dirs, BCQUALITY_HOME: stable }, runtimeStub()).reason, /give both the same folder/);
+  assert.strictEqual(F.bcqProvider(root, { ALDC_FACTORY_PLUGIN_DIRS: dirs }, runtimeStub()).root, pilot);
+  // A step that reports another folder as pluginRoot ran on another copy; a non-path value is not compared.
+  assert.strictEqual(F.otherRoot(pilot, pilot + path.sep), null);
+  assert.strictEqual(F.otherRoot(pilot, stable), stable);
+  assert.strictEqual(F.otherRoot(pilot, '${CLAUDE_PLUGIN_ROOT}'), null);
+  // The selection is asked for the run's root, so the hook's keyword match reads the same copy.
+  let asked = null;
+  const rt = runtimeStub({ bcqualitySelection: (p, f, max, opts) => { asked = opts; return { articles: [] }; } });
+  F.bcqProvider(root, { BCQUALITY_HOME: pilot }, rt).select(['App/src/A.Page.al']);
+  assert.deepStrictEqual(asked, { root: pilot });
+  // A review domain answered from another copy is not used.
+  const other = project();
+  fs.writeFileSync(path.join(other.root, 'App', 'src', 'One.Page.al'), 'page 50100 One\n{\n}\n');
+  const elsewhere = BCQ_REPORT('al-ui-review', 'completed', []).replace('"route":"skill-tool"', `"route":"skill-tool","pluginRoot":${JSON.stringify(stable)}`);
+  const host = fake.create({ calls: [], script: script(() => ({ cost: 0.1, text: elsewhere })) });
+  const one = runtimeStub({ bcqualitySelection: () => ({ articles: [{ path: 'microsoft/knowledge/ui/a.md' }] }) });
+  const r = await F.bcqStep({ project: other.root, req: 'demo', host, step: 'review', files: 'App/src/One.Page.al', limits: { domains: 1 }, bcquality: () => F.bcqProvider(other.root, { BCQUALITY_HOME: pilot }, one) });
+  const saved = JSON.parse(fs.readFileSync(path.join(other.dir, 'demo-bcquality-review.json'), 'utf8'));
+  assert.match(saved.domains[0].reason, /ran on BCQuality at .*not on the run's root/);
+  assert.deepStrictEqual([saved.provider.executed, r.domains], [false, { ui: 'other-root' }]);
+});
+
+test('6.0.16: the steps get the prepared index the runner checked, or the reason they use path-based discovery', () => {
+  const KI = require(path.join(__dirname, '..', 'claude-plugin', 'tools', 'bcquality', 'knowledge-index.js'));
+  const home = bcqHome();
+  const { root } = project();
+  const none = F.bcqProvider(root, { BCQUALITY_HOME: home }, runtimeStub());
+  assert.deepStrictEqual([none.index.state, none.index.source, none.index.path], ['missing', 'default', path.join(home, 'knowledge-index.json')]);
+  assert.match(F.P.standards('demo', 'ui', none, ['App/src/A.Page.al']), /The runner found no fresh prepared index \(missing: no index file\)\..*Record "index": "not-attempted"/);
+  // A fresh index the launcher names (outside the project) is the runner's preparation, recorded apart: a step without
+  // a shell still records not-attempted and never reads the one-line index through a file reader.
+  const rows = [...KI.articlesOnDisk(home, KI.LAYERS)].map(([p, f]) => ({ path: p, layer: p.split('/')[0], sourceSha256: require('crypto').createHash('sha256').update(fs.readFileSync(f)).digest('hex') }));
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-runner-')), 'knowledge-index.json');
+  fs.writeFileSync(file, JSON.stringify({ version: 1, generatedAt: new Date().toISOString(), enabledLayers: ['microsoft', 'community', 'custom'], knowledgeAllow: [], knowledgeDeny: [], articleCount: rows.length, sourceSnapshot: KI.sourceSnapshot(rows), articles: rows }));
+  const fresh = F.bcqProvider(root, { BCQUALITY_HOME: home, ALDC_BCQ_INDEX_PATH: file }, runtimeStub());
+  assert.deepStrictEqual([fresh.index.state, fresh.index.source, fresh.index.articleCount, fresh.index.build], ['fresh', 'env', rows.length, undefined]);
+  for (const prompt of [F.P.standards('demo', 'ui', fresh, ['App/src/A.Page.al']), F.P.knowledge({ question: 'Q?' }, fresh)]) {
+    assert.ok(prompt.includes(`The runner holds a fresh prepared index (${file}); that is its preparation, recorded by the runner, not yours.`), prompt);
+    assert.match(prompt, /do not read knowledge-index\.json through a file reader\. Record "index": "not-attempted"/);
+  }
+  // Named inside the project and missing: the runner asks for a build, which refuses, and the steps fall back.
+  const inside = F.bcqProvider(root, { BCQUALITY_HOME: home, ALDC_BCQ_INDEX_PATH: path.join(root, 'idx.json'), PATH: process.env.PATH }, runtimeStub());
+  assert.deepStrictEqual([inside.index.state, inside.index.build.status], ['missing', 'failed']);
+  assert.match(inside.index.build.detail, /inside the project/);
+  assert.ok(!fs.existsSync(path.join(root, 'idx.json')));
 });

@@ -21,6 +21,12 @@ const REVIEWERS = /^aldc:al-reviewer$/;
 const DESIGNERS = /^aldc:(al-architect|al-spec-agent)$/;
 const FLOW_ROLES = /^aldc:(al-researcher|al-implementer)$/;
 const AGENT_SDK = /agent\s*sdk|IAgent(Factory|Metadata|TaskExecution)|agent\s*toolkit|al-agent-builder/i;
+// 6.0.16: a delegation that asks to contrast evidence already delivered (the role skills write "second opinion").
+const CONTRAST = /\bsecond[- ]opinion\b|\bsegunda opini[oó]n\b|\bcontrast (?:the |an )?existing\b/i;
+// 6.0.16: keyword candidates, an empty list or a root problem never stand in for the provider (handoff of 12 Dec 2026, P1-5).
+const ROUTE_UNCHANGED = 'These are ALDC hook keyword candidates, not a BCQuality consultation or provider execution: they neither ' +
+  'replace nor skip the BCQuality route your contract gives. Follow that route as written, and if the provider cannot run, record why ' +
+  '(discovered, loaded, executed) rather than reading this list as its result.';
 
 // Briefs handed out by PreToolUse and not yet claimed by the matching SubagentStart (5.5.0).
 const PENDING_TTL_MS = 120000;
@@ -46,21 +52,37 @@ function sections(subagentType, cwd, prompt) {
   // M8: hand the reviewer the relevant BCQuality articles and the apply-or-justify rule.
   if (REVIEWERS.test(role) && !providerStep && !prompt.includes('## BCQuality selection')) {
     const sel = runtime.bcqualitySelection(payload.cwd, prompt);
-    if (sel && sel.articles.length) extra.push('## BCQuality selection (ALDC keyword match on ' + sel.scope + '; not a BCQuality provider execution)\n\n' +
+    // 6.0.16: the reviewer sees the same provenance as the designers, and neither an empty list nor a root problem
+    // reads as a BCQuality consultation or as leave to skip the provider route its contract gives.
+    if (sel?.problem) extra.push('## BCQuality selection\n\nNo keyword candidates: ' + sel.problem + '\n\n' + ROUTE_UNCHANGED + ' Still fill review.security (rules/al-security.md).');
+    else if (sel && sel.articles.length) extra.push('## BCQuality selection (ALDC keyword match on ' + sel.scope + '; not a BCQuality provider execution)\n\n' +
+      runtime.bcqualityProvenanceLine(sel.rawRoot) + '\n\n' +
       sel.articles.map((a) => '- ' + sel.root + '/' + a.path + ' (' + a.domain + '): ' + a.title).join('\n') +
       '\n\nOpen each article and record it in review.bcquality.articles as applied, not-applicable (with reason) or dismissed ' +
       '(technical reason citing file:line). "Not requested by the requirement" is not a valid reason: an applicable article ' +
-      'the code does not follow is a finding. Also fill review.security (rules/al-security.md).');
-    else if (sel) extra.push('## BCQuality selection\n\nNo BCQuality article matched this app. Review natively and still fill review.security (rules/al-security.md).');
+      'the code does not follow is a finding. Also fill review.security (rules/al-security.md). ' + ROUTE_UNCHANGED);
+    else if (sel) extra.push('## BCQuality selection\n\n' + runtime.bcqualityProvenanceLine(sel.rawRoot) + '\n\n' +
+      'No heuristic keyword match: no BCQuality article\'s keywords occur in ' + sel.scope + '. ' + ROUTE_UNCHANGED +
+      ' Still fill review.security (rules/al-security.md).');
   }
   // Design roles: the real route is bcquality:al-knowledge; the keyword list is only a labelled manual fallback.
   if (DESIGNERS.test(role) && !prompt.includes('## BCQuality candidates')) {
     const sel = runtime.bcqualitySelection(payload.cwd, prompt, 10);
-    if (sel && sel.articles.length) {
-      const prov = runtime.bcqualityProvenance(sel.root);
-      const knowledge = runtime.bcqualitySkill('al-knowledge');
+    // 6.0.16: a brief that asks for a second opinion on evidence already delivered is a contrast, not a new
+    // consultation: the hook does not ask for another al-knowledge run per domain there.
+    const contrast = CONTRAST.test(prompt);
+    if (sel?.problem) extra.push('## BCQuality candidates\n\nNo keyword candidates: ' + sel.problem + '\n\n' + ROUTE_UNCHANGED);
+    else if (sel && sel.articles.length && contrast) {
       extra.push('## BCQuality candidates (ALDC hook keyword match on ' + sel.scope + ' and the brief; NOT a BCQuality consultation)\n\n' +
-        `Provenance: root ${sel.root} (${prov.rootSource}) · bcquality ${prov.version || 'version unknown'}${prov.head ? ' · ' + prov.head : ''}\n\n` +
+        runtime.bcqualityProvenanceLine(sel.rawRoot) + '\n\n' +
+        sel.articles.map((a) => '- ' + sel.root + '/' + a.path + ' (' + a.domain + '): ' + a.title).join('\n') +
+        '\n\nThis brief asks you to contrast evidence already delivered (a second opinion), not to run a new consultation. ' +
+        'Review the report and responses you were given as external evidence; start a new `bcquality:al-knowledge` consultation only if the brief authorises one. ' +
+        'Any candidate above you open yourself is `selection: manual` with `route: hook-candidates`, and the original report stays as delivered.');
+    } else if (sel && sel.articles.length) {
+      const knowledge = runtime.bcqualitySkill('al-knowledge', sel.rawRoot);
+      extra.push('## BCQuality candidates (ALDC hook keyword match on ' + sel.scope + ' and the brief; NOT a BCQuality consultation)\n\n' +
+        runtime.bcqualityProvenanceLine(sel.rawRoot) + '\n\n' +
         sel.articles.map((a) => '- ' + sel.root + '/' + a.path + ' (' + a.domain + '): ' + a.title).join('\n') +
         '\n\n' + (knowledge
           ? 'For each knowledge domain your decisions need, consult `bcquality:al-knowledge` with the Skill tool: write the question first and pass it verbatim as the skill argument. The Skill tool only loads instructions and runs nothing: then execute them yourself (Entry, READ, the dispatched al-knowledge action) until you hold the knowledge-response JSON, and persist it unchanged in responses[] (docs/templates/bcquality-design-guidance.md). One invocation per domain. '

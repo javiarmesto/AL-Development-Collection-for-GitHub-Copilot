@@ -1,6 +1,6 @@
 # Using both hosts in one repository
 
-The `aldc` plugin (6.0.15) runs on **Claude Code** and on **GitHub Copilot CLI**. One
+The `aldc` plugin (6.0.16) runs on **Claude Code** and on **GitHub Copilot CLI**. One
 team can use both on the same AL repository: one person in Claude Code, another in
 Copilot CLI, or the factory on one host and the interactive roles on the other. This
 page says what the two hosts share, where they differ, and how to set up the repository

@@ -43,10 +43,16 @@ function warnings(cwd, mode = runtime.autonomy(cwd)) {
     out.push('Background subagents are enabled: in an unattended run the conductor can end its turn while a phase or consultation still runs. Set CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 (process environment or the "env" block of settings.json) so Claude waits for its subagents; it also turns off background shell commands.');
   if (!fs.existsSync(path.join(cwd, '.claude', 'rules', 'al-guidelines.md')))
     out.push('ALDC rules are not in .claude/rules/: the main session will not auto-apply them. Run /aldc:al-initialize to install them (ALDC subagents still receive them inline from the plugin).');
-  if (runtime.bcqualityInstalled() === false)
-    out.push(`BCQuality plugin is not installed: reviews run with ALDC native checks only and design roles get no articles. To install it: ${BCQ_INSTALL.join(', then ')}, and restart Claude Code.`);
-  else if (runtime.bcqualityRoot() && !runtime.bcqualitySkill('al-knowledge'))
-    out.push(`The installed BCQuality (${runtime.bcqualityProvenance(runtime.bcqualityRoot()).version || 'unknown version'}) has no al-knowledge skill: Architect and Spec can only use a manual article selection. Update to the official plugin (1.9.0 or later): ${BCQ_INSTALL.join(', then ')}.`);
+  // 6.0.16: one BCQuality root per session; a declared root that cannot be used is said, never replaced.
+  const bcq = runtime.bcqualityDisabled(cwd) ? null : runtime.bcqualityResolve();
+  if (bcq?.problem) out.push(`BCQuality root: ${bcq.problem}`);
+  else if (bcq) {
+    if (bcq.note) out.push(`BCQuality root: ${bcq.note}`);
+    if (!bcq.root && !process.env.COPILOT_CLI && runtime.bcqualityInstalled() === false)
+      out.push(`BCQuality plugin is not installed: reviews run with ALDC native checks only and design roles get no articles. To install it: ${BCQ_INSTALL.join(', then ')}, and restart Claude Code.`);
+    else if (bcq.root && !runtime.bcqualitySkill('al-knowledge', bcq.root))
+      out.push(`The installed BCQuality (${runtime.bcqualityProvenance(bcq.root).version || 'unknown version'}) has no al-knowledge skill: Architect and Spec can only use a manual article selection. Update to the official plugin (1.9.0 or later): ${BCQ_INSTALL.join(', then ')}.`);
+  }
   // 5.5.0: aldc-verify and bcquality are declared dependencies, but an install can end in exit 0 without them
   // (phase 0, spike D), so the session still checks and names the fix.
   const verify = runtime.enabledPluginIds('aldc-verify', cwd);

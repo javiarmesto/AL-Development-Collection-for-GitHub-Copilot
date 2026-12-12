@@ -286,7 +286,16 @@ try {
     const codex=base.includes('codex');
     const tool=codex ? 'skills/aldc/scripts/bcquality/config.js':'tools/bcquality/config.js';
     let copy=fs.readFileSync(path.join(root,base,tool),'utf8');
-    // The maintained Claude copy differs only in its default roots (.claude/ instead of .github/).
+    // The maintained Claude copy differs only in its default roots (.claude/ instead of .github/)
+    // and, since 6.0.16, in falling back to the js-yaml copy it ships (tools/vendor) on a clean install.
+    if (base==='claude-plugin') {
+      assert.ok(fs.existsSync(path.join(root,base,'tools/vendor/js-yaml/js-yaml.min.js')),'the plugin ships its YAML reader');
+      copy=copy.replace(`    // 6.0.16: an installed js-yaml, else the copy the plugin ships (tools/vendor), so a clean install reads aldc.yaml.
+    const yaml = require('../vendor/yaml.js').loadYaml([__dirname, path.join(__dirname, '../aldc-validate')]);`,
+`    let yaml;
+    try { yaml = require(require.resolve('js-yaml', { paths: [__dirname, path.join(__dirname, '../aldc-validate')] })); }
+    catch { throw Error('YAML reader unavailable: install the declared ALDC npm dependencies, or tools/aldc-validate dependencies. No provider was probed.'); }`);
+    }
     if (base==='claude-plugin') copy=copy.split('\n')
       .filter(l=>!l.includes('// Claude Code copy:') && !l.includes('roots (claude-plugin/aldc.yaml)')).join('\n')
       .replace("'.claude/plans', 'plans.root'","'.github/plans', 'plans.root'")

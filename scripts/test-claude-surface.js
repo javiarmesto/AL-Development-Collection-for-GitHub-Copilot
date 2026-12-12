@@ -24,6 +24,13 @@ const project = () => {
 };
 const sid = () => 'test-' + Math.random().toString(36).slice(2);
 // A Claude config with no plugins: BCQuality absent, so brake 2 is not required.
+/** 6.0.16: a BCQuality root is a folder with its review skill; an empty folder named by BCQUALITY_HOME is refused. */
+function fakeBcq() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-bcq-'));
+  fs.mkdirSync(path.join(dir, 'skills', 'al-code-review'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'skills', 'al-code-review', 'SKILL.md'), '---\nname: al-code-review\n---\n');
+  return dir;
+}
 const NO_BCQ = { CLAUDE_CONFIG_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-nocfg-')), BCQUALITY_HOME: '' };
 const RULES = fs.readdirSync(path.resolve(HOOKS, '..', 'rules')).filter((n) => n.endsWith('.md') && n !== 'al-agent-toolkit.md');
 
@@ -69,7 +76,7 @@ test('session-context: avisa si la BCQuality instalada no trae al-knowledge', ()
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-home-'));
   fs.mkdirSync(path.join(home, '.claude', 'plugins'), { recursive: true });
   fs.writeFileSync(path.join(home, '.claude', 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { 'bcquality@bcquality': [{}] } }));
-  const bcq = fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-bcq-'));
+  const bcq = fakeBcq();
   fs.writeFileSync(path.join(bcq, 'plugin.json'), JSON.stringify({ version: '0.2.0' }));
   const env = { HOME: home, USERPROFILE: home, BCQUALITY_HOME: bcq };
   const old = run('session-context.js', { cwd: project(), session_id: sid() }, env);
@@ -93,7 +100,7 @@ test('agent-brief: subagente ALDC en primer plano, con todas las reglas y el mod
 });
 
 test('6.0.12: a scope standards brief runs BCQuality\'s own skill, so it gets neither the AL rules nor the keyword selection', () => {
-  const bcq = fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-bcq-'));
+  const bcq = fakeBcq();
   fs.mkdirSync(path.join(bcq, 'microsoft', 'knowledge', 'ui'), { recursive: true });
   fs.mkdirSync(path.join(bcq, 'skills', 'al-code-review'), { recursive: true });
   fs.writeFileSync(path.join(bcq, 'plugin.json'), JSON.stringify({ version: '1.10.0' }));
@@ -185,7 +192,7 @@ test('agent-brief: la regla del SDK de agentes va cuando el proyecto extiende Ag
 
 test('agent-brief: Architect y Spec reciben candidatos manuales etiquetados, con procedencia, y la ruta al-knowledge si existe', () => {
   const cwd = project();
-  const bcq = fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-bcq-'));
+  const bcq = fakeBcq();
   fs.mkdirSync(path.join(bcq, 'community', 'knowledge', 'perf'), { recursive: true });
   fs.writeFileSync(path.join(bcq, 'community', 'knowledge', 'perf', 'modify.md'), '---\ndomain: performance\nkeywords: [contact-modify, record-modify, lead-score]\n---\n# Avoid redundant Modify\n');
   fs.writeFileSync(path.join(bcq, 'plugin.json'), JSON.stringify({ name: 'bcquality', version: '9.9.9' }));
@@ -216,7 +223,7 @@ test('agent-brief: Architect y Spec reciben candidatos manuales etiquetados, con
 
 test('agent-brief: la selección del revisor se declara coincidencia de ALDC, no ejecución del proveedor', () => {
   const cwd = project();
-  const bcq = fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-bcq-'));
+  const bcq = fakeBcq();
   fs.mkdirSync(path.join(bcq, 'community', 'knowledge', 'perf'), { recursive: true });
   fs.writeFileSync(path.join(bcq, 'community', 'knowledge', 'perf', 'modify.md'), '---\ndomain: performance\nkeywords: [contact-modify, record-modify]\n---\n# Avoid redundant Modify\n');
   const p = run('agent-brief.js', { cwd, tool_input: { subagent_type: 'aldc:al-reviewer', prompt: 'Review phase 1' } }, { BCQUALITY_HOME: bcq }).hookSpecificOutput.updatedInput.prompt;
@@ -226,7 +233,7 @@ test('agent-brief: la selección del revisor se declara coincidencia de ALDC, no
 test('agent-brief: external.bcquality.enabled false means no BCQuality articles for any role', () => {
   const cwd = project();
   fs.writeFileSync(path.join(cwd, 'aldc.yaml'), 'external:\n  bcquality:\n    mode: "plugin"\n    enabled: false   # opt-out\n');
-  const bcq = fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-bcq-'));
+  const bcq = fakeBcq();
   fs.mkdirSync(path.join(bcq, 'community', 'knowledge', 'perf'), { recursive: true });
   fs.writeFileSync(path.join(bcq, 'community', 'knowledge', 'perf', 'modify.md'), '---\ndomain: performance\nkeywords: [contact-modify, record-modify, lead-score]\n---\n# Avoid redundant Modify\n');
   const env = { BCQUALITY_HOME: bcq };
@@ -306,7 +313,7 @@ test('5.5.0: stop-guard does not let a final report close on a red or stale buil
 
 test('5.5.0, 6.0.12: with BCQuality installed, pre-approved needs a BCQuality review: by domain for the requirement, or a certified verdict for the current code', () => {
   const cwd = project();
-  const bcq = fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-bcq-'));
+  const bcq = fakeBcq();
   const env = { ALDC_GATES: 'pre-approved', BCQUALITY_HOME: bcq };
   const plan = path.join(cwd, '.claude', 'plans', 'feat');
   fs.mkdirSync(plan, { recursive: true });
@@ -601,11 +608,11 @@ test('5.4.0: aldc-extras holds the moved roles, depends on aldc and both plugins
   assert.ok(!fs.existsSync(path.join(EXTRAS, 'rules')), 'extras ships no copy of the core rules');
   const manifest = JSON.parse(fs.readFileSync(path.join(EXTRAS, '.claude-plugin', 'plugin.json'), 'utf8'));
   assert.strictEqual(manifest.name, 'aldc-extras');
-  assert.strictEqual(manifest.version, '6.0.15');
+  assert.strictEqual(manifest.version, '6.0.16');
   // 6.0.1: no version ranges. A range resolves only against <plugin>--v<version> git tags, which none of these repositories has.
   assert.deepStrictEqual(manifest.dependencies, [{ name: 'aldc' }]);
   const coreManifest = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'plugin.json'), 'utf8'));
-  assert.strictEqual(coreManifest.version, '6.0.15');
+  assert.strictEqual(coreManifest.version, '6.0.16');
   assert.ok(coreManifest.dependencies.every((d) => d.version === undefined), 'no version ranges in the core dependencies');
   // The root marketplace is repository-only; the npm package does not ship it.
   const rootMarket = path.resolve(PLUGIN, '..', '.claude-plugin', 'marketplace.json');
@@ -615,9 +622,9 @@ test('5.4.0: aldc-extras holds the moved roles, depends on aldc and both plugins
     assert.deepStrictEqual(market.plugins.map((p) => p.name).sort(), ['aldc', 'aldc-extras', 'aldc-verify']);
     assert.strictEqual(entry('aldc').source, './claude-plugin');
     assert.strictEqual(entry('aldc-extras').source, './claude-plugin-extras');
-    for (const n of ['aldc', 'aldc-extras']) assert.strictEqual(entry(n).version, '6.0.15', n + ' version');
+    for (const n of ['aldc', 'aldc-extras']) assert.strictEqual(entry(n).version, '6.0.16', n + ' version');
   }
-  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'marketplace.json'), 'utf8')).plugins[0].version, '6.0.15');
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'marketplace.json'), 'utf8')).plugins[0].version, '6.0.16');
 });
 
 test('5.4.0: core and extras name only files they ship; extras reach the core through <aldc-root>', () => {
@@ -1021,4 +1028,150 @@ test('6.0.14: the interactive roles clean stray whitespace with the factory\'s o
   assert.match(review, /--step whitespace --project \. --base main`/);
   assert.match(implementer, /--step whitespace --project \. --base main --fix/);
   assert.match(fs.readFileSync(path.join(PLUGIN, 'rules', 'al-code-style.md'), 'utf8'), /Keep the spacing of a line you edit/);
+});
+
+test('6.0.16: one BCQuality root per session: a declared root is that folder or a diagnosis, and Copilot CLI never reads Claude\'s cache', () => {
+  const cwd = project();
+  const article = (root, version) => {
+    fs.writeFileSync(path.join(root, 'plugin.json'), JSON.stringify({ name: 'bcquality', version }));
+    fs.mkdirSync(path.join(root, 'community', 'knowledge', 'perf'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'community', 'knowledge', 'perf', 'modify.md'), '---\ndomain: performance\nkeywords: [contact-modify, record-modify]\n---\n# Avoid redundant Modify\n');
+    return root;
+  };
+  // A stable copy in Claude Code's cache and a pilot elsewhere, both declaring the same version.
+  const stable = article(fakeBcq(), '1.11.0'), pilot = article(fakeBcq(), '1.11.0');
+  const config = fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-cfg-'));
+  fs.mkdirSync(path.join(config, 'plugins'), { recursive: true });
+  fs.writeFileSync(path.join(config, 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { 'bcquality@bcquality': [{ installPath: stable }] } }));
+  const review = (env) => run('agent-brief.js', { cwd, tool_input: { subagent_type: 'aldc:al-reviewer', prompt: 'Review phase 1' } }, { CLAUDE_CONFIG_DIR: config, BCQUALITY_HOME: '', ...env }).hookSpecificOutput.updatedInput.prompt;
+  const slash = (p) => p.split(path.sep).join('/');
+  // Claude Code with nothing declared: the copy Claude loads, with its provenance.
+  assert.ok(review({}).includes(`Provenance: root ${slash(stable)} (cache) · bcquality 1.11.0 (declared in its plugin.json) · no git HEAD observed`));
+  // Declared: that copy, and the session is told Claude Code has another one.
+  assert.ok(review({ BCQUALITY_HOME: pilot }).includes(`Provenance: root ${slash(pilot)} (env)`));
+  const note = run('session-context.js', { cwd, session_id: sid() }, { CLAUDE_CONFIG_DIR: config, BCQUALITY_HOME: pilot });
+  assert.ok(note.systemMessage.includes(`Claude Code also has BCQuality installed at ${stable}`), note.systemMessage);
+  // Declared but missing: a diagnosis, no candidates from the other copy, and the provider route unchanged.
+  const gone = review({ BCQUALITY_HOME: path.join(pilot, 'gone') });
+  assert.match(gone, /No keyword candidates: BCQUALITY_HOME names .*gone, which does not exist\. ALDC does not fall back/);
+  assert.match(gone, /neither replace nor skip the BCQuality route your contract gives/);
+  assert.doesNotMatch(gone, /perf\/modify\.md/);
+  assert.match(run('session-context.js', { cwd, session_id: sid() }, { CLAUDE_CONFIG_DIR: config, BCQUALITY_HOME: path.join(pilot, 'gone') }).systemMessage, /BCQuality root: BCQUALITY_HOME names .*does not exist/);
+  // Declared but not BCQuality: refused the same way.
+  assert.match(review({ BCQUALITY_HOME: cwd }), /which is not a BCQuality plugin/);
+  // Copilot CLI: Claude Code's cache describes the other host, so no candidates from it.
+  const copilot = review({ COPILOT_CLI: '1' });
+  assert.doesNotMatch(copilot, /## BCQuality selection/);
+  assert.match(run('session-context.js', { cwd, session_id: sid() }, { CLAUDE_CONFIG_DIR: config, COPILOT_CLI: '1' }).hookSpecificOutput.additionalContext + '', /set BCQUALITY_HOME to that same path|BCQuality root/);
+  assert.ok(review({ COPILOT_CLI: '1', BCQUALITY_HOME: pilot }).includes(`Provenance: root ${slash(pilot)} (env)`));
+});
+
+test('6.0.16: hook candidates follow the enabled layers and the content, and an empty list does not stand in for the provider', () => {
+  const runtime = require(path.join(HOOKS, 'aldc-runtime.js'));
+  const bcq = fakeBcq();
+  const put = (rel, keywords) => { const f = path.join(bcq, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, `---\ndomain: performance\nkeywords: [${keywords}]\n---\n# ${path.basename(rel)}\n`); return f; };
+  const ms = put('microsoft/knowledge/perf/a.md', 'set-load-fields, partial-records');
+  put('community/knowledge/perf/b.md', 'contact-modify, record-modify');
+  assert.deepStrictEqual(runtime.bcqualityArticles(bcq).map((a) => a.path).sort(), ['community/knowledge/perf/b.md', 'microsoft/knowledge/perf/a.md']);
+  assert.deepStrictEqual(runtime.bcqualityLayers({ BCQUALITY_ENABLED_LAYERS: 'microsoft, bogus' }), ['microsoft']);
+  assert.deepStrictEqual(runtime.bcqualityArticles(bcq, ['microsoft']).map((a) => a.path), ['microsoft/knowledge/perf/a.md']);
+  // An edit with no version change is seen: the cache key covers each article's size and time.
+  fs.writeFileSync(ms, '---\ndomain: performance\nkeywords: [set-load-fields, partial-records, find-set-loops]\n---\n# a.md\n');
+  assert.deepStrictEqual(runtime.bcqualityArticles(bcq, ['microsoft'])[0].keywords, ['set-load-fields', 'partial-records', 'find-set-loops']);
+  // No match: said as a heuristic result, with the route left to the contract.
+  const cwd = project();
+  const p = run('agent-brief.js', { cwd, tool_input: { subagent_type: 'aldc:al-reviewer', prompt: 'Review phase 1' } }, { BCQUALITY_HOME: bcq, BCQUALITY_ENABLED_LAYERS: 'microsoft' }).hookSpecificOutput.updatedInput.prompt;
+  assert.match(p, /No heuristic keyword match: no BCQuality article's keywords occur in whole project\./);
+  assert.match(p, /not a BCQuality consultation or provider execution: they neither replace nor skip/);
+  assert.doesNotMatch(p, /Review natively/);
+});
+
+test('6.0.16: a second opinion contrasts the evidence delivered and is not asked for a new consultation', () => {
+  const cwd = project();
+  const bcq = fakeBcq();
+  fs.mkdirSync(path.join(bcq, 'skills', 'al-knowledge'), { recursive: true });
+  fs.writeFileSync(path.join(bcq, 'skills', 'al-knowledge', 'SKILL.md'), '---\nname: al-knowledge\n---\n');
+  fs.mkdirSync(path.join(bcq, 'community', 'knowledge', 'perf'), { recursive: true });
+  fs.writeFileSync(path.join(bcq, 'community', 'knowledge', 'perf', 'modify.md'), '---\ndomain: performance\nkeywords: [contact-modify, record-modify, lead-score]\n---\n# Avoid redundant Modify\n');
+  const brief = (prompt) => run('agent-brief.js', { cwd, tool_input: { subagent_type: 'aldc:al-architect', prompt } }, { BCQUALITY_HOME: bcq }).hookSpecificOutput.updatedInput.prompt;
+  const second = brief('Second opinion on Lead Score on Contact: contrast the existing report in .claude/plans/lead/lead.architecture.md');
+  assert.match(second, /contrast evidence already delivered \(a second opinion\), not to run a new consultation/);
+  assert.doesNotMatch(second, /consult `bcquality:al-knowledge` with the Skill tool/);
+  assert.match(brief('Lead Score on Contact'), /consult `bcquality:al-knowledge` with the Skill tool/);
+});
+
+test('6.0.16: the knowledge index is checked in Node the way BCQuality checks it, and against the disk', () => {
+  const KI = require(path.join(PLUGIN, 'tools', 'bcquality', 'knowledge-index.js'));
+  // Measured against PowerShell 7.7 (ConvertTo-Json -Compress over the ordinally sorted rows) with BCQuality 1.11.0.
+  assert.strictEqual(KI.sourceSnapshot([{ path: 'microsoft/knowledge/ui/a.md', sourceSha256: 'a'.repeat(64) }, { path: 'community/knowledge/perf/b.md', sourceSha256: 'b'.repeat(64) }]),
+    'bdba87ea717c26f3890a63c0025ac08c3ce73604d2de3a415edfab2cb1b2e75c');
+  const bcq = fakeBcq();
+  const put = (rel, text) => { const f = path.join(bcq, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); return f; };
+  const a = put('microsoft/knowledge/ui/a.md', '# A\n'), b = put('community/knowledge/perf/b.md', '# B\n');
+  const hash = (f) => require('crypto').createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+  const write = (file, over = {}) => {
+    const articles = [['microsoft/knowledge/ui/a.md', a], ['community/knowledge/perf/b.md', b]].map(([p, f]) => ({ path: p, layer: p.split('/')[0], sourceSha256: hash(f) }));
+    const index = { version: 1, generatedAt: new Date(Date.now() + 5000).toISOString(), enabledLayers: [null], knowledgeAllow: [], knowledgeDeny: [], articleCount: 2, sourceSnapshot: KI.sourceSnapshot(articles), articles, ...over };
+    fs.writeFileSync(file, '﻿' + JSON.stringify(index));
+    return file;
+  };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-index-'));
+  assert.strictEqual(KI.inspect(bcq, path.join(dir, 'none.json')).state, 'missing');
+  const file = write(path.join(dir, 'index.json'));
+  const fresh = KI.inspect(bcq, file);
+  assert.deepStrictEqual([fresh.state, fresh.articleCount, fresh.layers], ['fresh', 2, ['microsoft', 'community', 'custom']]);
+  // A file older than the index that it does not list was skipped by the generator: counted, not stale.
+  put('custom/knowledge/x/old.md', 'no front matter\n');
+  fs.utimesSync(path.join(bcq, 'custom/knowledge/x/old.md'), new Date(0), new Date(0));
+  assert.deepStrictEqual([KI.inspect(bcq, file).state, KI.inspect(bcq, file).unindexed], ['fresh', 1]);
+  // Other layers, other filters, an edited, a removed or a newer article: stale, each with its reason.
+  assert.match(KI.inspect(bcq, file, ['microsoft']).reasons[0], /built for layers microsoft, community, custom; this session reads microsoft/);
+  assert.match(KI.inspect(bcq, write(path.join(dir, 'deny.json'), { knowledgeDeny: ['x'] })).reasons.join(), /allow\/deny/);
+  fs.writeFileSync(b, '# B, edited\n');
+  assert.deepStrictEqual(KI.inspect(bcq, file).changed, ['community/knowledge/perf/b.md']);
+  const later = write(path.join(dir, 'later.json'), { generatedAt: new Date(Date.now() - 60000).toISOString() });
+  put('microsoft/knowledge/ui/new.md', '# New\n');
+  assert.deepStrictEqual(KI.inspect(bcq, later).added, ['microsoft/knowledge/ui/new.md']);
+  // The envelope and the snapshot are BCQuality's own checks.
+  assert.match(KI.inspect(bcq, write(path.join(dir, 'count.json'), { articleCount: 3 })).reasons[0], /invalid index envelope/);
+  assert.match(KI.inspect(bcq, write(path.join(dir, 'snap.json'), { sourceSnapshot: 'c'.repeat(64) })).reasons[0], /internally inconsistent/);
+  fs.unlinkSync(a);
+  assert.deepStrictEqual([KI.inspect(bcq, later).state, KI.inspect(bcq, later).missing], ['stale', ['microsoft/knowledge/ui/a.md']]);
+  assert.ok(KI.inside(dir, path.join(dir, 'a', 'b.json')) && !KI.inside(dir, path.join(os.tmpdir(), 'other.json')));
+});
+
+test('6.0.16: a clean copy of the plugin reads aldc.yaml and reports the index a plugin-mode step would use', () => {
+  // No node_modules anywhere near: the plugin's own YAML reader is used (it stopped with "YAML reader unavailable").
+  const copy = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-clean-')), 'aldc');
+  fs.cpSync(PLUGIN, copy, { recursive: true });
+  const ws = project();
+  fs.writeFileSync(path.join(ws, 'aldc.yaml'), 'external:\n  bcquality:\n    mode: "plugin"\n    enabled: auto\n');
+  const bcq = fakeBcq();
+  fs.writeFileSync(path.join(bcq, 'plugin.json'), JSON.stringify({ name: 'bcquality', version: '1.11.0' }));
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-nopath-'));
+  const cli = (args, env) => {
+    const r = spawnSync(process.execPath, [path.join(copy, 'tools', 'bcquality', 'index-state.js'), ...args, '--json'], { encoding: 'utf8',
+      env: { PATH: empty, HOME: empty, USERPROFILE: empty, NODE_PATH: '', BCQUALITY_HOME: bcq, ...env } });
+    assert.doesNotMatch(r.stderr, /YAML reader unavailable/);
+    return { code: r.status, out: JSON.parse(r.stdout) };
+  };
+  const missing = cli(['status', ws]);
+  assert.deepStrictEqual([missing.code, missing.out.status, missing.out.mode, missing.out.rootSource, missing.out.version, missing.out.index.state, missing.out.indexSource],
+    [0, 'not-attempted', 'plugin', 'env', '1.11.0', 'missing', 'default']);
+  assert.deepStrictEqual(missing.out.generation, { generator: false, pwsh: false });
+  assert.strictEqual(missing.out.attemptable, false);
+  assert.match(missing.out.fallback, /path-based discovery/);
+  assert.match(missing.out.detail, /this machine cannot generate it/);
+  // The index path can be given; a build never writes inside the project.
+  const inside = cli(['build', ws, '--index-path', path.join(ws, 'idx.json')]);
+  assert.deepStrictEqual([inside.code, inside.out.status], [1, 'failed']);
+  assert.match(inside.out.detail, /inside the project; BCQuality's index must stay outside the target repository/);
+  assert.ok(!fs.existsSync(path.join(ws, 'idx.json')));
+  // A declared root that is not there is the diagnosis, not another copy.
+  const gone = cli(['status', ws], { BCQUALITY_HOME: path.join(bcq, 'gone') });
+  assert.deepStrictEqual([gone.out.status, gone.out.root, gone.out.attemptable], ['not-attempted', null, false]);
+  assert.match(gone.out.detail, /does not exist\. ALDC does not fall back/);
+  // external-multiroot keeps its own receipt rules; enabled false is not applicable.
+  fs.writeFileSync(path.join(ws, 'aldc.yaml'), 'external:\n  bcquality:\n    mode: "plugin"\n    enabled: false\n');
+  assert.strictEqual(cli(['status', ws]).out.status, 'unobserved');
 });

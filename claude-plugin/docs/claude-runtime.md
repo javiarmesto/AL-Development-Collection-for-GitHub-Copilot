@@ -46,6 +46,29 @@ Claude Code has no such button, so the gate is the role's to keep.
   candidates and the Standard Flow reminder to ALDC subagent prompts. Path-scoped rules
   do not auto-apply inside subagents; the hook is what delivers them.
 
+## Role activation, full reading and delegation (6.0.16)
+
+Three acts that a run must keep apart, because a host log can show one without the other
+(Copilot CLI rehearsal, 12 Dec 2026: the architect contract was read 60 and 80 lines of 411
+before the session acted, and a second opinion ran without being asked for).
+
+- **Activation.** `/aldc:<role>` puts this session in the role. It does not launch a subagent:
+  do not delegate to `aldc:<agent>` to activate the role you were given.
+- **Full reading.** Read the whole contract before acting. When a read stops before the end of
+  the file (a line limit, a truncation marker, fewer lines than the file has), read the rest
+  with offset/limit until the end. State the ranges you read ("contract read: lines 1-411 of
+  411"). A range you could not read is a declared gap: say which, and do not act on what it holds.
+- **Delegated second opinion.** Only when the human asks for it (in `pre-approved` mode, when
+  the gate is recorded). Record its start, end, agent and result in
+  `<plans.root>/<req>/decisions.md`. Its brief says `Second opinion: contrast the existing report
+  <path>`, so the plugin's hook does not ask it for a new BCQuality consultation, and the original
+  report stays as delivered next to the second opinion, never merged into it.
+- **What a delegation hands over.** Name the originals the specialist must open itself (its
+  contract, the spec, the AL files) apart from what it receives as external evidence (reports,
+  summaries, BCQuality responses, hook candidates). This session cannot certify what the
+  subagent read: the subagent reports what it opened, and when it lacks access it returns that
+  limitation instead of simulating the check.
+
 ## Tools and evidence
 
 - Use only tools you can see in this session. A server or tool that is not loaded is

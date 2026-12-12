@@ -905,7 +905,9 @@ async function main(argv) {
 
   // 1. BCQuality root and pwsh.
   if (runtime.bcqualityDisabled(opts.project)) { console.error('certified-review: BCQuality is disabled for this project (aldc.yaml external.bcquality.enabled false).'); return 3; }
-  const bcq = runtime.bcqualityRoot();
+  const resolved = runtime.bcqualityResolve();
+  if (resolved.problem) { console.error(`certified-review: ${resolved.problem}`); return 3; }
+  const bcq = resolved.root;
   if (!bcq || !fs.existsSync(path.join(bcq, 'tools', 'Validate-FindingsReport.ps1'))) { console.error('certified-review: BCQuality plugin not found (install bcquality or set BCQUALITY_HOME).'); return 3; }
   const ps = pwshAvailable();
   if (!ps) { console.error('certified-review: pwsh (PowerShell 7.5+) is required by BCQuality tools and was not found.'); return 3; }

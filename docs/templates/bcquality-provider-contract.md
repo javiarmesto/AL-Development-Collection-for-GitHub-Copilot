@@ -79,7 +79,9 @@ Record `provider` inside `review.bcquality` (or `audit.bcquality`):
 ```
 
 Stages are independent boolean/null observations for the current host, workspace,
-invocation and review inputs. Catalog presence establishes only `discovered`.
+invocation and review inputs. Catalog presence establishes only `discovered`. The
+plugin hook's keyword candidates, or its "no heuristic keyword match", establish none of
+them and never replace or skip the provider route (6.0.16).
 `loaded` requires the exact skill body/entry to have been read in the executing
 context; `executed` requires an actual invocation result (successful or failed).
 Preserve its outcome, citations and sub-results. Delegated contexts must load their
@@ -102,7 +104,23 @@ at the actual provider root. ALDC Doctor never runs it. Read-only reviewers must
 report `not-attempted` with the missing capability and use the provider's path-based
 fallback. No PowerShell, a read-only cache or a build failure does not block review.
 
-Index states: `unobserved`, `not-attempted`, `failed`, `prebuilt`, `generated`.
+Index states: `unobserved`, `not-attempted`, `failed`, `prebuilt`, `generated`, and in
+the `aldc` plugin's plugin mode `reusable` (6.0.16).
+
+**Plugin mode (the `aldc` plugin for Claude Code and Copilot CLI, 6.0.16).** `node "${CLAUDE_PLUGIN_ROOT}/tools/bcquality/index-state.js" status . --json`
+reports the session's BCQuality root and its source (the same resolver the hooks use), the
+index file a step would use (`--index-path`, else `ALDC_BCQ_INDEX_PATH`, else
+`<root>/knowledge-index.json`), its state for this root and the enabled layers
+(`BCQUALITY_ENABLED_LAYERS`), whether this machine can generate one (`pwsh` and the
+generator present) and the fallback. Freshness is checked in Node the way BCQuality's
+retrieval checks it (envelope, rows, `sourceSnapshot`) and against the disk (each indexed
+file's SHA-256, articles added after generation, layers and allow/deny policy). A fresh
+index is `reusable`: discovery metadata of this root, not a certified `prebuilt` receipt.
+`build` runs BCQuality's generator with `-IndexPath` and `-EnabledLayers`, refuses an
+index path inside the project, validates the result and writes the run's evidence
+(command, exit code, output path, SHA-256, validation) to
+`<index>.aldc-evidence.json`; only that run is `generated`. A read-only reviewer still
+records `not-attempted` for itself and keeps any host preparation apart.
 
 Claim `prebuilt` only with a receipt written by the ALDC installer for **this** corpus
 revision: it records the generator path, the index file's SHA-256 and the corpus SHA the
@@ -128,7 +146,9 @@ reports caller-supplied stages; it does not certify host execution. Without an
 export it says configuration is uninspected. The exporter needs ALDC's declared
 `js-yaml` dependency (root npm installation or `tools/aldc-validate` installation).
 Installed plugins ship that validator dependency manifest; install dependencies
-explicitly when this exporter is needed. No dependency installation is implicit.
+explicitly when this exporter is needed. The `aldc` plugin (Claude Code and Copilot
+CLI) also ships a copy in `tools/vendor/js-yaml` and falls back to it, so a clean
+install of that plugin needs no npm step (6.0.16). No dependency installation is implicit.
 For Codex local bootstrap the exporter is
 `.agents/skills/aldc/scripts/bcquality/config.js` and its dependency manifest is
 in the adjacent `scripts/aldc-validate/` directory; resolve from the installed

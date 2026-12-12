@@ -318,20 +318,92 @@ function pluginRuntime(here = __dirname) {
  * ended with provider.executed false and skills-run [], because no role is made to load them.
  * `root` is null, with the reason, when BCQuality is turned off for the project or not installed.
  */
+/**
+ * 6.0.16: the one BCQuality root of a run. The steps load BCQuality from the plugin directories the runner passes
+ * their host (ALDC_FACTORY_PLUGIN_DIRS), so a bcquality folder there is the copy they load; BCQUALITY_HOME must name
+ * that same folder. A declared root that does not exist, or that differs from the loaded one, is a reason, never a
+ * silent switch to another copy (handoff of 12 Dec 2026, P0-1). Otherwise the plugin runtime's resolver decides.
+ */
+function bcqRoot(env = process.env, rt = null) {
+  const isRoot = (d) => fs.existsSync(path.join(d, 'skills', 'al-code-review', 'SKILL.md'));
+  const loaded = String(env.ALDC_FACTORY_PLUGIN_DIRS || '').split(path.delimiter).filter(Boolean).map((d) => path.resolve(d)).find(isRoot) || null;
+  const same = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
+  if (env.BCQUALITY_HOME) {
+    const declared = path.resolve(String(env.BCQUALITY_HOME));
+    if (!fs.existsSync(declared)) return { root: null, source: 'env', problem: `BCQUALITY_HOME names ${declared}, which does not exist; the runner does not fall back to another BCQuality copy` };
+    if (loaded && !same(loaded, declared)) return { root: null, source: 'env', problem: `BCQUALITY_HOME names ${declared}, but the steps load BCQuality from ${loaded} (ALDC_FACTORY_PLUGIN_DIRS): give both the same folder` };
+    if (rt?.bcqualityResolve) return rt.bcqualityResolve(env);
+    return { root: declared, source: 'env', problem: null };
+  }
+  if (loaded) return { root: loaded, source: 'plugin-dir', problem: null };
+  if (rt?.bcqualityResolve) return rt.bcqualityResolve(env);
+  return { root: rt ? rt.bcqualityRoot() : null, source: null, problem: null };
+}
+
+/** Whether a step's reported pluginRoot is another folder than the run's root; only an absolute path is compared. */
+function otherRoot(root, reported) {
+  const r = String(reported || '').trim();
+  if (!root || !r || !(path.isAbsolute(r) || /^[A-Za-z]:[\\/]/.test(r))) return null;
+  const norm = (p) => { const n = p.replace(/\\/g, '/').replace(/\/+$/, ''); return /^[A-Za-z]:\//.test(n) || process.platform === 'win32' ? n.toLowerCase() : n; };
+  return norm(r) === norm(path.resolve(root)) ? null : r;
+}
+
+/** The plugin's knowledge-index checker (claude-plugin/tools/bcquality), from either copy of the runner, or null. */
+function knowledgeIndex(here = __dirname) {
+  for (const rel of [['..', 'bcquality'], ['..', '..', 'claude-plugin', 'tools', 'bcquality']]) {
+    const dir = path.resolve(here, ...rel);
+    if (fs.existsSync(path.join(dir, 'knowledge-index.js'))) return { KI: require(path.join(dir, 'knowledge-index.js')), state: path.join(dir, 'index-state.js') };
+  }
+  return null;
+}
+
+/**
+ * 6.0.16: the prepared knowledge index the steps get, or why they use READ's path-based discovery. The steps have no
+ * shell, so the runner checks it: the file ALDC_BCQ_INDEX_PATH names, else the root's knowledge-index.json. Only when
+ * the launcher names that runner-owned file, and the index there is missing or stale, the runner asks BCQuality's
+ * generator for it (index-state.js build: never inside the project, with its evidence next to the index).
+ */
+function bcqIndex(root, project, env = process.env, rt = null, mod = knowledgeIndex()) {
+  if (!mod) return { state: 'unobserved', reasons: ['the knowledge-index checker is not beside this runner'] };
+  const layers = rt?.bcqualityLayers ? rt.bcqualityLayers(env) : mod.KI.LAYERS;
+  const where = mod.KI.indexPathFor(root, { env });
+  let seen = mod.KI.inspect(root, where.path, layers);
+  let built = null;
+  if (seen.state !== 'fresh' && env.ALDC_BCQ_INDEX_PATH) {
+    const run = spawnSync(process.execPath, [mod.state, 'build', project, '--index-path', where.path, '--json'], { encoding: 'utf8', env: { ...env, BCQUALITY_HOME: root } });
+    try { built = JSON.parse(run.stdout); } catch { built = { status: 'failed', detail: clip(run.stderr || run.stdout, 300) || 'index-state build gave no answer' }; }
+    if (built.status === 'generated') seen = mod.KI.inspect(root, where.path, layers);
+  }
+  return { path: where.path, source: where.source, layers, state: seen.state, reasons: seen.reasons, articleCount: seen.articleCount, sourceSnapshot: seen.sourceSnapshot, sha256: seen.sha256,
+    ...(built ? { build: { status: built.status, detail: clip(built.detail, 300), evidence: built.evidence?.file || null } } : {}) };
+}
+
+/** What a step without a shell is told about the index. It cannot use one: BCQuality's retrieval helpers need
+ *  PowerShell, and the one-line index must not be read through a file reader (design guidance, Retrieval). The
+ *  runner's own check or build is recorded apart, in the provider block, never as the step's work. */
+function indexLine(bcq) {
+  const ix = bcq.index;
+  const runner = ix?.state === 'fresh' ? `The runner holds a fresh prepared index (${ix.path}); that is its preparation, recorded by the runner, not yours. `
+    : ix ? `The runner found no fresh prepared index (${clip(`${ix.state}${ix.reasons?.length ? `: ${ix.reasons.join('; ')}` : ''}`, 200)}). ` : '';
+  return `${runner}You have no shell: do not try pwsh or BCQuality's PowerShell tools, and do not read knowledge-index.json through a file reader. Record "index": "not-attempted" and use READ's documented path-based discovery; a retrieval failure is not an empty corpus.`;
+}
+
 function bcqProvider(project, env = process.env, rt = pluginRuntime()) {
   if (rt && rt.bcqualityDisabled(project)) return { root: null, reason: 'BCQuality is turned off for this project (aldc.yaml external.bcquality.enabled false)' };
-  const root = (env.BCQUALITY_HOME && fs.existsSync(env.BCQUALITY_HOME) ? env.BCQUALITY_HOME : null) || (rt ? rt.bcqualityRoot() : null);
+  const resolved = bcqRoot(env, rt);
+  if (resolved.problem) return { root: null, reason: resolved.problem };
+  const root = resolved.root;
   if (!root) return { root: null, reason: 'BCQuality is not installed (no bcquality plugin found, and BCQUALITY_HOME is not set)' };
   const manifest = (() => { try { return JSON.parse(read(path.join(root, 'plugin.json')) || read(path.join(root, '.claude-plugin', 'plugin.json')) || '{}'); } catch { return {}; } })();
   const skill = (name) => { const f = path.join(root, 'skills', name, 'SKILL.md'); return fs.existsSync(f) ? f : null; };
   const LAYERS = ['custom', 'community', 'microsoft'];
   return {
-    root, version: manifest.version || null, knowledge: skill('al-knowledge'), review: skill('al-code-review'), runtime: !!rt,
+    root, source: resolved.source || null, index: bcqIndex(root, project, env, rt), version: manifest.version || null, knowledge: skill('al-knowledge'), review: skill('al-code-review'), runtime: !!rt,
     /** The review skill of a knowledge domain, in the layer that takes precedence; null when BCQuality has none. */
     leaf: (domain) => LAYERS.map((l) => path.join(root, l, 'skills', 'review', `al-${domain}-review.md`)).find((f) => fs.existsSync(f)) || null,
     /** Knowledge domains of the articles ALDC's keyword selection picks for these files, most articles first. */
     select: (files) => {
-      const sel = rt && files.length ? rt.bcqualitySelection(project, files.join('\n'), 60) : null;
+      const sel = rt && files.length ? rt.bcqualitySelection(project, files.join('\n'), 60, { root }) : null;
       const count = {};
       for (const a of sel?.articles || []) {
         const d = (String(a.path).match(/(?:^|\/)knowledge\/([^/]+)\//) || [])[1] || a.domain;
@@ -490,17 +562,17 @@ const P = {
   // file route is BCQuality's documented one for a host that does not list the skill.
   knowledge: (q, bcq, version = null) => [
     `question: ${q.question}`, ...(version ? [`bc-version: ${version}`] : []), 'technologies: al', '',
-    `Run one BCQuality knowledge consultation for the question above, passed verbatim. Load the skill \`bcquality:al-knowledge\` with the skill tool; if this host does not list that skill, read ${bcq.knowledge} and execute it inline, which is BCQuality's documented route for a host with no skill tool, and record "route": "skill-file" instead of "skill-tool". Loading runs nothing: execute the loaded instructions now, in this turn. The BCQuality root (PLUGIN_ROOT) is ${bcq.root}. You have no shell: do not try pwsh, and use the documented path-based discovery.`,
+    `Run one BCQuality knowledge consultation for the question above, passed verbatim. Load the skill \`bcquality:al-knowledge\` with the skill tool; if this host does not list that skill, read ${bcq.knowledge} and execute it inline, which is BCQuality's documented route for a host with no skill tool, and record "route": "skill-file" instead of "skill-tool". Loading runs nothing: execute the loaded instructions now, in this turn. The BCQuality root (PLUGIN_ROOT) is ${bcq.root}: in invocation.pluginRoot write the folder you actually loaded the skill or its file from, as an absolute path; if it is not that root, say so instead of answering. ${indexLine(bcq)}`,
     `Final message, nothing before or after: one fenced json block { "invocation": { "route", "pluginRoot", "pluginVersion", "index", "articlesRead": [...] }, "response": <the knowledge-response, unchanged> }. Cite only articles you read in full in this run.`,
   ].join('\n'),
   // 6.0.12: one BCQuality review domain. A focused goal makes Entry route to the domain skill, which
   // is the unit BCQuality wants run in its own context; the whole composition is the certified review.
   standards: (req, domain, bcq, files, evidence = '', version = null) => [
     `BCQuality provider review of requirement ${req}, scope standards, domain "${domain}". Your only job in this step is to execute BCQuality's own review skill for this one domain and return its findings report. Do not write a Review-Report, do not judge the spec or the acceptance criteria, do not run native checks and do not load the ALDC review pipeline skill.`, '',
-    `1. Load the skill \`bcquality:al-code-review\` with the skill tool. If this host does not list that skill, read ${bcq.review} and execute it inline, which is BCQuality's documented route for a host with no skill tool. The BCQuality root (PLUGIN_ROOT) is ${bcq.root}.`,
+    `1. Load the skill \`bcquality:al-code-review\` with the skill tool. If this host does not list that skill, read ${bcq.review} and execute it inline, which is BCQuality's documented route for a host with no skill tool. The BCQuality root (PLUGIN_ROOT) is ${bcq.root}: in invocation.pluginRoot write the folder you actually loaded the skill or its file from, as an absolute path.`,
     `2. Loading runs nothing: execute the loaded instructions now, in this turn. Task context: goal "${domain} review of the changed AL files" (keep this focused goal: Entry routes it to the domain skill, not to the whole al-code-review composition), inputs-available [pr-diff, file-path], technologies [al]${version ? `, bc-version ${version}` : ''}. Changed files:`,
     ...files.map((f) => `- ${f}`),
-    `3. You have no shell: do not try pwsh or BCQuality's PowerShell tools. Record the index as not-attempted and use BCQuality's documented path-based discovery, then read in full every article you put on the worklist.`,
+    `3. ${indexLine(bcq)} Read in full every article you put on the worklist.`,
     `4. Run the dispatched skill (Source, Relevance, Worklist, Action) against the diff and the files, and keep its findings-report unchanged.`, '',
     `Final message, nothing before or after: the heading line "### BCQuality-Report (JSON)" and one fenced json block { "invocation": { "route": "skill-tool" | "skill-file", "pluginRoot", "pluginVersion", "index", "dispatch": [<skill ids Entry dispatched>], "articlesRead": [<paths relative to the root that you read in full in this run>] }, "report": <the dispatched skill's findings-report, unchanged, or Entry's dispatch record when it is no-match or failed> }. Never invent a reference: cite only articles you read in this run. If you cannot complete a step, return a failed outcome as BCQuality defines it and say which step.`,
     ...(evidence ? ['', evidence] : []),
@@ -549,7 +621,8 @@ async function bcqKnowledge({ req, dir, project, bcq, limits = { questions: 3 },
   if (stop) throw stop.reason;
   fs.mkdirSync(path.join(dir, 'knowledge'), { recursive: true });
   const body = [`# BCQuality knowledge: ${req}`, '',
-    `Consulted by ${by} through BCQuality's al-knowledge skill (BCQuality ${bcq.version || 'version unknown'}), one isolated step per question. It is design context for the build, not review coverage. An answer is kept only when it repeats the question as asked and every article it cites exists in the installed BCQuality.`, ''];
+    `Consulted by ${by} through BCQuality's al-knowledge skill (BCQuality ${bcq.version || 'version unknown'}), one isolated step per question. It is design context for the build, not review coverage. An answer is kept only when it repeats the question as asked and every article it cites exists in the installed BCQuality.`, '',
+    `BCQuality root: ${bcq.root} (${bcq.source || 'source unknown'}). Knowledge index: ${bcq.index?.state === 'fresh' ? `prepared, ${bcq.index.path}` : `not used (${bcq.index?.state || 'not checked'}); the steps used path-based discovery`}.`, ''];
   asked.forEach((q, i) => {
     const id = `K-${String(i + 1).padStart(2, '0')}`;
     const res = settled[i].status === 'fulfilled' ? settled[i].value : { ok: false, text: '', error: settled[i].reason?.message };
@@ -557,7 +630,9 @@ async function bcqKnowledge({ req, dir, project, bcq, limits = { questions: 3 },
     const r = parsed?.response || (parsed?.outcome ? parsed : null);
     const cited = (Array.isArray(r?.references) ? r.references : []).map((x) => String(x?.path || ''));
     const missing = r ? notInBcq(bcq.root, cited) : [];
+    const elsewhere = otherRoot(bcq.root, parsed?.invocation?.pluginRoot);
     const why = !res.ok ? `the consultation failed: ${clip(res.error, 200) || 'no error text'}` : !r ? 'no knowledge-response JSON in the answer'
+      : elsewhere ? `it ran on BCQuality at ${clip(elsewhere, 160)}, not on the run's root ${bcq.root}`
       : r.question !== q.question ? 'the answer does not repeat the question as asked' : missing.length ? `it cites ${missing.length} article(s) that are not in the installed BCQuality`
       : !['completed', 'partial'].includes(r.outcome) ? `outcome ${r.outcome || 'missing'}${r['outcome-reason'] ? `: ${clip(r['outcome-reason'], 200)}` : ''}` : null;
     fs.writeFileSync(path.join(dir, 'knowledge', `${id}.json`), JSON.stringify({ id, domain: q.domain, question: q.question, kept: !why, ...(why ? { reason: why } : {}), invocation: parsed?.invocation || null, response: r }, null, 2) + '\n');
@@ -642,9 +717,10 @@ async function bcqReview({ req, dir, project, bcq, limits = { domains: 5, priori
     const r = parsed?.report || null;
     const skill = r?.skill?.id || null;
     // Entry's own record (no-match, failed) has no findings; a failed report's findings are not reliable (DO).
-    const usable = !!r && skill !== 'entry' && ['completed', 'partial'].includes(r.outcome) && Array.isArray(r.findings);
-    const row = { domain: d.domain, articles: d.articles, ...(d.replaces ? { replaces: d.replaces } : {}), ...(priority.includes(d.domain) ? { priority: true } : touched.includes(d.domain) ? { touched: true } : {}), skill, outcome: !res.ok ? 'failed' : r ? r.outcome || null : 'unreadable',
-      ...(!res.ok ? { reason: clip(res.error, 200) || 'the step failed' } : !r ? { reason: 'no BCQuality-Report JSON in the answer' } : r['outcome-reason'] && !usable ? { reason: clip(r['outcome-reason'], 300) } : {}),
+    const elsewhere = otherRoot(bcq.root, parsed?.invocation?.pluginRoot);
+    const usable = !!r && !elsewhere && skill !== 'entry' && ['completed', 'partial'].includes(r.outcome) && Array.isArray(r.findings);
+    const row = { domain: d.domain, articles: d.articles, ...(d.replaces ? { replaces: d.replaces } : {}), ...(priority.includes(d.domain) ? { priority: true } : touched.includes(d.domain) ? { touched: true } : {}), skill, outcome: !res.ok ? 'failed' : r ? (elsewhere ? 'other-root' : r.outcome || null) : 'unreadable',
+      ...(!res.ok ? { reason: clip(res.error, 200) || 'the step failed' } : !r ? { reason: 'no BCQuality-Report JSON in the answer' } : elsewhere ? { reason: `ran on BCQuality at ${clip(elsewhere, 160)}, not on the run's root` } : r['outcome-reason'] && !usable ? { reason: clip(r['outcome-reason'], 300) } : {}),
       route: parsed?.invocation?.route || null, index: parsed?.invocation?.index ? clip(parsed.invocation.index, 120) : null, articlesRead: (parsed?.invocation?.articlesRead || []).length, findings: 0 };
     if (usable) {
       reports.push(r);
@@ -659,7 +735,7 @@ async function bcqReview({ req, dir, project, bcq, limits = { domains: 5, priori
   });
   const ran = domains.filter((x) => ['completed', 'partial', 'no-knowledge', 'not-applicable'].includes(x.outcome) && x.skill && x.skill !== 'entry');
   const counts = Object.fromEntries(['blocker', 'major', 'minor', 'info'].map((k) => [k, findings.filter((f) => String(f.severity).toLowerCase() === k).length]));
-  fs.writeFileSync(out, JSON.stringify({ requirement: req, commit: head, provider: { name: 'bcquality', root: bcq.root.split(path.sep).join('/'), version: bcq.version, executed: ran.length > 0, execution: 'runner-domain-scoped',
+  fs.writeFileSync(out, JSON.stringify({ requirement: req, commit: head, provider: { name: 'bcquality', root: bcq.root.split(path.sep).join('/'), rootSource: bcq.source || null, version: bcq.version, index: bcq.index ? { path: bcq.index.path, state: bcq.index.state, articleCount: bcq.index.articleCount ?? null, ...(bcq.index.build ? { build: bcq.index.build } : {}) } : null, executed: ran.length > 0, execution: 'runner-domain-scoped',
     note: `BCQuality's review skill, run by ${by} with one isolated step per knowledge domain of the change (${picked.length} of the ${matched.length} that matched; ${priority.join(' and ')} first when they match${touched.some((d) => !priority.includes(d)) ? `, then those the changed file types touch (${touched.filter((d) => !priority.includes(d)).join(', ')})` : ''}${more.length ? `; ${more.length} in place of a domain that did not apply` : ''}). It is not the whole al-code-review composition: the certified review, on request, runs that.` },
     'skills-run': ran.map((x) => x.skill), domains, 'not-run': matched.slice(picked.length).map((d) => ({ domain: d.domain, articles: d.articles, reason: `over the limit of ${limits.domains} domains (crew bcquality.domains)` })),
     counts, findings, rejected, 'sub-results': reports }, null, 2) + '\n');
@@ -1307,7 +1383,12 @@ async function main(argv) {
   let host;
   try { host = require(path.join(__dirname, 'hosts', `${hostName}.js`)).create({ project }); }
   catch (e) { console.error(`factory: no host adapter ${hostName} (${e.message}); available: ${hosts().join(', ')}`); return 3; }
-  const bcquality_ = /^(off|none|no)$/i.test(String(bcquality || '').trim()) ? { root: null, reason: 'turned off (--bcquality off)' } : () => bcqProvider(path.resolve(project));
+  const bcquality_ = /^(off|none|no)$/i.test(String(bcquality || '').trim()) ? { root: null, reason: 'turned off (--bcquality off)' } : () => {
+    // 6.0.16: the steps and their hooks resolve the same copy: the runner hands its root on through BCQUALITY_HOME.
+    const p = bcqProvider(path.resolve(project));
+    if (p.root && !process.env.BCQUALITY_HOME) process.env.BCQUALITY_HOME = p.root;
+    return p;
+  };
   if (only === 'whitespace') {
     // 6.0.14: no model, no log. Reports the stray whitespace on the added AL lines; --fix rewrites those lines
     // in the working tree and leaves the build and the commit to the caller.
@@ -1341,4 +1422,4 @@ async function main(argv) {
 }
 
 if (require.main === module) main(process.argv).then((code) => { process.exitCode = code; });
-module.exports = { strayOn, tidyLine, strayWhitespace, fixWhitespace, fixable, sameFinding, defaultHost, signoff, clip, firstError, nativePaths, certifiedSpend, certifiedCommand, runFactory, sharedEntries, sharedSection, sharedFrom, declaredName, cannotRun, findVerify, verifyCommand, reviewReport, validationReport, gating, minorFindings, lastJson, knowledgeQuestions, knowledgeDomains, bcqProvider, bcqKnowledge, bcqReview, bcqStep, bcVersion, pluginRuntime, Blocked, P, main };
+module.exports = { strayOn, tidyLine, strayWhitespace, fixWhitespace, fixable, sameFinding, defaultHost, signoff, clip, firstError, nativePaths, certifiedSpend, certifiedCommand, runFactory, sharedEntries, sharedSection, sharedFrom, declaredName, cannotRun, findVerify, verifyCommand, reviewReport, validationReport, gating, minorFindings, lastJson, knowledgeQuestions, knowledgeDomains, bcqProvider, bcqRoot, otherRoot, bcqIndex, indexLine, bcqKnowledge, bcqReview, bcqStep, bcVersion, pluginRuntime, Blocked, P, main };

@@ -11,15 +11,26 @@
  *
  * The generator needs PowerShell 7 (`pwsh`): it dot-sources Knowledge-Retrieval.ps1,
  * which uses `ConvertFrom-Json -AsHashtable`. Windows PowerShell 5 cannot run it.
+ *
+ * 6.0.16, plugin mode (the plugin's own copy): status reports the session's BCQuality root and where it came from,
+ * the index file a step would use (--index-path, ALDC_BCQ_INDEX_PATH, or the root's knowledge-index.json), whether
+ * it is valid and fresh for this root and these layers (checked in Node, see knowledge-index.js), whether this
+ * machine could generate one, and the fallback when it cannot. A fresh index is `reusable`: usable discovery
+ * metadata, never the multiroot `prebuilt` receipt. build runs BCQuality's own generator into that file (never
+ * inside the project), validates the result and writes the run's evidence next to it; only that run is
+ * `generated`. It was `unobserved` before, so nothing told a plugin user which index a step would read.
  */
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const { readConfig } = require('./config');
+const KI = require('./knowledge-index');
 
 const RECEIPT = '.github/aldc-bcquality-index.json';
-const OK_STATES = new Set(['prebuilt', 'generated', 'unobserved']); // unobserved = not applicable, not a failure
+// unobserved = not applicable, not a failure; reusable = plugin mode, a fresh index of the session's root.
+const OK_STATES = new Set(['prebuilt', 'generated', 'reusable', 'unobserved']);
+const FALLBACK = "READ's path-based discovery (by domain folder across the enabled layers); a retrieval failure is not an empty corpus";
 
 // Exit 0 when there is nothing for the caller to do: a usable index, a mode that has
 // none, or a machine that cannot run the generator at all. A missing or stale index on
@@ -53,8 +64,52 @@ function pwshAvailable() {
   return !probe.error && probe.status === 0;
 }
 
-function status(workspace = '.') {
-  const b = readConfig(workspace).bcquality;
+/** The session's BCQuality root as the plugin hooks resolve it, with its provenance. */
+function pluginRoot() {
+  const runtime = require('../../hooks/aldc-runtime.js');
+  const r = runtime.bcqualityResolve(process.env);
+  const prov = r.root ? runtime.bcqualityProvenance(r.root, process.env) : { rootSource: r.source || 'none', version: null, head: null };
+  return { root: r.root, rootSource: r.root ? prov.rootSource : r.source || 'none', version: prov.version, head: prov.head, problem: r.problem, note: r.note,
+    layers: runtime.bcqualityLayers(process.env) };
+}
+
+function pluginStatus(workspace, opts = {}) {
+  const s = pluginRoot();
+  const head = { mode: 'plugin', root: s.root, rootSource: s.rootSource, version: s.version, head: s.head, layers: s.layers };
+  if (!s.root) return { status: 'not-attempted', ...head, attemptable: false, fallback: FALLBACK,
+    detail: s.problem || `no BCQuality plugin found${s.note ? `. ${s.note}` : ''}` };
+  const where = KI.indexPathFor(s.root, { indexPath: opts.indexPath });
+  const index = KI.inspect(s.root, where.path, s.layers);
+  const generator = path.join(s.root, 'tools', 'Build-KnowledgeIndex.ps1');
+  const out = { ...head, indexPath: where.path, indexSource: where.source, index, ...(s.note ? { note: s.note } : {}) };
+  if (index.state === 'fresh') {
+    const evidence = readEvidence(where.path, index.sha256);
+    return { status: 'reusable', ...out, ...(evidence ? { evidence } : {}),
+      detail: `fresh for this root and layers (${index.articleCount} articles); pass ${where.path} to the step as discovery metadata` };
+  }
+  // Only a missing or stale index pays for the PowerShell probe.
+  const generation = { generator: fs.existsSync(generator), pwsh: pwshAvailable() };
+  const attemptable = generation.generator && generation.pwsh;
+  return { status: 'not-attempted', ...out, generation, attemptable, fallback: FALLBACK,
+    detail: `index ${index.state}: ${index.reasons.join('; ')}` + (attemptable ? '; run build to generate it' : `; this machine cannot generate it (${generation.generator ? 'PowerShell 7 (pwsh) unavailable' : 'no Build-KnowledgeIndex.ps1 in this BCQuality'}), so steps use the fallback`) };
+}
+
+const evidencePath = (indexPath) => path.join(path.dirname(indexPath), path.basename(indexPath, '.json') + '.aldc-evidence.json');
+
+/** The evidence of the build that wrote this index, when it still describes the file on disk. */
+function readEvidence(indexPath, sha) {
+  try {
+    const e = readJson(evidencePath(indexPath));
+    return e.indexSha256 === sha ? { file: evidencePath(indexPath), generatedAt: e.generatedAt, command: e.command } : null;
+  } catch { return null; }
+}
+
+/** Plugin mode: aldc.yaml says so, or the project has no aldc.yaml and the plugin's own default (claude-plugin/aldc.yaml) applies. */
+const pluginMode = (cfg) => cfg.bcquality.enabled !== false && (cfg.bcquality.mode === 'plugin' || !cfg.configSha256);
+
+function status(workspace = '.', opts = {}) {
+  const cfg = readConfig(workspace), b = cfg.bcquality;
+  if (pluginMode(cfg)) return pluginStatus(workspace, opts);
   if (b.mode !== 'external-multiroot' || b.enabled === false) {
     return { status: 'unobserved', detail: `index state is not applicable in mode=${b.mode}, enabled=${b.enabled}` };
   }
@@ -85,8 +140,52 @@ function status(workspace = '.') {
   };
 }
 
-function build(workspace = '.') {
-  const b = readConfig(workspace).bcquality;
+/** PowerShell single-quoted literal. */
+const psq = (s) => `'${String(s).replace(/'/g, "''")}'`;
+
+function pluginBuild(workspace, opts = {}) {
+  const s = pluginRoot();
+  const head = { mode: 'plugin', root: s.root, rootSource: s.rootSource, version: s.version, head: s.head, layers: s.layers };
+  if (!s.root) return { status: 'not-attempted', ...head, attemptable: false, fallback: FALLBACK, detail: s.problem || 'no BCQuality plugin found' };
+  const where = KI.indexPathFor(s.root, { indexPath: opts.indexPath });
+  // Entry: generated artifacts stay outside the target repository.
+  if (KI.inside(workspace, where.path)) return { status: 'failed', ...head, indexPath: where.path,
+    detail: `refused: ${where.path} is inside the project; BCQuality's index must stay outside the target repository. Pass --index-path to a folder the launcher owns.` };
+  const generator = path.join(s.root, 'tools', 'Build-KnowledgeIndex.ps1');
+  if (!fs.existsSync(generator)) return { status: 'not-attempted', ...head, attemptable: false, fallback: FALLBACK, detail: `generator not found: ${generator}` };
+  if (!pwshAvailable()) return { status: 'not-attempted', ...head, attemptable: false, fallback: FALLBACK,
+    detail: 'PowerShell 7 (pwsh) unavailable; steps use the fallback' };
+  const dir = path.dirname(where.path);
+  try { fs.mkdirSync(dir, { recursive: true }); fs.accessSync(dir, fs.constants.W_OK); }
+  catch { return { status: 'not-attempted', ...head, indexPath: where.path, attemptable: false, fallback: FALLBACK,
+    detail: `${dir} is not writable (an immutable BCQuality copy?): pass --index-path to a folder the launcher owns` }; }
+  // Generate into a temporary file and move it into place only once valid: a failed run leaves the old index as it was.
+  const temp = `${where.path}.${process.pid}.tmp.json`;
+  const script = `& ${psq(generator)} -BCQualityRoot ${psq(s.root)} -IndexPath ${psq(temp)} -EnabledLayers @(${s.layers.map(psq).join(',')})`;
+  const command = ['pwsh', '-NoProfile', '-NonInteractive', '-Command', script];
+  const started = new Date().toISOString();
+  const run = spawnSync(command[0], command.slice(1), { encoding: 'utf8' });
+  const tail = (t) => String(t || '').trim().split(/\r?\n/).slice(-20).join('\n');
+  const index = fs.existsSync(temp) ? KI.inspect(s.root, temp, s.layers) : null;
+  const valid = !run.error && run.status === 0 && index?.state === 'fresh';
+  const evidence = { tool: 'aldc index-state build (plugin mode)', command, exitCode: run.status, startedAt: started, generatedAt: new Date().toISOString(),
+    stdout: tail(run.stdout), stderr: tail(run.stderr || run.error?.message), root: s.root, rootSource: s.rootSource, bcqualityVersion: s.version, bcqualityHead: s.head,
+    layers: s.layers, indexPath: where.path, indexSha256: index?.sha256 || null, sourceSnapshot: index?.sourceSnapshot || null, articleCount: index?.articleCount ?? null,
+    validation: index ? { state: index.state, reasons: index.reasons } : { state: 'missing', reasons: ['the generator wrote no index'] } };
+  if (!valid) {
+    try { fs.unlinkSync(temp); } catch { /* none written */ }
+    return { status: 'failed', ...head, indexPath: where.path, fallback: FALLBACK, evidence,
+      detail: (run.error?.message || tail(run.stderr) || tail(run.stdout) || `index ${index?.state || 'missing'}: ${(index?.reasons || []).join('; ')}`).slice(0, 500) };
+  }
+  fs.renameSync(temp, where.path);
+  fs.writeFileSync(evidencePath(where.path), JSON.stringify(evidence, null, 2) + '\n');
+  return { status: 'generated', ...head, indexPath: where.path, indexSource: where.source, index: { ...index, file: where.path }, evidence: { file: evidencePath(where.path), ...evidence },
+    detail: `generated in this run (${index.articleCount} articles) and validated; pass ${where.path} to the step` };
+}
+
+function build(workspace = '.', opts = {}) {
+  const cfg = readConfig(workspace), b = cfg.bcquality;
+  if (pluginMode(cfg)) return pluginBuild(workspace, opts);
   if (b.mode !== 'external-multiroot' || b.enabled === false) {
     return { status: 'unobserved', detail: `build is not applicable in mode=${b.mode}, enabled=${b.enabled}` };
   }
@@ -126,11 +225,16 @@ function build(workspace = '.') {
 }
 
 if (require.main === module) {
-  const positional = process.argv.slice(2).filter(a => !a.startsWith('--'));
+  const args = process.argv.slice(2);
+  const at = args.indexOf('--index-path');
+  const indexPath = at >= 0 ? args[at + 1] : null;
+  const positional = args.filter((a, i) => !a.startsWith('--') && !(at >= 0 && i === at + 1));
   const [cmd = 'status', ws = '.'] = positional;
-  const result = cmd === 'build' ? build(ws) : status(ws);
+  let result;
+  try { result = cmd === 'build' ? build(ws, { indexPath }) : status(ws, { indexPath }); }
+  catch (e) { console.error(`BCQuality index: ${e.message}`); process.exit(2); }
   if (process.argv.includes('--json')) process.stdout.write(JSON.stringify(result, null, 2) + '\n');
   else console.log(`BCQuality index: ${result.status} — ${result.detail}`);
   process.exitCode = ok(result) ? 0 : 1;
 }
-module.exports = { status, build, ok, OK_STATES };
+module.exports = { status, build, ok, OK_STATES, FALLBACK };

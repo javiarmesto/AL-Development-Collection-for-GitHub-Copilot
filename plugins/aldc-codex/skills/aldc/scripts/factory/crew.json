@@ -1,10 +1,12 @@
 {
-  "$comment": "ALDC factory crew (6.0.0). Each role runs as its own subsession through a host adapter (tools/factory/hosts/<host>.js). agent maps the role to that host's agent (a host with no entry, or null, runs a plain prompt). The copilot entries are the names Copilot CLI 1.0.124 gives the plugin's agents (plugin:agent), checked by loading the plugin in the CLI offline. budget is USD per call, timeoutMin minutes per call. caps bound the whole run. verify and test are shell commands run from the project root (null = not-run); certified is the certified BCQuality review command ({base} is replaced by the integration base commit, {budget} by the run budget left in USD; a certified-review.js command without {budget} gets --max-total-usd with it). minor is what the runner does with the minor findings of an approved final review: fix (one correction by the integrator and one more review) or report (list them only).",
+  "$comment": "ALDC factory crew (6.0.0; BCQuality roles since 6.0.12). Each role runs as its own subsession through a host adapter (tools/factory/hosts/<host>.js). agent maps the role to that host's agent (a host with no entry, or null, runs a plain prompt). The copilot entries are the names Copilot CLI 1.0.124 gives the plugin's agents (plugin:agent), checked by loading the plugin in the CLI offline. budget is USD per call, timeoutMin minutes per call. caps bound the whole run. verify and test are shell commands run from the project root (null = not-run); certified is the certified BCQuality review command ({base} is replaced by the integration base commit, {budget} by the run budget left in USD; a certified-review.js command without {budget} gets --max-total-usd with it). minor is what the runner does with the minor findings of an approved final review: fix (one correction by the integrator and one more review) or report (list them only). bcquality bounds what the runner asks of an installed BCQuality: questions is how many knowledge questions of the research go to its al-knowledge skill before the cut (role knowledge), domains is how many knowledge domains of the change its review skill is run for at the final review (role standards, one step per domain); 0 turns either off, and --bcquality off turns both off. With no test command, the runner uses the one the project configured (ALDC_TEST_RUNNER, or testing.runner in aldc.yaml).",
   "roles": {
     "researcher":    { "agent": { "claude": "aldc:al-researcher", "copilot": "aldc:al-researcher" }, "budget": 2,   "timeoutMin": 25 },
     "cutter":        { "agent": { "claude": null, "copilot": null },                           "budget": 2,   "timeoutMin": 25 },
     "implementer":   { "agent": { "claude": "aldc:al-implementer", "copilot": "aldc:al-implementer" }, "budget": 3,   "timeoutMin": 30 },
     "integrator":    { "agent": { "claude": "aldc:al-implementer", "copilot": "aldc:al-implementer" }, "budget": 2,   "timeoutMin": 25 },
+    "knowledge":     { "agent": { "claude": "aldc:al-knowledge-consultant", "copilot": "aldc:al-knowledge-consultant" }, "budget": 0.75, "timeoutMin": 10 },
+    "standards":     { "agent": { "claude": "aldc:al-reviewer", "copilot": "aldc:al-reviewer" },    "budget": 1.5, "timeoutMin": 20 },
     "spec-reviewer": { "agent": { "claude": "aldc:al-reviewer", "copilot": "aldc:al-reviewer" },    "budget": 2,   "timeoutMin": 25 },
     "validator":     { "agent": { "claude": "aldc:al-reviewer", "copilot": "aldc:al-reviewer" },    "budget": 1.5, "timeoutMin": 20 },
     "reporter":      { "agent": { "claude": null, "copilot": null },                           "budget": 1,   "timeoutMin": 15 },
@@ -14,5 +16,6 @@
   "verify": null,
   "test": null,
   "certified": null,
-  "minor": "fix"
+  "minor": "fix",
+  "bcquality": { "questions": 3, "domains": 4 }
 }

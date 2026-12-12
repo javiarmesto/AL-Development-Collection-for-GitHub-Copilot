@@ -1,5 +1,48 @@
 # ALDC Changelog
 
+## [Claude Code plugin 6.0.12] - 2026-12-12
+
+The factory calls BCQuality's skills itself. Two complete runs on Windows (6.0.10 and 6.0.11, Copilot CLI) finished with BCQuality selected by keyword and `provider.executed: false`, `skills-run: []`: the contracts told a role to load the skills "when feasible", and no role did. `aldc` and `aldc-extras` move to 6.0.12.
+
+### Added
+- **`al-knowledge` before the cut.** When BCQuality is installed, the researcher ends its findings with up to three knowledge questions (`## Knowledge questions`, one per build decision that guidance should settle). The runner puts each one to `bcquality:al-knowledge` in its own step (crew role `knowledge`, the `aldc:al-knowledge-consultant` agent). It keeps an answer only when it repeats the question as asked and every article it cites is a file of the installed BCQuality, writes `knowledge.md` and `knowledge/K-NN.json`, and tells each implementer to apply what bears on its ticket.
+- **`al-code-review` by domain before the final review.** The runner takes the knowledge domains of the changed AL files (the plugin's keyword selection, most articles first, up to four) and runs BCQuality's review skill once per domain, each in its own step (crew role `standards`, the `aldc:al-reviewer` agent in the new scope `standards`). The goal is focused ("ui review of the changed AL files"), so BCQuality's Entry dispatches the domain skill. Blocker and major findings gate the final review, minor findings at high confidence go to the correction of minor findings, and the rest are reported. A finding that cites an article BCQuality does not have is dropped and counted. `<req>-bcquality-review.json` keeps the reports, the skills run and what was done with each finding; the spec reviewer is told what ran, so its report no longer says the provider was not executed.
+- **`--bcquality off`**, and `"bcquality": { "questions": 3, "domains": 4 }` in `crew.json`. Every BCQuality step that does not run is logged with its reason (not installed, turned off in `aldc.yaml`, no question, no matching domain, a certified review configured), and one that fails never stops the run.
+- **The project's test command.** With no `--test`, the runner uses `ALDC_TEST_RUNNER` or `testing.runner` of `aldc.yaml`, which only the interactive roles read until now, and logs where it came from. `--test none` turns tests off.
+- **A BCQuality installed only for Copilot CLI is found.** That CLI keeps no `installed_plugins.json`; the plugin now also looks beside itself and under the CLI's `installed-plugins`.
+
+### Changed
+- **The certified BCQuality review is the option on request.** It runs only with `--certified` and is then the provider review of the run: the review by domain is left out. A review by domain is not the whole `al-code-review` composition, and the files and the report say so.
+- **Architect and Spec** name the consultation route for Copilot CLI too (`task` there, the Agent tool in Claude Code). The knowledge consultant accepts the skill's file when a host does not list the skill, which is BCQuality's documented route.
+- **A `scope standards` brief gets neither the AL rules nor the keyword selection** from the plugin's hook: both belong to a review of the code and would give that step a second job.
+
+### Measured
+- **Windows, Copilot CLI, plugin 6.0.11, a new project** (the same AL app): finished, 31 steps, 2.01 USD, 656 seconds. The final review approved with one minor finding, the integration step corrected it, the build stayed green and the second review approved with none; the correction cost about 0.35 USD and 130 seconds. BCQuality: 15 articles selected by keyword, provider not executed.
+- **A real model, in Claude Code subagents with read-only tools and no shell**, following the two briefs the runner now sends: one `al-knowledge` consultation completed in about 30 seconds (five articles read, two cited, outcome `partial` with what the corpus does not cover stated), and one domain review completed in about 60 seconds (Entry dispatched `al-ui-review`, ten articles read in full, one minor finding with its citation and suggested code). Both took the skill from its file, since BCQuality is not installed as a plugin in that session.
+- **Copilot CLI 1.0.124, offline, stub model, this plugin and BCQuality 1.10.0 loaded**: the reviewer, the knowledge consultant (delegated) and the architect get the `skill` tool, see `bcquality:al-code-review`, `bcquality:al-knowledge` and `bcquality:al-plan-guidance`, and the skill loads. The architect also gets `task`, so it can launch the consultant.
+- **Not measured:** a complete factory run with the two BCQuality steps, on either host; what a GitHub model does after loading the skill; the cost the steps add to a run; `al runtests` as the test command; the certified review from Copilot CLI.
+
+### En castellano
+
+La fábrica llama ella misma a las skills de BCQuality. Las dos ejecuciones completas en Windows (6.0.10 y 6.0.11, Copilot CLI) terminaron con BCQuality seleccionada por palabras clave y sin ejecutar su proveedor: los contratos pedían a un rol que cargara las skills «cuando fuera viable», y ningún rol lo hizo. `aldc` y `aldc-extras` pasan a la 6.0.12.
+
+**Añadido**
+- **`al-knowledge` antes de cortar los tickets.** Con BCQuality instalada, la investigación termina con hasta tres preguntas de conocimiento. La fábrica lleva cada una a `bcquality:al-knowledge` en un paso propio, solo conserva la respuesta que repite la pregunta tal cual y cita artículos que existen, y entrega `knowledge.md` a quienes implementan.
+- **`al-code-review` por dominio antes de la revisión final.** La fábrica ejecuta la skill de revisión de BCQuality una vez por cada dominio de conocimiento que toca el cambio (hasta cuatro), cada una en su paso. Los hallazgos graves bloquean la revisión final, los menores con confianza alta entran en la corrección de hallazgos menores y el resto se informa. Un hallazgo que cita un artículo inexistente se descarta. Todo queda en `<req>-bcquality-review.json`.
+- **`--bcquality off`** y los límites en `crew.json`. Cada paso de BCQuality que no se ejecuta deja su motivo en el registro, y uno que falla no detiene la ejecución.
+- **El comando de pruebas del proyecto.** Sin `--test`, la fábrica usa `ALDC_TEST_RUNNER` o `testing.runner` de `aldc.yaml`.
+- **Se encuentra una BCQuality instalada solo para Copilot CLI.**
+
+**Cambiado**
+- **La revisión certificada de BCQuality queda como opción bajo petición** (`--certified`); cuando se pide, sustituye a la revisión por dominio. Una revisión por dominio no es la composición completa de `al-code-review`, y así consta.
+- Arquitectura y especificación nombran también la vía de consulta en Copilot CLI, y el paso de BCQuality no recibe las reglas AL ni la selección por palabras clave.
+
+**Medido**
+- En Windows con la 6.0.11, una ejecución completa desde un proyecto nuevo terminó: 31 pasos, 2,01 USD, 656 segundos, un hallazgo menor corregido y una segunda revisión aprobada sin hallazgos.
+- Con un modelo real, en subagentes de Claude Code de solo lectura, una consulta a `al-knowledge` (unos 30 segundos) y una revisión de un dominio (unos 60 segundos) se completaron siguiendo el protocolo de BCQuality.
+- Con Copilot CLI sin conexión, el revisor, el consultor y el arquitecto ven las skills de BCQuality y las cargan.
+- **Sin medir:** una ejecución completa de la fábrica con estos dos pasos, lo que hace un modelo de GitHub tras cargar la skill, el coste que añaden, `al runtests` como comando de pruebas y la revisión certificada desde Copilot CLI.
+
 ## [Claude Code plugin 6.0.11] - 2026-12-12
 
 What the first complete run from a new project on Windows showed (Copilot CLI, plugin 6.0.10): the run finished, and it shipped a defect its own review had found. `aldc` and `aldc-extras` move to 6.0.11.

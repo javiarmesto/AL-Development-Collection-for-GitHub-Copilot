@@ -112,8 +112,17 @@ completing Entry → dispatch → leaves there. So:
    Entry. If it completes, keep its sub-results verbatim, set `outcome: "completed"`
    and `provider.executed: true`. If it does not complete, record that in
    `provider.detail` and keep the selection result; it is not a failure.
-A design-stage `knowledge-response` (`*.bcq-selection.json`) is design context, never
-review coverage. A selected article without a disposition is the only BCQuality
+3. **Provider by domain, run by the factory (6.0.12).** In a factory run the runner
+   executes the provider itself before the final review: one isolated step per
+   knowledge domain of the change (reviewer scope `standards`), each with a focused
+   goal that Entry dispatches to the domain skill. When the brief says so, record
+   `provider.executed: true`, `provider.execution: "runner-domain-scoped"`, the
+   `skills-run` and the report file it names, and leave those reports' findings to the
+   runner. This is not the whole `al-code-review` composition, which stays the
+   certified review.
+
+A design-stage `knowledge-response` (`*.bcq-selection.json`, or the factory's
+`knowledge.md`) is design context, never review coverage. A selected article without a disposition is the only BCQuality
 reason for `partial`.
 
 When the app extends `Agent Metadata Provider`, also fill `review.agent-sdk` from the

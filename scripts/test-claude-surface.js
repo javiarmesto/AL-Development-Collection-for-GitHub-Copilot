@@ -92,6 +92,25 @@ test('agent-brief: subagente ALDC en primer plano, con todas las reglas y el mod
   assert.match(u.prompt, /Standard Flow: before subscribing/);
 });
 
+test('6.0.12: a scope standards brief runs BCQuality\'s own skill, so it gets neither the AL rules nor the keyword selection', () => {
+  const bcq = fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-bcq-'));
+  fs.mkdirSync(path.join(bcq, 'microsoft', 'knowledge', 'ui'), { recursive: true });
+  fs.mkdirSync(path.join(bcq, 'skills', 'al-code-review'), { recursive: true });
+  fs.writeFileSync(path.join(bcq, 'plugin.json'), JSON.stringify({ version: '1.10.0' }));
+  fs.writeFileSync(path.join(bcq, 'skills', 'al-code-review', 'SKILL.md'), '# review\n');
+  fs.writeFileSync(path.join(bcq, 'microsoft', 'knowledge', 'ui', 'tooltips.md'), '---\ndomain: ui\nkeywords: [page-tooltip, card-caption]\n---\n# Tooltips\n');
+  const cwd = project();
+  fs.writeFileSync(path.join(cwd, 'A.Page.al'), 'page 50100 "A Card"\n{\n    Caption = \'A\';\n    // ToolTip on a card page\n}\n');
+  const heading = fs.readFileSync(path.resolve(HOOKS, '..', 'rules', RULES[0]), 'utf8').match(/^# .+$/m)[0];
+  const brief = (prompt) => run('agent-brief.js', { cwd, tool_input: { subagent_type: 'aldc:al-reviewer', prompt } }, { ALDC_GATES: 'pre-approved', BCQUALITY_HOME: bcq }).hookSpecificOutput.updatedInput.prompt;
+  const review = brief('Final review of requirement demo, scope phase, spec axis. Files: A.Page.al');
+  assert.ok(review.includes(heading) && /## BCQuality selection/.test(review), 'a review gets both');
+  const step = brief('BCQuality provider review of requirement demo, scope standards, domain "ui". Changed files:\n- A.Page.al');
+  assert.ok(!step.includes(heading), 'no AL rules for the provider step');
+  assert.doesNotMatch(step, /## BCQuality selection|review\.bcquality\.articles/);
+  assert.match(step, /ALDC autonomy: pre-approved/);
+});
+
 test('5.5.0: SubagentStart briefs ALDC subagents no PreToolUse briefed (workflow agents), never twice', () => {
   const cwd = project();
   const session = sid();
@@ -549,11 +568,11 @@ test('5.4.0: aldc-extras holds the moved roles, depends on aldc and both plugins
   assert.ok(!fs.existsSync(path.join(EXTRAS, 'rules')), 'extras ships no copy of the core rules');
   const manifest = JSON.parse(fs.readFileSync(path.join(EXTRAS, '.claude-plugin', 'plugin.json'), 'utf8'));
   assert.strictEqual(manifest.name, 'aldc-extras');
-  assert.strictEqual(manifest.version, '6.0.11');
+  assert.strictEqual(manifest.version, '6.0.12');
   // 6.0.1: no version ranges. A range resolves only against <plugin>--v<version> git tags, which none of these repositories has.
   assert.deepStrictEqual(manifest.dependencies, [{ name: 'aldc' }]);
   const coreManifest = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'plugin.json'), 'utf8'));
-  assert.strictEqual(coreManifest.version, '6.0.11');
+  assert.strictEqual(coreManifest.version, '6.0.12');
   assert.ok(coreManifest.dependencies.every((d) => d.version === undefined), 'no version ranges in the core dependencies');
   // The root marketplace is repository-only; the npm package does not ship it.
   const rootMarket = path.resolve(PLUGIN, '..', '.claude-plugin', 'marketplace.json');
@@ -563,9 +582,9 @@ test('5.4.0: aldc-extras holds the moved roles, depends on aldc and both plugins
     assert.deepStrictEqual(market.plugins.map((p) => p.name).sort(), ['aldc', 'aldc-extras', 'aldc-verify']);
     assert.strictEqual(entry('aldc').source, './claude-plugin');
     assert.strictEqual(entry('aldc-extras').source, './claude-plugin-extras');
-    for (const n of ['aldc', 'aldc-extras']) assert.strictEqual(entry(n).version, '6.0.11', n + ' version');
+    for (const n of ['aldc', 'aldc-extras']) assert.strictEqual(entry(n).version, '6.0.12', n + ' version');
   }
-  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'marketplace.json'), 'utf8')).plugins[0].version, '6.0.11');
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'marketplace.json'), 'utf8')).plugins[0].version, '6.0.12');
 });
 
 test('5.4.0: core and extras name only files they ship; extras reach the core through <aldc-root>', () => {

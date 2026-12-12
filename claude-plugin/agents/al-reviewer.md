@@ -30,9 +30,11 @@ self-declaration.
 | Phase / target | `review.phase` as supplied | `review.phase: {plan: "direct", number: 0}` | `audit.target: changed-vs-main \| codebase` (or the named scope in `audit.notes`) |
 | After you | Conductor gates on it, persists it verbatim, routes findings | Human decides; one bounded correction round, then re-review | Caller persists it under `.claude/audits/`; actionable items go to `@al-implementer` after approval |
 
+**Scope `standards` (6.0.12).** Launched by the factory runner before the final review, once per BCQuality knowledge domain of the change, with a brief that says `scope standards` and names the domain. You execute BCQuality's own review skill for that one domain and return its findings report, nothing else: load `bcquality:al-code-review` with the Skill tool (when the host does not list it, read the `SKILL.md` the brief names and execute it inline, BCQuality's documented route), keep the brief's focused goal so that Entry dispatches the domain skill, use the path-based discovery, read in full every article you put on the worklist, and return only the `### BCQuality-Report (JSON)` block the brief describes. The procedure below, the shared review pipeline, the native checks and the Review-Report do not apply in this scope. Never cite an article you did not read in this run: the runner drops a finding whose reference is not a file of the installed BCQuality.
+
 **Scope `validate` (6.0.0).** Launched by the Conductor or the factory after the final review, with a brief that says `scope: validate`. You do not review code quality. You check the request against what was delivered: read `${CLAUDE_PLUGIN_ROOT}/docs/templates/validation-contract.md` now, follow it, and return only its `### Validation-Report (JSON)` block. Do not return a Review-Report in this scope.
 
-The scope comes from the brief (`scope: phase | increment | audit | validate`, or the caller's
+The scope comes from the brief (`scope: phase | increment | audit | validate | standards`, or the caller's
 shape above). The `skill.id` values are report identifiers kept stable for the
 evidence validators; they are not agent names.
 

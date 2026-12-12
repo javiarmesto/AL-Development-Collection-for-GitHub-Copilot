@@ -11,7 +11,7 @@ _Engineering systems, visibly reasoned._
 [![ALDC Core](https://img.shields.io/badge/ALDC%20Core-v1.2%20Compliant-0891B2.svg?style=flat-square&labelColor=0F172A)](docs/framework/ALDC-Core-Spec-v1.2.md)
 [![GitHub Release](https://img.shields.io/github/v/release/javiarmesto/ALDC-AL-Development-Collection?style=flat-square&labelColor=0F172A&color=D946EF&label=GitHub%20release)](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases)
 [![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/javierarmestogonzalez.al-development-collection?style=flat-square&labelColor=0F172A&color=0891B2&label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=javierarmestogonzalez.al-development-collection)
-[![Claude Code Plugin](https://img.shields.io/badge/Claude%20Code-plugin%20available-38BDF8.svg?style=flat-square&labelColor=0F172A)](claude-plugin/)
+[![aldc plugin](https://img.shields.io/badge/aldc%20plugin-6.0.14-38BDF8.svg?style=flat-square&labelColor=0F172A)](claude-plugin/)
 [![Framework](https://img.shields.io/badge/framework-AI--Native--Instructions-0891B2?style=flat-square&labelColor=0F172A)](https://danielmeppiel.github.io/awesome-ai-native/)
 [![License](https://img.shields.io/badge/license-MIT-0891B2?style=flat-square&labelColor=0F172A)](./LICENSE)
 [![GitHub Issues](https://img.shields.io/github/issues/javiarmesto/ALDC-AL-Development-Collection?style=flat-square&labelColor=0F172A&color=0891B2)](https://github.com/javiarmesto/ALDC-AL-Development-Collection/issues)
@@ -20,170 +20,61 @@ _Engineering systems, visibly reasoned._
 </div>
 
 ALDC combines specialist agents, reusable domain skills and human approval to
-support Business Central extension development from requirements to review.
+develop Business Central extensions, from the requirement to a reviewed branch.
+A person approves the design and the spec, and a person reviews the result.
 
-**ALDC 5.3.0** ships the ten workflows as skills instead of prompt files: you run
-`/al-spec-create`, `/al-build` and the rest as slash commands, because VS Code's Copilot
-harness does not load `.prompt.md` files. It builds on 5.2.1, which lets Architect, Spec
-and Conductor launch their internal subagents in that harness and the Copilot CLI, and on
-5.2.0: explicit security review, BCQuality article dispositions, stronger planning and
-delegation contracts, and configurable Conductor autonomy and test execution.
-The Marketplace badge reports the currently published extension version.
-See [what changed in 5.3.0](#what-changed-in-530), [in 5.2.1](#what-changed-in-521), [in 5.2.0](#what-changed-in-520) and the [changelog](CHANGELOG.md).
+## Choose your edition
 
-**ALDC for Claude Code 6.0.13** is available from this repository's plugin marketplace. It
-adds tickets, parallel implementers in worktrees, a four-step final review and the
-unattended local factory (`factory.js`), with human approval of the spec and human review
-of the resulting branch. See [ALDC for Claude Code](#aldc-for-claude-code).
+ALDC ships as two editions. Pick the one that matches the tool you work in.
 
-| Channel | Current delivery | Scope |
+<img src="docs/assets/images/aldc-editions.svg" alt="Two editions of ALDC: the aldc plugin 6.0.14 for Claude Code and GitHub Copilot CLI, and the collection 5.3.0 for VS Code Copilot Chat" width="900">
+
+| You work in | Edition | Version | Install from | Guide |
+| --- | --- | --- | --- | --- |
+| **Claude Code** | `aldc` plugin | 6.0.14 | Plugin marketplace `aldc-marketplace` (this repository) | [`claude-plugin/README.md`](claude-plugin/README.md) |
+| **GitHub Copilot CLI** | `aldc` plugin, the same one | 6.0.14 | `copilot plugin install javiarmesto/ALDC-AL-Development-Collection:claude-plugin` | [On GitHub Copilot CLI](claude-plugin/README.md#on-github-copilot-cli-preview) |
+| **VS Code with Copilot Chat** | AL Development Collection | 5.3.0 | [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=javierarmestogonzalez.al-development-collection) | [Install the collection](#vs-code-with-copilot-chat-collection-530) |
+
+- **The plugin** is where new work happens: tickets, parallel implementers in git
+  worktrees, BCQuality called by phase, a four-step final review and the unattended local
+  factory (`factory.js`). One plugin serves both terminal hosts, and both can work on the
+  same repository: see [Using both hosts in one repository](docs/two-hosts.md).
+- **The collection** installs agents, workflow skills and instructions into your project's
+  `.github/` folder, with the Project Manager and Visor views in VS Code.
+- A version in one edition says nothing about the other. Each has its own entries in the
+  [changelog](CHANGELOG.md).
+
+Other distributions in this repository, generated from the same sources: `aldc-cli`
+(the 5.3.0 roles for Copilot CLI, in [`copilot-cli-plugin/`](copilot-cli-plugin/)) and the
+Codex plugin (in `plugins/aldc-codex/`). For Copilot CLI, prefer the `aldc` plugin above.
+The [architecture and distribution map](ARCHITECTURE.md) shows what is source and what is
+generated.
+
+## Update
+
+| Edition | Commands | Then |
 | --- | --- | --- |
-| [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=javierarmestogonzalez.al-development-collection) | 5.3.0 (the badge reports the live version) | Copilot Chat extension and packaged toolkit; existing projects adopt new contracts through Update Toolkit. |
-| [Latest GitHub release](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/v5.3.0) | v5.3.0 | Tagged source, toolkit archive and VSIX file; a separate delivery from the Marketplace listing. |
-| Source at tag `v5.3.0` | Root package, Copilot catalogs and generated CLI/Codex distributions 5.3.0 | Used from a checkout by the terminal hosts. The npm registry package is not maintained: from a checkout or a local `.tgz`, run `npx --no aldc …`. |
-| [Claude Code edition](claude-plugin/) | 6.0.13 (tag `v6.0.13`, plugin marketplace `aldc-marketplace`) | Maintained independently, with its own agents, hooks, contracts, local factory and release evolution. |
+| Plugin on Claude Code | `claude plugin marketplace update aldc-marketplace`<br>`claude plugin update aldc@aldc-marketplace` | Open a new session; `/plugin` shows `aldc` 6.0.14 |
+| Plugin on Copilot CLI | `copilot plugin update aldc` (and `aldc-verify`, `bcquality`) | Open a new session; `copilot plugin list` |
+| Collection in VS Code | Update the extension, then **AL Collection: Update Toolkit** | Review collisions, verify the installation, reload the window |
 
-Claude Code remains part of ALDC, with a shared engineering foundation and its own
-maintained agents, hooks, contracts and release evolution. Its surface changes are
-documented separately in the [changelog](CHANGELOG.md) and
-[`claude-plugin/SURFACE.md`](claude-plugin/SURFACE.md). A version in one channel
-does not establish an equivalent update in another, or publication to npm.
-
-For an installed Claude Code plugin, refresh the official source and plugin:
-
-```text
-claude plugin marketplace update aldc-marketplace
-claude plugin update aldc@aldc-marketplace
-```
-
-Open a new Claude Code session and check the version against its plugin catalog. This refreshes the
-plugin's contracts; project-local toolkit copies need their own reviewed update.
-See [installation and recovery](docs/plugin-packaging.md) for each surface.
+After a plugin update, run `/aldc:al-initialize` once in each project. It refreshes the
+project's rules and, since 6.0.14, lists instruction files that another host would also load.
+Updating one edition never updates the other. See [installation and recovery](docs/plugin-packaging.md).
 
 ## Start here
 
-Choose the [installation guide](https://javiarmesto.github.io/ALDC-AL-Development-Collection/start/) for your host, then follow the [Quick Start](#quick-start). Use your own AL project and BC sandbox; check its `app.json`, symbols and permissions before any build or publication. ALDC supplies development context and workflows, not a Business Central environment.
+1. Pick your edition above and install it.
+2. Open your own AL project with a Business Central sandbox. Check its `app.json`, symbols
+   and permissions first: ALDC brings the method and the agents, not a Business Central
+   environment.
+3. Start with one small, bounded requirement. Architect and Spec prepare the design and the
+   technical specification for your review before any code is written.
 
-Start with the toolkit installed in your project and a bounded requirement. Architect and Spec prepare the design and technical specification for your review before implementation.
-
-[Architecture and distribution map](ARCHITECTURE.md) · [Installation/recovery](docs/plugin-packaging.md) · [Doctor](tools/context-doctor/README.md) · [Public BC/AL/MCP repository catalogue](docs/public-repositories.md).
-
-## What changed in 5.3.0
-
-The ten workflows are now skills at `skills/<name>/SKILL.md`, run as slash commands:
-`/al-spec-create`, `/al-build`, `/al-pr-prepare`, `/al-memory-create`, `/al-context-create`,
-`/al-initialize`, `/al-agent-create`, `/al-agent-task`, `/al-agent-instructions` and
-`/al-agent-test`. Names that had a dot now have a hyphen (`al-spec.create` is
-`/al-spec-create`), and `@workspace use <name>` is no longer how you call them.
-`al-agent.build-instructions` is gone; it was a copy of `al-agent.instructions`.
-A workflow runs with the tools of the agent that invokes it. In existing projects, Update
-Toolkit removes the `.github/prompts/` files it installed and keeps a backup; a prompt
-you edited stays in place and is reported on every update until you replace it.
-
-## What changed in 5.2.1
-
-The Copilot engine used by VS Code's Copilot harness and the Copilot CLI cannot launch
-an agent marked `disable-model-invocation`, so the four internal subagents no longer
-use that field. They stay out of the agent picker, and each one now answers
-`NOT_FOR_THIS_CALLER` unless its brief starts with the `Caller:` line that Architect,
-Spec or Conductor writes. Copilot CLI agents use `claude-sonnet-5.5`, and its plugin
-agents are addressed as `aldc-cli:<name>`. In existing projects, run Update Toolkit to
-adopt these contracts.
-
-## What changed in 5.2.0
-
-Reviews now include five mandatory security checks and a disposition for every
-selected BCQuality article: apply it or explain why it does not apply. Agent SDK
-reviews check completeness when the app extends `Agent Metadata Provider`.
-Architect, Spec Agent and Planning Subagent cite the knowledge informing their
-decisions. Planning records the standard publisher flow and the chosen event;
-subscribers explain the choice above their attribute.
-
-Conductor delegates research, each implementation phase and review to their
-owners. It records a Mini-design for eligible LOW work without an architecture
-document; the Core v1.2 architecture gate for MEDIUM/HIGH remains. Final reports
-distinguish verification performed, checks pending, decisions and open risks.
-
-`aldc.yaml` adds `autonomy.gates: human | pre-approved` and `testing.runner`.
-Human is the default. With the requester's prior approval, gates become recorded
-checkpoints in `decisions.md`; hard stops still produce `blocked.md`.
-`autonomy.commit` remains `false` by default. A configured test runner supplies
-actual per-test results after compilation; without one, execution is `not-run`.
-`ALDC_GATES` and `ALDC_TEST_RUNNER` can override the corresponding settings where
-the host exposes environment variables. These contracts add no host hooks.
-
-The companion VS Code Project Manager offers an explicit
-BCQuality mode selector for existing projects and native VS Code installation
-help. Fresh extension installations select BCQuality plugin mode.
-The canonical `aldc.yaml` keeps its `external-multiroot` default. Project Manager's
-Human/default and Automatic options map to `autonomy.gates: human` and
-`pre-approved`; Automatic requires prior approval and grants no additional commit
-or publication permission.
-
-Fresh installations in both Chat profiles select BCQuality plugin mode with
-automatic discovery and no fixed plugin version pin. Updates preserve the
-project's selected mode, availability preference and provider identity; customized
-configuration follows the existing collision policy. A newly seeded workspace
-includes an external knowledge folder only for an enabled external mode and uses
-its configured path. Existing workspace files remain owned by the project.
-
-Both Chat profiles retain 5.0.4's dependency guidance: resolve only libraries used
-by the planned tests from approved dependencies, declared versions and symbols.
-At 5.2.0, Claude Code stayed on its independently maintained 5.1.1 edition; it is 6.0.13 today.
-
-### Use Project Manager in VS Code
-
-1. Update the extension to **5.3.0** and run **AL Collection: Open Project Manager**.
-2. Select your solution, preview its toolkit installation or update, review customizations and confirm. Updating the extension does not replace the toolkit already installed in a project.
-3. In **BCQuality**, choose **Plugin — recommended**, **External knowledge folder** or **Disabled — native review**, then select **Change mode**. **Install BCQuality…** copies the official repository URL for the native source prompt; paste it there. Hosts without that command open the installation guide. **Manage plugins** opens the host's inventory.
-4. In **Workflow autonomy**, choose **Human — approve each checkpoint** or **Automatic — prior approval**, then select **Apply mode**. Start a new chat with **AL Development Conductor**.
-
-Human waits at approval checkpoints. Automatic records those decisions and continues within the approved task, retaining hard stops. Changes preserve commit and publication permissions and keep a recoverable configuration copy. A retained older Conductor must be updated before using the autonomy control. Plugin installation and loading are verified by the host.
-
-These Project Manager controls apply to VS Code/Copilot Chat. The other hosts keep their own configuration and permissions. Canvas remains a separate experimental companion.
-
-### Earlier Copilot Chat improvements
-
-**5.0.3 — knowledge before implementation.** Architect and the independent Spec
-Agent consult BCQuality through `al-knowledge`, read complete articles and record
-the evidence used in their decisions. Hosts without a skill invocation tool follow
-the instructions inline. BCQuality is installed separately; unavailable knowledge
-and manual fallbacks remain explicit. Windows validation and generated-path
-handling also improve.
-
-**5.0.4 — native AL tools for your project.** Copilot Chat's `bc29-native`
-Developer and Implementation Subagent can query object IDs within approved project
-ranges. IDs are not reserved, and the local scan excludes installed extensions.
-Architect/Spec research stays bounded to relevant symbols and dependencies;
-native diagnostics use the compatible AL18.1 selector. Developer can compile the
-selected AL project and consult its diagnostics as part of the implementation
-workflow.
-
-Conductor keeps coordination and Reviewer keeps query permissions. Publication
-requires explicit authorization. Graph, LSP, profiling and snapshot
-operations remain optional and depend on the installed host and tools. The
-[native tooling guide](docs/framework/native-al-tools.md) explains the available
-capabilities, project selection and permissions. Claude Code's later surface
-releases follow their own contracts.
-
-To update an existing VS Code project, update the extension, run **AL Collection:
-Update Toolkit**, review the preview and managed-file collisions, then run
-**AL Collection: Verify Installed Toolkit** and reload the window. Each terminal
-plugin has its own update route. Earlier improvements, including Copilot Chat's
-Sonnet 5.5 selection, remain documented under their original changelog versions.
-
-| Capability | What it provides |
-| --- | --- |
-| Architect and Spec Agent | Approved design, bounded Specs, explicit dependencies and joint consistency review before implementation. |
-| Conductor | Planning, implementation and review coordinated through existing human gates. |
-| Doctor | Read-only diagnosis of configuration and operation-specific runtime observations. |
-| Recommended BCQuality | Plugin or external multiroot reviews, with discovery, loading, execution and index evidence distinguished. |
-| BC28 / BC29-native | Explicit Chat profile selection with role-specific tools and AL18 guidance. |
-| Host adapters | Dedicated content for Copilot Chat, Copilot CLI, Claude Code and Codex. |
-| Recoverable installation | Preview, visible collisions, receipts, verification and restoration. |
-
-See [Spec Agent](docs/spec-agent.md), [profiles](docs/native-bc29.md),
-[plugins and recovery](docs/plugin-packaging.md) and [Doctor](tools/context-doctor/README.md).
+[Installation guide](https://javiarmesto.github.io/ALDC-AL-Development-Collection/start/) ·
+[Guía en castellano](https://javiarmesto.github.io/ALDC-AL-Development-Collection/start-es/) ·
+[Doctor](tools/context-doctor/README.md) ·
+[Public BC/AL/MCP repository catalogue](docs/public-repositories.md)
 
 ---
 
@@ -203,75 +94,25 @@ AI accelerates AL development — but raw code generation is unpredictable, hard
 
 ## What is ALDC?
 
-ALDC (AL Development Collection) transforms how you develop Business Central extensions. Instead of ad-hoc code generation, it provides **structured, contract-driven development** with specialized agents, composable skills, and human-in-the-loop gates — with host-specific distributions:
+ALDC (AL Development Collection) replaces ad-hoc code generation with **structured,
+contract-driven development**: specialist agents, composable skills and human approval at
+each gate. It has host-specific distributions:
 
-- **GitHub Copilot** — Agents, skills (workflows included) and instructions in `.github/` and `agents/`
-- **Claude Code** — Agents, skills, rules, and hooks in `.claude/` and `claude-plugin/`
-- **Copilot CLI** — Terminal agents and commands in `copilot-cli-plugin/`
-- **Codex** — Generated agent profiles and a local ALDC skill in `plugins/aldc-codex/`
+- **Claude Code and GitHub Copilot CLI**: the `aldc` plugin in `claude-plugin/`.
+- **VS Code Copilot Chat**: the collection's agents, skills (workflows included) and
+  instructions, installed into `.github/`.
+- **Generated distributions**: `aldc-cli` in `copilot-cli-plugin/` and the Codex plugin in
+  `plugins/aldc-codex/`.
 
 ---
 
-## Updating ALDC
-
-The VS Code extension and each host plugin are separate distribution channels.
-Updating the VSIX does not refresh installed Claude Code, Copilot CLI or Codex plugins.
-
-In VS Code, open **AL Collection: Open Project Manager** (also available as a view in
-the Explorer) to preview and confirm the update, verify the installation, restore the
-previous transaction and run Doctor without leaving the panel; the **ALDC Visor** view
-lists the plan artifacts of each requirement with template-specific icons. The palette
-command **AL Collection: Update Toolkit** remains available: review file collisions,
-verify the installation and reload the window. Existing installations retain their
-recorded profile. The extension's optional `al-collection.autoInstall` setting is
-`false` by default; when enabled, it attempts installation on AL project detection.
-Toolkit restoration covers installation files, not Business Central data or all
-project history. See [installation and recovery](docs/plugin-packaging.md).
-
 ## Installation
 
-[Choose your surface — installation guide](https://javiarmesto.github.io/ALDC-AL-Development-Collection/start/) · [Guía en castellano](https://javiarmesto.github.io/ALDC-AL-Development-Collection/start-es/)
+[Installation guide for every host](https://javiarmesto.github.io/ALDC-AL-Development-Collection/start/) · [Guía en castellano](https://javiarmesto.github.io/ALDC-AL-Development-Collection/start-es/)
 
+### Claude Code (plugin 6.0.14)
 
-For the opt-in **BC29 / AL18 native profile in Copilot Chat**, see
-[installation, role changes and local validation](docs/native-bc29.md).
-BC28 remains the installer default. Claude Code and the dedicated `aldc-cli` plugin
-include terminal-specific BC29/AL18 contracts; see the same guide for checkout-local
-installation and pending runtime verification. The VS Code extension is published separately.
-
-### GitHub Copilot
-
-Install from the VS Code Marketplace or:
-
-```bash
-code --install-extension javierarmestogonzalez.al-development-collection
-```
-
-Then, from the Command Palette:
-
-- `AL Collection: Install Toolkit to Workspace` — copies the framework into your project's `.github/`
-- `AL Collection: Update Toolkit` — updates toolkit content; review collision behavior in your installed version
-- `AL Collection: Validate Installation` — verifies compliance
-
-### GitHub Copilot (Plugin Marketplace)
-
-ALDC also ships as an installable Copilot plugin — `plugin.json` declares the agents (`agents/`) and skills (`skills/`, including the workflow skills invoked as slash commands) that get installed, for editors that support the Copilot plugin marketplace:
-
-The root plugin retains the VS Code-oriented primitives. For **Copilot CLI**, use
-the dedicated terminal distribution from this checkout:
-
-```bash
-copilot plugin install ./copilot-cli-plugin
-copilot plugin list
-```
-
-The catalog entry is `aldc-cli@aldc-marketplace`.
-See [plugin loading checks and limitations](docs/native-bc29.md#plugins-de-claude-code-y-copilot-cli)
-before testing. The directory is generated with `npm run sync:copilot-cli`.
-
-### Claude Code (Plugin)
-
-<img src="docs/assets/images/claude-code-install-en.svg" alt="Install ALDC for Claude Code 6.0.13 in four steps" width="760">
+<img src="docs/assets/images/claude-code-install-en.svg" alt="Install ALDC for Claude Code 6.0.14 in four steps" width="760">
 
 ([en castellano](docs/assets/images/claude-code-install-es.svg))
 
@@ -290,34 +131,83 @@ path-scoped rules to `.claude/rules/`, generates a project `CLAUDE.md` and confi
 workspace. Updating, installing from a clone and cloud sessions are covered in
 [`claude-plugin/README.md`](claude-plugin/README.md#installation).
 
-### Claude Code (Direct)
+### GitHub Copilot CLI (plugin 6.0.14)
 
-Clone this repo and open it with Claude Code. The `.claude/` directory and `CLAUDE.md` are
-detected automatically. This route is for working on ALDC itself; for your AL projects,
-use the plugin.
+Copilot CLI loads the same plugin. It does not install a plugin's dependencies, so install
+the three plugins:
+
+```bash
+copilot plugin install javiarmesto/ALDC-AL-Development-Collection:claude-plugin
+copilot plugin install javiarmesto/aldc-verify-plugin
+copilot plugin marketplace add microsoft/BCQuality
+copilot plugin install bcquality@bcquality
+```
+
+`copilot plugin list` then shows `aldc`, `aldc-verify` and `bcquality`. Run
+`/aldc:al-initialize` in your AL project. See
+[On GitHub Copilot CLI](claude-plugin/README.md#on-github-copilot-cli-preview) for the factory
+on this host and what has been measured.
+
+### VS Code with Copilot Chat (collection 5.3.0)
+
+Install from the VS Code Marketplace or:
+
+```bash
+code --install-extension javierarmestogonzalez.al-development-collection
+```
+
+Then, from the Command Palette:
+
+- `AL Collection: Install Toolkit to Workspace` copies the framework into your project's `.github/`.
+- `AL Collection: Update Toolkit` updates the toolkit content; review the collisions it shows.
+- `AL Collection: Validate Installation` checks the installation.
+
+In VS Code, **AL Collection: Open Project Manager** (also a view in the Explorer) previews
+and confirms an update, verifies the installation, restores the previous transaction and
+runs Doctor; the **ALDC Visor** view lists the plan files of each requirement. The optional
+`al-collection.autoInstall` setting is `false` by default. Restoring the toolkit covers
+installation files, not Business Central data. See
+[installation and recovery](docs/plugin-packaging.md).
+
+For the opt-in **BC29 / AL18 native profile in Copilot Chat**, see
+[installation, role changes and local validation](docs/native-bc29.md). BC28 remains the
+installer default.
+
+The collection also ships as a Copilot plugin (`plugin.json` at the repository root) for
+editors that read the Copilot plugin marketplace, and as `aldc-cli`, its terminal
+distribution for Copilot CLI (`copilot plugin install ./copilot-cli-plugin` from a
+checkout). For new work on Copilot CLI, use the `aldc` plugin above.
+
+### Working on ALDC itself
+
+Clone this repository and open it with Claude Code. The `.claude/` directory and
+`CLAUDE.md` are detected automatically. For your AL projects, use the plugin.
 
 ---
 
 ## Quick Start
 
-### GitHub Copilot
+### With the plugin (Claude Code or Copilot CLI)
 
-1. Install the extension and open your AL project
-2. Run `AL Collection: Install Toolkit to Workspace`
-3. Start with `/al-spec-create` plus your requirement
-4. Follow the guided flow
+1. Install the plugin and run `/aldc:al-initialize`.
+2. Design and specify: `/aldc:architect`, then `/aldc:spec`. Approve the spec.
+3. Cut the approved spec into tickets: `/aldc:tickets <req>`.
+4. Build it: `/aldc:conduct <req>` (guided) or `node tools/factory/factory.js <req>` (unattended).
+5. For a small change: `/aldc:develop`, then `/aldc:review`.
 
-### Claude Code
+### With the collection (VS Code Copilot Chat)
 
-1. Install the plugin (see [Installation](#claude-code-plugin)) and run `/aldc:al-initialize`
-2. Design and specify: `/aldc:architect`, then `/aldc:spec`
-3. Cut the approved spec into tickets: `/aldc:tickets <req>`
-4. Build it: `/aldc:conduct <req>` (guided) or `node tools/factory/factory.js <req>` (unattended)
-5. For a small change: `/aldc:develop`, then `/aldc:review`
+1. Install the extension and open your AL project.
+2. Run `AL Collection: Install Toolkit to Workspace`.
+3. Start with `/al-spec-create` and your requirement.
+4. Follow the guided flow.
 
 ---
 
 ## Key Features
+
+This section and [How It Works](#how-it-works) describe the collection (5.3.0). The plugin is
+described in [The aldc plugin](#the-aldc-plugin-claude-code-and-copilot-cli).
 
 ### 🤖 5 Core Agents — one specialist per development phase
 
@@ -497,6 +387,9 @@ graph TB
 
 ## Routing Guide
 
+These routes use the collection's agents in VS Code. With the plugin, the same routes are
+`/aldc:spec` → `/aldc:develop` (LOW) and `/aldc:architect` → `/aldc:spec` → `/aldc:conduct` (MEDIUM, HIGH).
+
 | Complexity | Route | When |
 | ---------- | ----- | ---- |
 | **LOW** | `al-spec-create` → `@AL Implementation Specialist` | Simple field, validation, single UI change |
@@ -515,12 +408,15 @@ The architect analyzes requirements, designs the solution, and recommends the ap
 
 ---
 
-## ALDC for Claude Code
+## The aldc plugin (Claude Code and Copilot CLI)
 
-The Claude Code edition (`claude-plugin/`, version **6.0.13**) is installed from the
-`aldc-marketplace` plugin marketplace and namespaced as `aldc:*`. It brings
-**aldc-verify** (compile and analyzer brakes) and **bcquality** (Microsoft BCQuality) as
-dependencies. The full guide is [`claude-plugin/README.md`](claude-plugin/README.md).
+The plugin (`claude-plugin/`, version **6.0.14**) is installed from the `aldc-marketplace`
+plugin marketplace on Claude Code, or from this repository on Copilot CLI, and its commands
+are namespaced as `aldc:*`. It brings **aldc-verify** (compile and analyzer checks) and
+**bcquality** (Microsoft BCQuality) as dependencies. The full guide is
+[`claude-plugin/README.md`](claude-plugin/README.md).
+
+<img src="docs/assets/images/aldc-factory-flow.svg" alt="The aldc factory: a person approves the spec; research, tickets, integration and quality checks run in order; a person reviews the branch" width="900">
 
 ### What's included
 
@@ -544,19 +440,28 @@ of the same marketplace.
 | Guided, by role | `/aldc:architect` → `/aldc:spec` → `/aldc:tickets` → `/aldc:conduct <req>` | Design, spec, ticket cut, reviews |
 | Direct | `/aldc:develop` → `/aldc:review` | Review of the increment |
 | Read-only | `/aldc:audit`, `/aldc:triage` | None: no code edits |
-| Unattended factory | `node tools/factory/factory.js <req> --project . --host claude --verify "<compile command>"` | Spec approval before; `signoff` list and branch review after |
+| Unattended factory | `node tools/factory/factory.js <req> --project . --verify "<compile command>"` | Spec approval before; `signoff` list and branch review after |
 | Factory from GitHub (preview) | Issue label `aldc-factory` | Draft PR review |
 
-The local factory runs one `claude -p` per role (researcher, ticket cutter, one implementer
-per ticket in its own worktree, integrator, reviewers, reporter, retro) under a budget, a
-time limit and a retry cap set outside the model (15 USD, 2 h and 2 retries by default). It
-leaves an integrated, reviewed branch; a person reviews it before merging.
+The local factory runs one isolated session per role (researcher, ticket cutter, one
+implementer per ticket in its own worktree, integrator, reviewers, reporter, retro) under a
+budget, a time limit and a retry cap set outside the model (15 USD, 2 h and 2 retries by
+default). On Claude Code each role is one `claude -p` run; on Copilot CLI the factory finds
+its host by itself. It leaves an integrated, reviewed branch; a person reviews it before
+merging.
 
-The same plugin runs on **GitHub Copilot CLI** (preview): the factory with `--host copilot`,
-and the interactive roles as they are. With BCQuality installed, both hosts and both modes
-call its skills by phase: `al-knowledge` before the tickets and `al-code-review` by domain
-before the final review. See [BCQuality by phase](docs/bcquality.md#bcquality-by-phase) and
-[On GitHub Copilot CLI](claude-plugin/README.md#on-github-copilot-cli-preview).
+Quality checks run in both hosts and in both modes (the factory and the interactive roles):
+
+| Check | How | Since |
+| --- | --- | --- |
+| Build | `aldc-verify`, or your `--verify` command | 6.0.9 |
+| BCQuality knowledge | `al-knowledge`, up to 3 questions, before the tickets | 6.0.12 |
+| Stray whitespace | By code, no model: edited lines only, one build, one `style` commit | 6.0.14 |
+| BCQuality review | `al-code-review` by domain, up to 5: security and privacy first, then the domains of the changed file types | 6.0.12, order 6.0.14 |
+| Final review | Against the spec, and the work checked against the request; one correction of minor findings | 6.0.11 |
+
+See [BCQuality by phase](docs/bcquality.md#bcquality-by-phase) and
+[Using both hosts in one repository](docs/two-hosts.md).
 
 ### Plugin user configuration
 
@@ -575,9 +480,19 @@ BCQuality supports explicit `plugin` and `external-multiroot` modes in `aldc.yam
 Plugin mode loads the configured skill (default `al-code-review`); multiroot
 retains the external Entry workflow. An expected version or commit is not proof of
 the installed identity, and catalog discovery is not execution. When unavailable,
-native review continues. See [configuration and evidence](docs/bcquality.md). The Claude
-Code edition (on Claude Code and on Copilot CLI) runs BCQuality's skills by phase, in the
+native review continues. See [configuration and evidence](docs/bcquality.md). The `aldc`
+plugin (on Claude Code and on Copilot CLI) runs BCQuality's skills by phase, in the
 factory and in the interactive roles: see [BCQuality by phase](docs/bcquality.md#bcquality-by-phase).
+
+### Independent review
+
+Use **Developer Reviewer** after a direct Developer increment; use the Conductor's
+review subagent for orchestrated phases. **Dredd** remains the independent advisory
+auditor for an explicit file set, changes or a broader codebase. All three share
+provider execution and coverage rules: loading BCQuality is not execution, and
+skipping its optional index refresh does not stop path-based review. A partial
+review never becomes approval from zero findings. See
+[the review contract](docs/templates/review-report-contract.md).
 
 ## BC Agent Builder (optional)
 
@@ -625,7 +540,7 @@ ALDC-AL-Development-Collection/
 │   └── settings.json                     # Hooks + permissions
 │
 │── Claude Code Plugin ─────────────────────────────────
-├── claude-plugin/                        # independently maintained Claude Code edition
+├── claude-plugin/                        # the aldc plugin (Claude Code and Copilot CLI)
 │   ├── .claude-plugin/plugin.json        # Plugin manifest
 │   ├── agents/                           # 13 agents (auto-discovered)
 │   ├── skills/                           # 9 role entries + 10 workflows + 16 knowledge
@@ -668,64 +583,41 @@ ALDC-AL-Development-Collection/
 
 ### Requirements
 
-**GitHub Copilot**
+**Collection (VS Code Copilot Chat)**
 - Visual Studio Code 1.85.0+
 - GitHub Copilot (agent and skill features)
 - AL Language Extension
 - Node.js 20+ (for validator)
 
-**Claude Code**
-- Claude Code CLI 2.1.278 or later
+**Plugin (Claude Code or GitHub Copilot CLI)**
+- Claude Code 2.1.278 or later, or GitHub Copilot CLI (measured with 1.0.124 and 1.0.125)
 - Node.js 20+ and Git
 - An AL compiler: the AL Language extension (`alc.exe`, Windows) or the `al` dotnet tool
-- The BCQuality plugin marketplace (`microsoft/BCQuality`)
+- The BCQuality plugin (`microsoft/BCQuality`); on Copilot CLI also `aldc-verify`
 - Optional: Python 3.9+ for Doctor
 
 ---
 
-## What's New
+## Release history
 
-### 5.0.0 — one delivery across every surface
+Every release is in the [changelog](CHANGELOG.md). The plugin's entries are headed
+"Claude Code plugin 6.0.x"; the collection's are headed 5.x.
 
-Dedicated Spec Agent, per-operation Doctor, BC29-native tooling, terminal adapters
-and recoverable initialization, plus the VS Code Project Manager and Visor, BCQuality
-read as context in the design phases, and a Claude Code plugin that is generated
-rather than hand-written. It supersedes the unreleased 4.3.0 and 4.3.1, neither of
-which was ever tagged or published. Major for the plugin layout and the per-surface
-plans and audits roots; see the [5.0.0 changelog](CHANGELOG.md).
-
-
-### 4.2.0 — Conformance release
-
-The framework now enforces its own spec in CI.
-
-- **Core Spec v1.2 (original 4.2.0 release)** — originally normalized the tier model to 4 core agents + 2 on-demand (`al-triage`, `dredd`) + 3 subagents + 1 extension (`al-agent-builder`); 16 skills; 11 workflows. The subsequent canonical Spec Agent increment adds a fifth core role (11 total); Developer Reviewer adds a direct review role (12 total, with a shared review pipeline).
-- **Conformance tooling** — `scripts/check-conformance.js` (counters, cross-references, links, frontmatter) and `scripts/sync-foundation.js --check` (zero drift between the canonical trees and `packages/foundation/`) run on every push and PR.
-- **`ARCHITECTURE.md`** — one-page map of what is source, what is generated, and which distribution channel consumes each tree.
-- Fixed: truncated `skill-manifest` in `packages/foundation/`, broken README links, undeclared primitives in `aldc.yaml`, contradictory counters.
-
-### 4.1.0 — Lower token cost & cited audits
-
-- **⚡ Lower token / AIC cost** — trimmed always-on entrypoint (~31% lighter), narrow instruction globs (`applyTo` by object type), curated context passing, condensed primitives, BCQuality task-context built once and passed inline.
-- **📚 Cited reviews & audits with BCQuality (recommended)** — agents back findings with a pinned BC knowledge base; graceful native fallback (never blocks).
-- **`@AL Triage`** and **`@Dredd`** — read-only on-demand specialists.
-- **`skill-contribution-assistant`** — guided contribution workflow.
-- Restored full architecture & spec templates with authoring guidance.
-
-### 4.0.0 — Token efficiency & foundation layout
-
-- Agents, instructions, skills, prompts, and templates condensed for a lower token footprint — behavior preserved.
-- New `packages/foundation/` layout; Architecture Decision Records (`docs/decisions/`); new `al-agent-instructions` prompt; English-only content.
-- **Breaking:** primitives also available under `packages/foundation/`; agent/instruction/skill wording token-optimized (behavior unchanged).
-
-See [CHANGELOG.md](CHANGELOG.md) for full details.
+| Edition | Latest | Recent highlights |
+| --- | --- | --- |
+| `aldc` plugin | 6.0.14 | Stray whitespace fixed by code; BCQuality review follows the changed file types; initializer warns about other instruction files |
+| | 6.0.13 | BCQuality minor findings reach the correction; security and privacy reviewed first; the interactive roles on Copilot CLI |
+| | 6.0.12 | The factory and the interactive roles call BCQuality's skills by phase |
+| Collection | 5.3.0 | The ten workflows ship as skills run as slash commands |
+| | 5.2.1 | Architect, Spec and Conductor launch their subagents in the Copilot harness and the Copilot CLI |
+| | 5.2.0 | Explicit security review, BCQuality article dispositions, configurable Conductor autonomy |
 
 ---
 
 ## Author
 
 **Javier Armesto González**
-Microsoft MVP (Business Central & Azure AI Services)
+Microsoft MVP (Business Central)
 Head of R&D & AI at VS Sistemas
 [LinkedIn](https://www.linkedin.com/in/jarmesto/) · [Tech Sphere Dynamics](https://techspheredynamics.com)
 
@@ -745,16 +637,6 @@ MIT — See [LICENSE](LICENSE) for details.
 
 <div align="center">
 
-**Status:** ALDC Core v1.2 COMPLIANT · **Distributions:** Copilot Chat / CLI, Claude Code, Codex · **Root package:** 5.3.0 · **Claude Code:** 5.3.0 · **VS Code Marketplace:** see badge
+**Status:** ALDC Core v1.2 COMPLIANT · **aldc plugin (Claude Code, Copilot CLI):** 6.0.14 · **Collection (VS Code Copilot Chat):** 5.3.0
 
 </div>
-
-### Independent review
-
-Use **Developer Reviewer** after a direct Developer increment; use the Conductor's
-review subagent for orchestrated phases. **Dredd** remains the independent advisory
-auditor for an explicit file set, changes or a broader codebase. All three share
-provider execution and coverage rules: loading BCQuality is not execution, and
-skipping its optional index refresh does not stop path-based review. A partial
-review never becomes approval from zero findings. See
-[the review contract](docs/templates/review-report-contract.md).

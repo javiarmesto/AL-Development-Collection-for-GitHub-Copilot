@@ -601,11 +601,11 @@ test('5.4.0: aldc-extras holds the moved roles, depends on aldc and both plugins
   assert.ok(!fs.existsSync(path.join(EXTRAS, 'rules')), 'extras ships no copy of the core rules');
   const manifest = JSON.parse(fs.readFileSync(path.join(EXTRAS, '.claude-plugin', 'plugin.json'), 'utf8'));
   assert.strictEqual(manifest.name, 'aldc-extras');
-  assert.strictEqual(manifest.version, '6.0.13');
+  assert.strictEqual(manifest.version, '6.0.14');
   // 6.0.1: no version ranges. A range resolves only against <plugin>--v<version> git tags, which none of these repositories has.
   assert.deepStrictEqual(manifest.dependencies, [{ name: 'aldc' }]);
   const coreManifest = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'plugin.json'), 'utf8'));
-  assert.strictEqual(coreManifest.version, '6.0.13');
+  assert.strictEqual(coreManifest.version, '6.0.14');
   assert.ok(coreManifest.dependencies.every((d) => d.version === undefined), 'no version ranges in the core dependencies');
   // The root marketplace is repository-only; the npm package does not ship it.
   const rootMarket = path.resolve(PLUGIN, '..', '.claude-plugin', 'marketplace.json');
@@ -615,9 +615,9 @@ test('5.4.0: aldc-extras holds the moved roles, depends on aldc and both plugins
     assert.deepStrictEqual(market.plugins.map((p) => p.name).sort(), ['aldc', 'aldc-extras', 'aldc-verify']);
     assert.strictEqual(entry('aldc').source, './claude-plugin');
     assert.strictEqual(entry('aldc-extras').source, './claude-plugin-extras');
-    for (const n of ['aldc', 'aldc-extras']) assert.strictEqual(entry(n).version, '6.0.13', n + ' version');
+    for (const n of ['aldc', 'aldc-extras']) assert.strictEqual(entry(n).version, '6.0.14', n + ' version');
   }
-  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'marketplace.json'), 'utf8')).plugins[0].version, '6.0.13');
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'marketplace.json'), 'utf8')).plugins[0].version, '6.0.14');
 });
 
 test('5.4.0: core and extras name only files they ship; extras reach the core through <aldc-root>', () => {
@@ -981,4 +981,33 @@ test('bcquality-notice: the notice of the old bash hook, from Node, only in a pr
   const sh = fs.readFileSync(path.resolve(HOOKS, '..', 'tools', 'bcquality', 'precondition_hook.sh'), 'utf8');
   assert.ok(sh.includes(out.hookSpecificOutput.additionalContext));
   assert.strictEqual(run('bcquality-notice.js', { cwd, session_id: sid() }, { COPILOT_CLI: '1' }).additionalContext, out.hookSpecificOutput.additionalContext);
+});
+
+test('6.0.14: the initializer warns about instruction files Copilot CLI would load next to the plugin, and deletes none', () => {
+  const { initialize } = require(path.join(PLUGIN, 'scripts', 'init.js'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-init-warn-'));
+  const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), text); };
+  put('.github/copilot-instructions.md', '# AL Development Collection\nRoute coding to al-developer.\n');
+  put('.github/instructions/al-guidelines.instructions.md', '---\napplyTo: "**/*.al"\n---\nALDC guidelines.\n');
+  put('.github/agents/al-developer.agent.md', '# al-developer\n');
+  put('AGENTS.md', '# Team notes\n');
+  const plan = initialize({ project: root, pluginRoot: PLUGIN });
+  assert.deepStrictEqual(plan.warnings.map((w) => w.files), [
+    ['.github/copilot-instructions.md', '.github/instructions/al-guidelines.instructions.md', '.github/agents/al-developer.agent.md'], ['AGENTS.md']]);
+  assert.match(plan.warnings[0].why, /ALDC 5\.3\.0/);
+  assert.ok(fs.existsSync(path.join(root, '.github', 'copilot-instructions.md')), 'nothing is deleted');
+  const clean = fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-init-clean-'));
+  assert.strictEqual(initialize({ project: clean, pluginRoot: PLUGIN }).warnings, undefined);
+  assert.match(fs.readFileSync(path.join(PLUGIN, 'skills', 'al-initialize', 'SKILL.md'), 'utf8'), /When its result has `warnings`, show each one to the user/);
+});
+
+test('6.0.14: the interactive roles clean stray whitespace with the factory\'s own step, and the style rule asks for it', () => {
+  const conductor = fs.readFileSync(path.join(PLUGIN, 'agents', 'al-conductor.md'), 'utf8');
+  const review = fs.readFileSync(path.join(PLUGIN, 'skills', 'review', 'SKILL.md'), 'utf8');
+  const implementer = fs.readFileSync(path.join(PLUGIN, 'agents', 'al-implementer.md'), 'utf8');
+  assert.match(conductor, /--step whitespace --project \. --base <baseCommit> --fix/);
+  assert.match(conductor, /then the domains the changed file types touch/);
+  assert.match(review, /--step whitespace --project \. --base main`/);
+  assert.match(implementer, /--step whitespace --project \. --base main --fix/);
+  assert.match(fs.readFileSync(path.join(PLUGIN, 'rules', 'al-code-style.md'), 'utf8'), /Keep the spacing of a line you edit/);
 });

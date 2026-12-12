@@ -16,6 +16,24 @@ function overlaps(project, pluginRoot, platform = process.platform) {
   const prefix = p => p.endsWith(paths.sep) ? p : p + paths.sep;
   return target === source || target.startsWith(prefix(source)) || source.startsWith(prefix(target));
 }
+// 6.0.14: instruction files that another host also loads. Copilot CLI and VS Code's Copilot harness load
+// CLAUDE.md, AGENTS.md, .github/copilot-instructions.md and .github/instructions/ together with this plugin
+// (measured with Copilot CLI 1.0.124); Claude Code loads only CLAUDE.md and .claude/rules. Files left by the
+// ALDC 5.3.0 collection route to agents this plugin no longer has.
+function otherInstructions(project) {
+  const exists = (rel) => fs.existsSync(path.join(project, rel));
+  const text = (rel) => { try { return fs.readFileSync(path.join(project, rel), "utf8"); } catch { return ""; } };
+  const list = (rel, re) => { try { return fs.readdirSync(path.join(project, rel)).filter((f) => re.test(f)).map((f) => `${rel}/${f}`); } catch { return []; } };
+  const aldc = (rel) => /ALDC|AL Development Collection|al-developer|al-planning-subagent|al-conductor/i.test(text(rel));
+  const warnings = [];
+  const old = [".github/copilot-instructions.md", ...list(".github/instructions", /^al-.*\.instructions\.md$/i), ...list(".github/agents", /^(al-|dredd).*\.agent\.md$/i), ...list(".github/prompts", /^al-.*\.prompt\.md$/i)]
+    .filter((rel) => exists(rel) && aldc(rel));
+  if (old.length) warnings.push({ files: old, why: "These come from the ALDC 5.3.0 collection for Copilot Chat. Copilot CLI and VS Code's Copilot harness load them together with this plugin, and they route to agents it no longer has (al-developer, phase subagents).",
+    action: "Remove them, unless this project still uses ALDC 5.3.0 in VS Code's Local harness. Claude Code does not read them." });
+  if (exists(".github/copilot-instructions.md") && !old.includes(".github/copilot-instructions.md")) warnings.push({ files: [".github/copilot-instructions.md"], why: "Copilot CLI loads it next to CLAUDE.md; Claude Code does not.", action: "Keep it consistent with CLAUDE.md, or move what ALDC needs into CLAUDE.md." });
+  if (exists("AGENTS.md")) warnings.push({ files: ["AGENTS.md"], why: "Copilot CLI loads AGENTS.md and CLAUDE.md together; Claude Code loads only CLAUDE.md.", action: "Keep the two consistent: put ALDC's instructions in CLAUDE.md, and do not repeat or contradict them in AGENTS.md." });
+  return warnings;
+}
 function initialize({ project, pluginRoot, apply = false, force = false, rollback = false, check = false }) {
   project = path.resolve(project); pluginRoot = path.resolve(pluginRoot);
   if (overlaps(project, pluginRoot)) throw Error('Choose a project outside the plugin source tree');
@@ -61,7 +79,8 @@ function initialize({ project, pluginRoot, apply = false, force = false, rollbac
   // Only the ALDC block is managed; preserve surrounding text, including CRLF.
   put(guidance, tx.managedBlock(before, fragment, surface.toUpperCase()), { retain: true, merge: before === null || !before.toString('utf8').includes(`<!-- BEGIN ALDC ${surface.toUpperCase()} -->`) });
   const result = tx.apply({ root: project, surface, files, force, dryRun: !apply });
-  return { ...result, surface, guidance, hostLoading: 'unverified',
+  const warnings = surface === 'claude' ? otherInstructions(project) : [];
+  return { ...result, surface, guidance, hostLoading: 'unverified', ...(warnings.length ? { warnings } : {}),
     note: 'Review collisions. Restart the host and inspect loaded sources; do not combine a Codex plugin install with its local bootstrap copies.' };
 }
 if (require.main === module) {
@@ -81,4 +100,4 @@ if (require.main === module) {
     if (result.drift?.length || result.files?.some(f => f.action === 'collision')) process.exitCode = 2;
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }
-module.exports = { initialize, overlaps };
+module.exports = { initialize, overlaps, otherInstructions };

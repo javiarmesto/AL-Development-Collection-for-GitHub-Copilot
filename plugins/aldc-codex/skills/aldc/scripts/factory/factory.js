@@ -164,6 +164,98 @@ function minorFindings(report) {
  * location and a fix (suggested code or a fix hint). On Windows (cronus-042, 6.0.12) two medium-confidence
  * style findings with a location and a fix were only reported, and the delivered tooltip kept a run of
  * seventeen spaces. Low confidence, and anything without a location, stays a recommendation. */
+// 6.0.14: stray whitespace on the lines a change adds to AL files, found and fixed by code. In two complete runs
+// on Windows the implementers left a run of spaces inside a ToolTip and a CalcFormula; a model review found them,
+// and a correction plus a second review cost about 0.35 USD each time.
+/** The parts of an AL line: leading indent, code (strings and quoted names kept), and a trailing // comment. */
+function alParts(line) {
+  const indent = (line.match(/^[ \t]*/) || [''])[0];
+  let i = indent.length, inStr = false;
+  for (; i < line.length; i++) {
+    const c = line[i];
+    if (c === "'") { if (inStr && line[i + 1] === "'") { i++; continue; } inStr = !inStr; continue; }
+    if (!inStr && c === '/' && line[i + 1] === '/') break;
+  }
+  return { indent, code: line.slice(indent.length, i), comment: line.slice(i) };
+}
+/** What is stray on one line: a trailing blank, a run of spaces inside a string, a run of spaces in the code. */
+function strayOn(line) {
+  const body = line.replace(/\r$/, '');
+  if (!body.trim() || /^\s*\/\//.test(body)) return /[ \t]+$/.test(body) && body.trim() ? ['trailing'] : [];
+  const { code, comment } = alParts(body);
+  const kinds = [];
+  let inStr = false, str = '', out = '';
+  for (let i = 0; i < code.length; i++) {
+    const c = code[i];
+    if (c === "'") { if (inStr && code[i + 1] === "'") { str += "''"; i++; continue; } if (inStr && / {2,}/.test(str)) kinds.push('string'); inStr = !inStr; str = ''; out += c; continue; }
+    if (!inStr && c === '"') { const end = code.indexOf('"', i + 1); const j = end === -1 ? code.length : end; out += code.slice(i, j + 1).replace(/ /g, '_'); i = j; continue; }
+    if (inStr) str += c; else out += c;
+  }
+  if (/\S {2,}\S/.test(out.replace(/[ \t]+$/, ''))) kinds.push('code');
+  if (/[ \t]+$/.test(comment ? comment : code)) kinds.push('trailing');
+  return [...new Set(kinds)];
+}
+/** The same line with its stray whitespace removed; indent and comment text are kept. */
+function tidyLine(line) {
+  const cr = /\r$/.test(line) ? '\r' : '';
+  const body = line.replace(/\r$/, '');
+  const { indent, code, comment } = alParts(body);
+  let inStr = false, out = '';
+  for (let i = 0; i < code.length; i++) {
+    const c = code[i];
+    if (c === "'") { if (inStr && code[i + 1] === "'") { out += "''"; i++; continue; } inStr = !inStr; out += c; continue; }
+    if (!inStr && c === '"') { const end = code.indexOf('"', i + 1); const j = end === -1 ? code.length : end; out += code.slice(i, j + 1); i = j; continue; }
+    if (c === ' ' && out.endsWith(' ') && (inStr || out.trim())) continue;
+    out += c;
+  }
+  const text = comment ? out.replace(/[ \t]+$/, '') + (out.trim() ? ' ' : '') + comment.replace(/[ \t]+$/, '') : out.replace(/[ \t]+$/, '');
+  return (text.trim() ? indent + text : '') + cr;
+}
+/** Stray whitespace on the AL lines added since base (working tree, untracked files included). */
+function strayWhitespace(project, base, only = null) {
+  const git = (...a) => spawnSync('git', a, { cwd: project, encoding: 'utf8', maxBuffer: 64 << 20 }).stdout || '';
+  const want = (f) => /\.al$/i.test(f) && (!only || only.includes(f));
+  const found = [];
+  let file = null, at = 0, removed = new Set();
+  const diff = base ? git('diff', '--no-color', '-U0', base, '--', '*.al') : '';
+  for (const l of diff.split('\n')) {
+    if (l.startsWith('+++ ')) { file = l.startsWith('+++ b/') ? l.slice(6).replace(/\r$/, '') : null; continue; }
+    if (l.startsWith('--- ')) continue;
+    const h = l.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+    if (h) { at = +h[1]; removed = new Set(); continue; }
+    if (!file || !want(file)) continue;
+    if (l.startsWith('-')) { removed.add(l.slice(1).replace(/\r$/, '').trimEnd()); continue; }
+    if (l.startsWith('+')) {
+      const text = l.slice(1);
+      const kinds = strayOn(text);
+      // A line moved unchanged from the removed side was there before: not this change's.
+      if (kinds.length && !removed.has(text.replace(/\r$/, '').trimEnd())) found.push({ file, line: at, kinds, text: clip(text.replace(/\r$/, ''), 160) });
+      at++;
+    }
+  }
+  const untracked = (base ? git('ls-files', '--others', '--exclude-standard', '--', '*.al') : '').split(/\r?\n/).filter(want);
+  for (const f of untracked) {
+    (read(path.join(project, f)) || '').split('\n').forEach((text, i) => { const kinds = strayOn(text); if (kinds.length) found.push({ file: f, line: i + 1, kinds, text: clip(text.replace(/\r$/, ''), 160) }); });
+  }
+  return found;
+}
+/** Rewrites the lines strayWhitespace() found; returns the files it changed. */
+function fixWhitespace(project, found) {
+  const byFile = new Map();
+  for (const x of found) byFile.set(x.file, [...(byFile.get(x.file) || []), x.line]);
+  const changed = [];
+  for (const [file, lines] of byFile) {
+    const p = path.join(project, file);
+    const src = read(p);
+    if (src == null) continue;
+    const rows = src.split('\n');
+    for (const n of lines) if (rows[n - 1] != null) rows[n - 1] = tidyLine(rows[n - 1]);
+    const out = rows.join('\n');
+    if (out !== src) { fs.writeFileSync(p, out); changed.push(file); }
+  }
+  return changed;
+}
+
 function fixable(f) {
   if (!f || String(f.severity || '').toLowerCase() !== 'minor' || f.actionable === false || !(f.message || f.title)) return false;
   const c = String(f.confidence || '').toLowerCase();
@@ -483,6 +575,27 @@ async function bcqKnowledge({ req, dir, project, bcq, limits = { questions: 3 },
  * composition: that stays the certified review, on request, and when one is configured this step
  * leaves the provider to it. Returns the findings the correction loop may use.
  */
+/** 6.0.14: the knowledge domains the changed files touch by their type: a permission set touches security, a table
+ * data-modeling, a report reporting, an API page web-services, a query query, an upgrade or install codeunit
+ * breaking-changes. */
+function touchedDomains(project, files) {
+  const out = [];
+  const add = (d) => { if (!out.includes(d)) out.push(d); };
+  for (const f of files) {
+    const base = path.basename(f);
+    if (/\.(PermissionSet|PermissionSetExt|PermissionSetExtension|Entitlement)\.al$/i.test(base)) add('security');
+    else if (/\.(Table|TableExt|TableExtension)\.al$/i.test(base)) add('data-modeling');
+    else if (/\.(Report|ReportExt|ReportExtension)\.al$/i.test(base)) add('reporting');
+    else if (/\.Query\.al$/i.test(base)) add('query');
+    else if (/\.al$/i.test(base)) {
+      const head = (read(path.join(project, f)) || '').slice(0, 4000);
+      if (/\bPageType\s*=\s*API\b/i.test(head)) add('web-services');
+      if (/\bSubtype\s*=\s*(Upgrade|Install)\b/i.test(head)) add('breaking-changes');
+    }
+  }
+  return out;
+}
+
 async function bcqReview({ req, dir, project, bcq, limits = { domains: 5, priority: ['security', 'privacy'] }, role = true, certified = false, files, evidence = '', ask, note, by = 'the factory runner', out = null }) {
   const none = { findings: [], provider: null };
   if (bcq === undefined) return none;
@@ -498,7 +611,9 @@ async function bcqReview({ req, dir, project, bcq, limits = { domains: 5, priori
   // the rest follow by number of matching articles. On Windows and on Claude the keyword order left both out,
   // and with four places they pushed style out, the one domain with findings to fix on Windows: five places.
   const priority = (Array.isArray(limits.priority) ? limits.priority : ['security', 'privacy']).map((d) => String(d).toLowerCase());
-  const rank = (d) => { const i = priority.indexOf(d.domain); return i === -1 ? priority.length : i; };
+  // 6.0.14: then the domains the changed file types touch, then the rest by number of matching articles.
+  const touched = touchedDomains(project, al);
+  const rank = (d) => { const i = priority.indexOf(d.domain); if (i !== -1) return i; const t = touched.indexOf(d.domain); return t === -1 ? priority.length + touched.length : priority.length + t; };
   const matched = bcq.select(al).filter((d) => bcq.leaf(d.domain)).map((d, i) => ({ ...d, i })).sort((a, b) => rank(a) - rank(b) || a.i - b.i).map(({ i, ...d }) => d);
   const picked = matched.slice(0, limits.domains);
   if (!picked.length) return skip('no BCQuality review domain matched the changed files');
@@ -528,7 +643,7 @@ async function bcqReview({ req, dir, project, bcq, limits = { domains: 5, priori
     const skill = r?.skill?.id || null;
     // Entry's own record (no-match, failed) has no findings; a failed report's findings are not reliable (DO).
     const usable = !!r && skill !== 'entry' && ['completed', 'partial'].includes(r.outcome) && Array.isArray(r.findings);
-    const row = { domain: d.domain, articles: d.articles, ...(d.replaces ? { replaces: d.replaces } : {}), ...(priority.includes(d.domain) ? { priority: true } : {}), skill, outcome: !res.ok ? 'failed' : r ? r.outcome || null : 'unreadable',
+    const row = { domain: d.domain, articles: d.articles, ...(d.replaces ? { replaces: d.replaces } : {}), ...(priority.includes(d.domain) ? { priority: true } : touched.includes(d.domain) ? { touched: true } : {}), skill, outcome: !res.ok ? 'failed' : r ? r.outcome || null : 'unreadable',
       ...(!res.ok ? { reason: clip(res.error, 200) || 'the step failed' } : !r ? { reason: 'no BCQuality-Report JSON in the answer' } : r['outcome-reason'] && !usable ? { reason: clip(r['outcome-reason'], 300) } : {}),
       route: parsed?.invocation?.route || null, index: parsed?.invocation?.index ? clip(parsed.invocation.index, 120) : null, articlesRead: (parsed?.invocation?.articlesRead || []).length, findings: 0 };
     if (usable) {
@@ -545,7 +660,7 @@ async function bcqReview({ req, dir, project, bcq, limits = { domains: 5, priori
   const ran = domains.filter((x) => ['completed', 'partial', 'no-knowledge', 'not-applicable'].includes(x.outcome) && x.skill && x.skill !== 'entry');
   const counts = Object.fromEntries(['blocker', 'major', 'minor', 'info'].map((k) => [k, findings.filter((f) => String(f.severity).toLowerCase() === k).length]));
   fs.writeFileSync(out, JSON.stringify({ requirement: req, commit: head, provider: { name: 'bcquality', root: bcq.root.split(path.sep).join('/'), version: bcq.version, executed: ran.length > 0, execution: 'runner-domain-scoped',
-    note: `BCQuality's review skill, run by ${by} with one isolated step per knowledge domain of the change (${picked.length} of the ${matched.length} that matched; ${priority.join(' and ')} first when they match${more.length ? `; ${more.length} in place of a domain that did not apply` : ''}). It is not the whole al-code-review composition: the certified review, on request, runs that.` },
+    note: `BCQuality's review skill, run by ${by} with one isolated step per knowledge domain of the change (${picked.length} of the ${matched.length} that matched; ${priority.join(' and ')} first when they match${touched.some((d) => !priority.includes(d)) ? `, then those the changed file types touch (${touched.filter((d) => !priority.includes(d)).join(', ')})` : ''}${more.length ? `; ${more.length} in place of a domain that did not apply` : ''}). It is not the whole al-code-review composition: the certified review, on request, runs that.` },
     'skills-run': ran.map((x) => x.skill), domains, 'not-run': matched.slice(picked.length).map((d) => ({ domain: d.domain, articles: d.articles, reason: `over the limit of ${limits.domains} domains (crew bcquality.domains)` })),
     counts, findings, rejected, 'sub-results': reports }, null, 2) + '\n');
   note('bcquality', { phase: 'review', result: ran.length ? 'executed' : 'failed', execution: 'runner-domain-scoped', 'skills-run': ran.map((x) => x.skill), domains: Object.fromEntries(domains.map((x) => [x.domain, x.outcome])), findings: counts,
@@ -677,6 +792,8 @@ async function runFactory(opts) {
   if (opts.parallel) process.env.ALDC_PARALLEL = String(opts.parallel);
   // 6.0.11: "fix" (default) sends the final review's minor findings to one correction; "report" only lists them.
   const fixMinor = !/^(report|off|none|no)$/i.test(String(opts.minor ?? crew.minor ?? 'fix').trim());
+  // 6.0.14: "fix" (default) removes stray whitespace on the added AL lines by code; "report" lists it; "off".
+  const whitespaceMode = String(opts.whitespace ?? crew.whitespace ?? 'fix').trim().toLowerCase();
   // 6.0.12: BCQuality as the caller resolved it (the CLI does); undefined leaves both BCQuality steps out.
   const bcq = typeof opts.bcquality === 'function' ? opts.bcquality() : opts.bcquality;
   const limits = { questions: 3, domains: 5, priority: ['security', 'privacy'], ...(crew.bcquality || {}) };
@@ -1014,6 +1131,26 @@ async function runFactory(opts) {
     // minor findings when the re-review repeats one already sent. Four reviews at most.
     const corrected = { gating: false, minor: 0 };
     const sentMinor = [];
+    // 6.0.14: stray whitespace on the added AL lines is removed by code before any review, and again after each
+    // correction, with one build check. A fix that does not build is put back and the review sees the lines.
+    const tidy = (stage) => {
+      const mode = whitespaceMode;
+      if (mode === 'off') return;
+      const found = strayWhitespace(project, base);
+      if (!found.length) return note('whitespace', { stage, result: 'clean' });
+      const lines = found.map((x) => `${x.file}:${x.line} (${x.kinds.join(', ')})`);
+      if (mode === 'report') return note('whitespace', { stage, result: 'reported', lines });
+      const files = fixWhitespace(project, found);
+      if (!files.length) return note('whitespace', { stage, result: 'reported', lines });
+      const v = shell('verify', commands.verify, { stage: 'whitespace' });
+      if (!v.ok && !v.cannotRun && commands.verify) {
+        spawnSync('git', ['checkout', '--', ...files], { cwd: project });
+        return note('whitespace', { stage, result: 'put back', reason: 'the build is red with it', lines });
+      }
+      const c = I.commitIntegration(project, req, `style(${req}): stray whitespace in edited lines`);
+      note('whitespace', { stage, result: 'fixed', commit: c.commit || null, files, lines });
+    };
+    tidy('before the review');
     // 5a. BCQuality provider review (6.0.12), once, on the integrated code. Its findings join the
     // correction loop below: blocker and major ones gate, minor ones go to the correction of minor
     // findings when fixable() takes them (6.0.13: medium confidence with a location and a fix too), and
@@ -1049,6 +1186,7 @@ async function runFactory(opts) {
         await step('integrator', { prompt: P.fix(req, g.map((f) => `- ${f.message || f.title} (${f.location?.file || ''}:${f.location?.line || ''})`).join('\n')) });
         if (!(await greenOrFix('review correction'))) throw new Blocked('the review correction does not build');
         note('commit', I.commitIntegration(project, req, `fix(${req}): final review findings`));
+        tidy('after the correction');
         continue;
       }
       if (!m.length || why) break;
@@ -1070,6 +1208,7 @@ async function runFactory(opts) {
       }
       const c = I.commitIntegration(project, req, `fix(${req}): final review recommendations`);
       note('minor-correction', { result: 'committed', commit: c.commit || null, files: c.files || touched });
+      tidy('after the correction');
     }
     if (std.findings.length) note('bcquality', { phase: 'review', result: 'findings handled', corrected: std.provider.sent.map((f) => f.id || clip(f.message || f.title, 80)), reported: stdLeft.map((f) => f.id || clip(f.message || f.title, 80)) });
     // 6.0.10: the ticket results were written before the review; they now say how it ended.
@@ -1159,15 +1298,26 @@ async function main(argv) {
   const args = argv.slice(2);
   const opt = (name, d) => { const i = args.indexOf(name); if (i === -1) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
   const project = opt('--project', '.'), hostName = opt('--host', defaultHost()), crewFile = opt('--crew');
-  const budget = opt('--budget'), hours = opt('--hours'), parallel = opt('--parallel'), minor = opt('--minor'), bcquality = opt('--bcquality');
+  const budget = opt('--budget'), hours = opt('--hours'), parallel = opt('--parallel'), minor = opt('--minor'), bcquality = opt('--bcquality'), whitespace = opt('--whitespace');
+  const fix = args.includes('--fix'); if (fix) args.splice(args.indexOf('--fix'), 1);
   const verify = opt('--verify'), test = opt('--test'), certified = opt('--certified'), request = opt('--request');
   const only = opt('--step'), base = opt('--base'), files = opt('--files'), out = opt('--out'), minutes = opt('--minutes'), questions = opt('--questions'), domains = opt('--domains');
   const [req] = args;
-  if (!req && !only) { console.error(`usage: factory.js <req> [--project .] [--host ${hosts().join('|')}] [--crew crew.json] [--budget USD] [--hours H] [--parallel N] [--verify cmd] [--test cmd] [--certified cmd] [--minor fix|report] [--bcquality on|off]\n       factory.js [<req>] --step probe|knowledge|review [--project .] [--host …] [--base <commit>] [--files a.al,b.al] [--questions N] [--domains N] [--out file]`); return 3; }
+  if (!req && !only) { console.error(`usage: factory.js <req> [--project .] [--host ${hosts().join('|')}] [--crew crew.json] [--budget USD] [--hours H] [--parallel N] [--verify cmd] [--test cmd] [--certified cmd] [--minor fix|report] [--whitespace fix|report|off] [--bcquality on|off]\n       factory.js [<req>] --step probe|knowledge|review|whitespace [--project .] [--host …] [--base <commit>] [--files a.al,b.al] [--questions N] [--domains N] [--out file] [--fix]`); return 3; }
   let host;
   try { host = require(path.join(__dirname, 'hosts', `${hostName}.js`)).create({ project }); }
   catch (e) { console.error(`factory: no host adapter ${hostName} (${e.message}); available: ${hosts().join(', ')}`); return 3; }
   const bcquality_ = /^(off|none|no)$/i.test(String(bcquality || '').trim()) ? { root: null, reason: 'turned off (--bcquality off)' } : () => bcqProvider(path.resolve(project));
+  if (only === 'whitespace') {
+    // 6.0.14: no model, no log. Reports the stray whitespace on the added AL lines; --fix rewrites those lines
+    // in the working tree and leaves the build and the commit to the caller.
+    const root = path.resolve(project);
+    const listed = String(files || '').split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
+    const found = strayWhitespace(root, base || 'HEAD', listed.length ? listed : null);
+    const changed = fix && found.length ? fixWhitespace(root, found) : [];
+    console.log(JSON.stringify({ step: 'whitespace', requirement: req || null, base: base || 'HEAD', result: !found.length ? 'clean' : changed.length ? 'fixed' : 'found', lines: found.map((x) => ({ file: x.file, line: x.line, kinds: x.kinds, text: x.text, fix: true })), ...(changed.length ? { files: changed, next: 'build, then commit' } : {}) }));
+    return 0;
+  }
   if (only) {
     // 6.0.12: one BCQuality step alone. Exit 0 when it ran or had nothing to do, 1 when it failed.
     try {
@@ -1181,7 +1331,7 @@ async function main(argv) {
   if (budget) caps.budgetUsd = +budget;
   if (hours) caps.hours = +hours;
   try {
-    const run = await runFactory({ project, req, host, crew: crewFile ? JSON.parse(fs.readFileSync(crewFile, 'utf8')) : undefined, caps, parallel, verify, test, certified, request, minor, findVerify: () => verifyCommand(findVerify()),
+    const run = await runFactory({ project, req, host, crew: crewFile ? JSON.parse(fs.readFileSync(crewFile, 'utf8')) : undefined, caps, parallel, verify, test, certified, request, minor, whitespace, findVerify: () => verifyCommand(findVerify()),
       // 6.0.12: the test command the project configured, and BCQuality as installed on this machine.
       findTest: () => { const rt = pluginRuntime(); return rt ? rt.testRunner(path.resolve(project)) : null; },
       bcquality: bcquality_ });
@@ -1191,4 +1341,4 @@ async function main(argv) {
 }
 
 if (require.main === module) main(process.argv).then((code) => { process.exitCode = code; });
-module.exports = { fixable, sameFinding, defaultHost, signoff, clip, firstError, nativePaths, certifiedSpend, certifiedCommand, runFactory, sharedEntries, sharedSection, sharedFrom, declaredName, cannotRun, findVerify, verifyCommand, reviewReport, validationReport, gating, minorFindings, lastJson, knowledgeQuestions, knowledgeDomains, bcqProvider, bcqKnowledge, bcqReview, bcqStep, bcVersion, pluginRuntime, Blocked, P, main };
+module.exports = { strayOn, tidyLine, strayWhitespace, fixWhitespace, fixable, sameFinding, defaultHost, signoff, clip, firstError, nativePaths, certifiedSpend, certifiedCommand, runFactory, sharedEntries, sharedSection, sharedFrom, declaredName, cannotRun, findVerify, verifyCommand, reviewReport, validationReport, gating, minorFindings, lastJson, knowledgeQuestions, knowledgeDomains, bcqProvider, bcqKnowledge, bcqReview, bcqStep, bcVersion, pluginRuntime, Blocked, P, main };

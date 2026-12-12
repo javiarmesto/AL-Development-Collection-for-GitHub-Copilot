@@ -4,7 +4,7 @@ AI-Native development toolkit for Microsoft Dynamics 365 Business Central.
 This directory is maintained directly as the Claude Code edition of ALDC (see
 [SURFACE.md](SURFACE.md)); runtime rules are in [docs/claude-runtime.md](docs/claude-runtime.md).
 
-**Current version: 6.0.13.** It is the version installed from the marketplace below and the
+**Current version: 6.0.14.** It is the version installed from the marketplace below and the
 one the local factory runs. See the [changelog](../CHANGELOG.md).
 
 ## Prerequisites
@@ -31,7 +31,7 @@ analyzer brakes, listed in this marketplace from `javiarmesto/aldc-verify-plugin
 **bcquality** (Microsoft's BCQuality, from its own marketplace). Add BCQuality's
 marketplace first, or the install stops with *"Is the bcquality marketplace added?"*.
 
-<img src="../docs/assets/images/claude-code-install-en.svg" alt="Install ALDC for Claude Code 6.0.13 in four steps" width="760">
+<img src="../docs/assets/images/claude-code-install-en.svg" alt="Install ALDC for Claude Code 6.0.14 in four steps" width="760">
 
 ### 1. From the marketplace (recommended)
 
@@ -63,7 +63,7 @@ claude plugin marketplace update aldc-marketplace
 claude plugin update aldc@aldc-marketplace
 ```
 
-Open a new session and check that `/plugin` shows `aldc` 6.0.13. The project files copied by
+Open a new session and check that `/plugin` shows `aldc` 6.0.14. The project files copied by
 `/aldc:al-initialize` (rules, `CLAUDE.md`) are updated separately: run it again and review
 the preview.
 
@@ -138,6 +138,11 @@ Initialization runs `scripts/init.js`: preview with `--project <dir>`, apply wit
 files stay collisions unless a reviewed replacement uses `--force`. Node 20+ is
 required. It copies the path-scoped AL rules to `.claude/rules/`, seeds
 `.claude/plans/memory.md` and adds a managed block to the project's `CLAUDE.md`.
+
+Since 6.0.14 the preview also lists `warnings`: instruction files that another host would
+load as well, such as ALDC 5.3.0 files left in `.github/` or an `AGENTS.md`. It never deletes
+them; each warning says why it matters and what to do. See
+[Using both hosts in one repository](../docs/two-hosts.md).
 
 ## Layout
 
@@ -223,7 +228,7 @@ When a session stops partway, the next one is told at start which requirement is
 
 ## Unattended factory
 
-**Status (6.0.13).** The local factory (`factory.js`) is available, with human review and sign-off: a person approves the spec, checks the `signoff` list and reviews the branch before it is merged. Without a test command (`--test`, or the one the project configured), tests are compiled but not run. The GitHub issue-label trigger is still a preview: it has not run on GitHub yet.
+**Status (6.0.14).** The local factory (`factory.js`) is available, with human review and sign-off: a person approves the spec, checks the `signoff` list and reviews the branch before it is merged. Without a test command (`--test`, or the one the project configured), tests are compiled but not run. The GitHub issue-label trigger is still a preview: it has not run on GitHub yet.
 
 `tools/factory/factory.js <req>` takes an approved spec to an integrated, reviewed branch with no human in between. It is a dependency-free Node runner that decides the order and enforces the caps. It never calls a model itself.
 
@@ -232,7 +237,8 @@ When a session stops partway, the next one is told at start which requirement is
 - **Log.** `factory-run.json` records every step with its cost.
 - **Resuming.** Running the factory again resumes from the files. Tickets that were merged and then blocked by a red build are built and tested again, not rebuilt.
 - **Minor findings.** When the final review approves the work and leaves minor findings it marks actionable, the integrator corrects them once and the review runs once more. The correction is checked with one build and no fixer: one that does not build is set aside in a git stash and the run goes on with the approved code. It is skipped when the run budget or time left would not also pay for the rest of the run. `--minor report` (or `"minor": "report"` in `crew.json`) only lists the findings, as before 6.0.11. Since 6.0.13, when the review after the correction repeats one of the corrected findings (same file, and the same id or lines at most ten apart), there is one second correction and one more review; what is left after that is reported.
-- **BCQuality, called by the runner.** When BCQuality is installed, the runner calls its skills itself instead of leaving that to a role. Before the cut, the knowledge questions the researcher leaves (up to three) go to `bcquality:al-knowledge`, one isolated consultation each; an answer is kept only when it repeats the question as asked and every article it cites exists in the installed BCQuality, and `knowledge.md` is what the implementers read. Before the final review, `bcquality:al-code-review` runs once per knowledge domain of the change (up to five, one isolated step each, with a focused goal that BCQuality's Entry routes to the domain skill). Since 6.0.13 security and privacy go first whenever the change matches them, and a domain whose skill finds nothing to review (`not-applicable`, `no-knowledge`) gives its place to the next matching domain, once. Blocker and major findings gate the review; minor ones join the correction of minor findings when they are at high confidence, or at medium confidence with a location and a `fix-hint` or `suggested-code` (marked `fix: true` in the step's output); the rest are reported in `<req>-bcquality-review.json`; a finding that cites an article BCQuality does not have is dropped. This is not the whole `al-code-review` composition: that is the certified review, which runs only when you ask for it with `--certified`, and then the review by domain is left out. `--bcquality off` turns both steps off, and `"bcquality": { "questions": 3, "domains": 5, "priority": ["security", "privacy"] }` in `crew.json` sets the limits (`"priority": []` keeps the plain order by matching articles). The interactive roles use the same two steps through `factory.js [<req>] --step knowledge|review`: the Conductor after the research and before the spec review, and `/aldc:review` before it launches the reviewer. The Conductor first runs `--step probe` (no model, no cost) and uses BCQuality whenever it is installed and not turned off. Measured on Claude Code with a real model (Sonnet): a complete factory run finished with three consultations (two kept) and four domain reviews completed by BCQuality's skills, about 0.31 and 0.40 USD each, some 2.5 of the run's 5.6 USD; the limit of four left eight matching domains out, security and privacy among them. The interactive Conductor, also with a real model: a complete run finished in 402 seconds and 3.32 USD, with the review by domain (four domains, 1.54 USD) before an approved spec review and no certified review; it skipped the knowledge step by its own judgement, which the probe now settles, and a run after that fix asked three questions and kept two answers. On Copilot CLI with GitHub's models, a complete run on Windows with 6.0.12 finished with three consultations (two kept) and four domain reviews (three completed, `web-services` not applicable), 3.52 USD; its two minor style findings were left uncorrected because they were at medium confidence, and the limit left security and privacy out. 6.0.13 changes those three things (see the changelog). Not yet run with a real model: `/aldc:review`.
+- **Stray whitespace (6.0.14).** Before the review by domain, and again after each correction, the runner finds runs of spaces inside a string or between tokens, and blanks at the end of a line, in the AL lines added since the base commit. It fixes them by code, leaving indentation, comments and quoted names alone, builds once and makes one commit, `style(<req>): stray whitespace in edited lines`. If that build is red, it puts the lines back. `"whitespace": "report"` in `crew.json` (or `--whitespace report`) only lists them; `off` skips the step. No model, no cost. The interactive roles use the same step: `factory.js --step whitespace --project . --base <commit> [--fix]`.
+- **BCQuality, called by the runner.** When BCQuality is installed, the runner calls its skills itself instead of leaving that to a role. Before the cut, the knowledge questions the researcher leaves (up to three) go to `bcquality:al-knowledge`, one isolated consultation each; an answer is kept only when it repeats the question as asked and every article it cites exists in the installed BCQuality, and `knowledge.md` is what the implementers read. Before the final review, `bcquality:al-code-review` runs once per knowledge domain of the change (up to five, one isolated step each, with a focused goal that BCQuality's Entry routes to the domain skill). Since 6.0.13 security and privacy go first whenever the change matches them; since 6.0.14 the domains that the changed file types point to come next (a table → `data-modeling`, a permission set → `security`, a report → `reporting`, an API page → `web-services`); and a domain whose skill finds nothing to review (`not-applicable`, `no-knowledge`) gives its place to the next matching domain, once. Blocker and major findings gate the review; minor ones join the correction of minor findings when they are at high confidence, or at medium confidence with a location and a `fix-hint` or `suggested-code` (marked `fix: true` in the step's output); the rest are reported in `<req>-bcquality-review.json`; a finding that cites an article BCQuality does not have is dropped. This is not the whole `al-code-review` composition: that is the certified review, which runs only when you ask for it with `--certified`, and then the review by domain is left out. `--bcquality off` turns both steps off, and `"bcquality": { "questions": 3, "domains": 5, "priority": ["security", "privacy"] }` in `crew.json` sets the limits (`"priority": []` keeps the plain order by matching articles). The interactive roles use the same two steps through `factory.js [<req>] --step knowledge|review`: the Conductor after the research and before the spec review, and `/aldc:review` before it launches the reviewer. The Conductor first runs `--step probe` (no model, no cost) and uses BCQuality whenever it is installed and not turned off. Measured on Claude Code with a real model (Sonnet): a complete factory run finished with three consultations (two kept) and four domain reviews completed by BCQuality's skills, about 0.31 and 0.40 USD each, some 2.5 of the run's 5.6 USD; the limit of four left eight matching domains out, security and privacy among them. The interactive Conductor, also with a real model: a complete run finished in 402 seconds and 3.32 USD, with the review by domain (four domains, 1.54 USD) before an approved spec review and no certified review; it skipped the knowledge step by its own judgement, which the probe now settles, and a run after that fix asked three questions and kept two answers. On Copilot CLI with GitHub's models, a complete run on Windows with 6.0.12 finished with three consultations (two kept) and four domain reviews (three completed, `web-services` not applicable), 3.52 USD; its two minor style findings were left uncorrected because they were at medium confidence, and the limit left security and privacy out. 6.0.13 changes those three things (see the changelog). Not yet run with a real model: `/aldc:review`.
 - **Tests.** The runner runs the command given with `--test`, or else the one the project configured (`ALDC_TEST_RUNNER`, or `testing.runner` in `aldc.yaml`), and logs which. With none, tests are not run and the report says so. Two routes fit an unattended run. With AL-Go for GitHub, the repository's pipeline builds and runs the test apps when the factory's branch is pushed, so the result is in the pull request's checks and not in `factory-run.json`. With Microsoft's AL tool, `al runtests` runs test codeunits against a Business Central server and prints the result as JSON, so it can be the `--test` command; Microsoft documents it for 2026 release wave 2 and later, and it has not been tried with the factory.
 - **Retro on close.** Every run that launched a role ends with a retro role, finished or blocked. It reads `factory-run.json`, the results and the reviews, and writes `retro.md` with proposals for rules, skills, `crew.json` and `memory.md`. It never applies them: the runner puts back any tracked file the retro changed, and the retro never changes the outcome.
 - **Trigger by issue label (preview).** `templates/github/aldc-factory.yml` is a GitHub workflow to copy into your project. Labelling an issue `aldc-factory` runs the factory for the `req: <name>` the issue body gives, on a GitHub-hosted runner, and opens a draft PR from `aldc/<req>`. The approved spec must already be committed. The workflow installs the Claude Code CLI and the plugins itself instead of using `claude-code-action`, because the runner already starts one `claude -p` per role. The compile and test commands come from repository variables; without them, the run reports the build and the tests as not-run.
@@ -272,6 +278,16 @@ With no `--verify`, the runner looks for `aldc-verify` installed beside this plu
 - `ALDC_FACTORY_AGENT_MODE=agent` makes the role's agent the session instead of delegating to it.
 - `ALDC_FACTORY_COPILOT` names the executable (default `copilot`). On Windows an npm install leaves a `copilot.cmd` shim, which cannot take a prompt with line breaks; the adapter then runs the package's launcher script with Node. That lookup was checked with a simulated layout. On the Windows run above the CLI did start; which of the two routes it took was not recorded.
 
+## One repository, two hosts
+
+The same `aldc` plugin runs on Claude Code and on Copilot CLI, and both can work on one
+repository: they read the same `.claude/plans/` and `.claude/rules/`. They do not load the
+same instruction files, though. Copilot CLI's main session also loads `AGENTS.md` and the
+files under `.github/`, and its subagents load none. Keep the project's rules in `CLAUDE.md`
+and `.claude/rules/`, remove what ALDC 5.3.0 left in `.github/`, and use the same plugin
+version on both hosts. The measured table and the checklist are in
+[Using both hosts in one repository](../docs/two-hosts.md).
+
 ## Removed in 6.0.0
 
 The 5.4.0 aliases are gone. A caller that launches an old name gets "agent not found";
@@ -306,7 +322,7 @@ CI-gated steps.
 
 ## En castellano
 
-**Versión actual: 6.0.13**, la que instala el marketplace y la que ejecuta la fábrica local.
+**Versión actual: 6.0.14**, la que instala el marketplace y la que ejecuta la fábrica local.
 
 **Requisitos.** Claude Code CLI reciente (2.1.278 o posterior), Node.js 20+ en el `PATH`, Git,
 un compilador AL (`alc.exe` de la extensión AL Language de VS Code en Windows, o la
@@ -314,7 +330,7 @@ herramienta dotnet `al` en cualquier plataforma), un proyecto AL con `app.json` 
 símbolos en `.alpackages`, y el marketplace de BCQuality. Opcionales: Python 3.9+ para
 Doctor y un sandbox de Business Central. ALDC no instala ninguno de ellos.
 
-<img src="../docs/assets/images/claude-code-install-es.svg" alt="Instala ALDC para Claude Code 6.0.13 en cuatro pasos" width="760">
+<img src="../docs/assets/images/claude-code-install-es.svg" alt="Instala ALDC para Claude Code 6.0.14 en cuatro pasos" width="760">
 
 **Instalación desde el marketplace (recomendada):**
 
@@ -376,7 +392,14 @@ corrección propuesta entran en la corrección, y un hallazgo que la revisión r
 segunda corrección. Vale para los dos anfitriones (Claude Code y Copilot CLI) y para los dos
 modos: la fábrica y los roles interactivos (`/aldc:conduct`, `/aldc:develop` con
 `/aldc:review`). En Copilot CLI, que no expande `${CLAUDE_PLUGIN_ROOT}`, los hooks del plugin
-dan a cada sesión y subagente la carpeta real del plugin.
+dan a cada sesión y subagente la carpeta real del plugin. En Windows, con la 6.0.13, una
+ejecución completa revisó los cinco dominios (seguridad y privacidad incluidas) y corrigió
+sus dos hallazgos, dos espacios de más en líneas editadas. Desde la 6.0.14 esos espacios los
+quita el código antes de la revisión (`--step whitespace`, sin modelo ni coste), la revisión
+por dominio sigue los tipos de fichero cambiados (una tabla → `data-modeling`) y
+`/aldc:al-initialize` avisa de los ficheros de instrucciones que Copilot CLI cargaría además
+de `CLAUDE.md`, como los que dejó ALDC 5.3.0 en `.github/` o un `AGENTS.md`. Para usar los dos
+anfitriones en un mismo repositorio, ver [Using both hosts in one repository](../docs/two-hosts.md).
 La revisión certificada queda como opción bajo petición, también en el Conductor (`--certified` en la fábrica). Sin `--test`,
 la fábrica usa el comando de pruebas configurado en el proyecto (`ALDC_TEST_RUNNER` o
 `testing.runner` en `aldc.yaml`); las dos vías para pruebas desatendidas son AL-Go for

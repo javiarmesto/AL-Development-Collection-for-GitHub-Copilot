@@ -1,5 +1,50 @@
 # ALDC Changelog
 
+## [Claude Code plugin 6.0.14] - 2026-12-12
+
+Stray whitespace is removed by code, the review by domain follows the changed file types, and the initializer warns about instruction files that a second host would also load. A complete run on Windows with 6.0.13 (Copilot CLI, GitHub's models, BCQuality 1.11.0, 44 steps, 880 seconds, 3.61 USD) reviewed security, privacy, ui, performance and style. Its only two findings were runs of spaces in lines the implementer had edited, one in a `CalcFormula` and one in a `ToolTip`. Both were corrected, but each correction cost a model and a full review. The run's retro proposed the changes below. Every change applies to both hosts (Claude Code and Copilot CLI) and to both modes (the factory and the interactive roles). `aldc` and `aldc-extras` move to 6.0.14.
+
+### Added
+- **Stray whitespace is found and removed by code.** A new step, `factory.js --step whitespace`, reads the AL lines added since the base commit (new `.al` files in full). It finds runs of spaces inside a string or between tokens, and blanks at the end of a line. It leaves indentation, comments and quoted names such as `"Assigned  To"` alone, and it skips a line that only moved. With `--fix` it rewrites only the lines it found. The factory runs it before the review by domain and again after each correction, then builds once: if the build is green it makes one commit, `style(<req>): stray whitespace in edited lines`; if it is red it puts the lines back and goes on. `"whitespace": "fix"` in `crew.json` (or `--whitespace`) sets the mode: `fix` (default), `report` or `off`. No model, no cost.
+- **The interactive roles run the same step.** The Conductor runs it before its review steps and after each correction. `/aldc:develop` runs it before the independent review. `/aldc:review` only lists what it finds, because a review never edits.
+- **A spacing rule.** The `al-code-style` rule gains: keep the spacing of a line you edit; change the words, not the layout.
+- **The initializer warns about other instruction files.** `/aldc:al-initialize` (`scripts/init.js`) now lists, and never deletes: ALDC 5.3.0 files left in `.github/` (`copilot-instructions.md`, `instructions/al-*.instructions.md`, `agents/al-*.agent.md`, `prompts/al-*.prompt.md`), any other `.github/copilot-instructions.md`, and `AGENTS.md`. Copilot CLI loads all of them in its main session as well as `CLAUDE.md`, so a model there could receive two versions of ALDC's rules. Each warning says why and what to do.
+
+### Changed
+- **The review by domain follows the changed file types.** Security and privacy still go first. Next come the domains that the types of the changed files point to, and only then the plain order by matching articles: a table or table extension → `data-modeling`, a permission set → `security`, a report → `reporting`, a query → `query`, an API page → `web-services`, an install or upgrade codeunit → `breaking-changes`. The step's output marks those domains `touched: true`.
+
+### What changes for you
+- Nothing to configure. `crew.json` gains `"whitespace": "fix"`.
+- After the update, run `/aldc:al-initialize` once in each project. If it lists files, read its advice before you apply.
+- Update on Claude Code: `claude plugin marketplace update aldc-marketplace`, then `claude plugin update aldc@aldc-marketplace`. On Copilot CLI: `copilot plugin update aldc`. Then open a new session.
+- If you use both hosts in one repository, read [Using both hosts in one repository](docs/two-hosts.md).
+
+### Measured
+- **Windows, Copilot CLI, GitHub's models, plugin 6.0.13, BCQuality 1.11.0, a new project** (the reason for this release): finished, 44 steps, 880 seconds, 3.61 USD. The review by domain completed security, privacy, ui, performance and style. `style` found two minor findings at medium confidence, both runs of spaces in edited lines, each with a location and a fix hint; 6.0.13's rule sent both to the correction, and the second review approved. Knowledge: three questions, one answer kept. Validation partial: no test runner was configured.
+- **Offline, both hosts:** which instruction files each host loads (Claude Code, and Copilot CLI 1.0.124 on Linux in its main session and in a delegated subagent). The table is in the new guide.
+- The suite (`npm test`) passes, with new tests for the whitespace finder and fixer (CRLF files, new files, comments and quoted names left alone), the factory step in its three modes, `--step whitespace`, the domain order by file type and the initializer warnings.
+- **Not measured:** a run with a real model on 6.0.14, on either host. That was a decision: these changes are deterministic code, covered by the tests above. Also not measured: the step on a real project with Windows line endings, and the warnings on a real project with 5.3.0 installed.
+
+### En castellano
+
+Los espacios de más se quitan por código, la revisión por dominio sigue los tipos de fichero cambiados y el inicializador avisa de los ficheros de instrucciones que un segundo anfitrión también cargaría. Una ejecución completa en Windows con la 6.0.13 (Copilot CLI, modelos de GitHub, BCQuality 1.11.0, 44 pasos, 880 segundos, 3,61 USD) revisó seguridad, privacidad, ui, rendimiento y estilo. Sus dos únicos hallazgos eran espacios de más en líneas que el implementador había tocado (un `CalcFormula` y un `ToolTip`); se corrigieron, pero cada corrección costó un modelo y una revisión completa. Todo vale para los dos anfitriones y los dos modos. `aldc` y `aldc-extras` pasan a la 6.0.14.
+
+**Añadido**
+- **Los espacios de más se encuentran y se quitan por código** (`factory.js --step whitespace`): solo en las líneas añadidas, sin tocar sangría, comentarios ni nombres entre comillas. La fábrica lo ejecuta antes de la revisión por dominio y después de cada corrección, compila una vez y hace un commit `style(<req>)`, o deshace si la compilación sale roja. `"whitespace"` en `crew.json`: `fix` (por defecto), `report` u `off`. Sin modelo y sin coste.
+- **Los roles interactivos usan el mismo paso**: el Conductor, `/aldc:develop` y `/aldc:review` (este solo lo informa).
+- **Una regla de espaciado** en `al-code-style`: cambia las palabras, no la disposición.
+- **El inicializador avisa** de los ficheros de ALDC 5.3.0 que queden en `.github/`, de otro `.github/copilot-instructions.md` y de `AGENTS.md`, que Copilot CLI carga además de `CLAUDE.md`. Nunca borra nada.
+
+**Cambiado**
+- **La revisión por dominio sigue los tipos de fichero**: tras seguridad y privacidad van los dominios que marcan los ficheros cambiados (una tabla → `data-modeling`, un permission set → `security`, un informe → `reporting`).
+
+**Qué cambia para ti**
+- Nada que configurar. Tras actualizar, ejecuta `/aldc:al-initialize` una vez en cada proyecto y lee sus avisos. Si usas los dos anfitriones en un repositorio, lee [Using both hosts in one repository](docs/two-hosts.md).
+
+**Medido**
+- La ejecución en Windows descrita arriba, y sin conexión qué ficheros de instrucciones carga cada anfitrión. `npm test` pasa con las pruebas nuevas.
+- **Sin medir:** una ejecución con modelo real con la 6.0.14 (por decisión: son cambios de código deterministas, cubiertos por pruebas).
+
 ## [Claude Code plugin 6.0.13] - 2026-12-12
 
 BCQuality's findings reach the correction, security and privacy are reviewed, and the interactive roles find the plugin on Copilot CLI. A complete run on Windows with 6.0.12 (Copilot CLI, GitHub's models, 43 steps, 1167 seconds, 3.52 USD) executed both BCQuality steps for the first time on that host, and showed three gaps: its two minor style findings (a tooltip with a run of spaces, an indentation) were left in the delivered code because they were at medium confidence; the limit of four domains left security and privacy out, while `web-services` took a place and found nothing to review; and a correction that the next review contradicted had no second chance. Offline, Copilot CLI also showed that the interactive Conductor and `/aldc:review` could not run their BCQuality steps there: that CLI does not expand `${CLAUDE_PLUGIN_ROOT}`. Every change below applies to both hosts (Claude Code and Copilot CLI) and to both modes (the factory and the interactive roles). `aldc` and `aldc-extras` move to 6.0.13.

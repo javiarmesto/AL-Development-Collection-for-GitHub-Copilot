@@ -1,5 +1,31 @@
 # ALDC Changelog
 
+> **Collection (5.x): maintenance only since 2026-12-12.** The collection for VS Code Copilot Chat
+> is frozen at 5.3.0 and gets security and bug fixes only (5.3.x). New work goes into the `aldc`
+> plugin for Claude Code and GitHub Copilot CLI (entries headed "Claude Code plugin 6.0.x").
+> See [Collection 5.3.0: maintenance only](README.md#collection-530-maintenance-only).
+
+## [Claude Code plugin 6.0.15] - 2026-12-12
+
+The collection for VS Code Copilot Chat is frozen at 5.3.0, and this release helps a project move from it to the plugin. A 5.3.0 project keeps its own `aldc.yaml`, with `plans.root: ".github/plans"`. The plugin keeps a project's `aldc.yaml`, its tools (the factory, tickets, integration) read `plans.root` from it, and its agents write to `.claude/plans`: in such a project the two would not find each other's files. `aldc` and `aldc-extras` move to 6.0.15.
+
+### Added
+- **The initializer warns when `plans.root` is not the plugin's.** `/aldc:al-initialize` (`scripts/init.js`) reads the project's `aldc.yaml` and, when `plans.root` is not `.claude/plans`, says so and how to fix it: move the requirement folders, then set `plans.root` and `audits.root`. It changes nothing by itself.
+- **Migration guide:** [Move a project from 5.3.0 to the plugin](docs/migrate-from-5.3.md), with the mapping of commands and agents, the steps, what to do with requirements in progress, and how to undo.
+- **The collection's maintenance policy** in the README: [Collection 5.3.0: maintenance only](README.md#collection-530-maintenance-only).
+
+### What changes for you
+- In a project that used 5.3.0, run `/aldc:al-initialize` and follow the guide.
+- Update on Claude Code: `claude plugin marketplace update aldc-marketplace`, then `claude plugin update aldc@aldc-marketplace`. On Copilot CLI: `copilot plugin update aldc`. Then open a new session.
+
+### Measured
+- The suite (`npm test`) passes, with a new test for the warning (CRLF `aldc.yaml` with a comment, a matching `./.claude/plans/`, and no `plans` key).
+- **Not measured:** the guide on a real 5.3.0 project, and a run with a real model (none needed for this change).
+
+### En castellano
+
+La colección para VS Code Copilot Chat queda congelada en la 5.3.0 y esta versión ayuda a pasar un proyecto al plugin. Un proyecto 5.3.0 conserva su `aldc.yaml` con `plans.root: ".github/plans"`: las herramientas del plugin leen esa ruta y sus agentes escriben en `.claude/plans`, así que no se encontrarían. Ahora `/aldc:al-initialize` lo avisa y dice cómo arreglarlo, sin cambiar nada por su cuenta. Nueva guía: [Move a project from 5.3.0 to the plugin](docs/migrate-from-5.3.md). `aldc` y `aldc-extras` pasan a la 6.0.15.
+
 ## [Claude Code plugin 6.0.14] - 2026-12-12
 
 Stray whitespace is removed by code, the review by domain follows the changed file types, and the initializer warns about instruction files that a second host would also load. A complete run on Windows with 6.0.13 (Copilot CLI, GitHub's models, BCQuality 1.11.0, 44 steps, 880 seconds, 3.61 USD) reviewed security, privacy, ui, performance and style. Its only two findings were runs of spaces in lines the implementer had edited, one in a `CalcFormula` and one in a `ToolTip`. Both were corrected, but each correction cost a model and a full review. The run's retro proposed the changes below. Every change applies to both hosts (Claude Code and Copilot CLI) and to both modes (the factory and the interactive roles). `aldc` and `aldc-extras` move to 6.0.14.

@@ -4,7 +4,7 @@ AI-Native development toolkit for Microsoft Dynamics 365 Business Central.
 This directory is maintained directly as the Claude Code edition of ALDC (see
 [SURFACE.md](SURFACE.md)); runtime rules are in [docs/claude-runtime.md](docs/claude-runtime.md).
 
-**Current version: 6.0.14.** It is the version installed from the marketplace below and the
+**Current version: 6.0.15.** It is the version installed from the marketplace below and the
 one the local factory runs. See the [changelog](../CHANGELOG.md).
 
 ## Prerequisites
@@ -31,7 +31,7 @@ analyzer brakes, listed in this marketplace from `javiarmesto/aldc-verify-plugin
 **bcquality** (Microsoft's BCQuality, from its own marketplace). Add BCQuality's
 marketplace first, or the install stops with *"Is the bcquality marketplace added?"*.
 
-<img src="../docs/assets/images/claude-code-install-en.svg" alt="Install ALDC for Claude Code 6.0.14 in four steps" width="760">
+<img src="../docs/assets/images/claude-code-install-en.svg" alt="Install ALDC for Claude Code 6.0.15 in four steps" width="760">
 
 ### 1. From the marketplace (recommended)
 
@@ -63,7 +63,7 @@ claude plugin marketplace update aldc-marketplace
 claude plugin update aldc@aldc-marketplace
 ```
 
-Open a new session and check that `/plugin` shows `aldc` 6.0.14. The project files copied by
+Open a new session and check that `/plugin` shows `aldc` 6.0.15. The project files copied by
 `/aldc:al-initialize` (rules, `CLAUDE.md`) are updated separately: run it again and review
 the preview.
 
@@ -140,9 +140,12 @@ required. It copies the path-scoped AL rules to `.claude/rules/`, seeds
 `.claude/plans/memory.md` and adds a managed block to the project's `CLAUDE.md`.
 
 Since 6.0.14 the preview also lists `warnings`: instruction files that another host would
-load as well, such as ALDC 5.3.0 files left in `.github/` or an `AGENTS.md`. It never deletes
-them; each warning says why it matters and what to do. See
-[Using both hosts in one repository](../docs/two-hosts.md).
+load as well, such as ALDC 5.3.0 files left in `.github/` or an `AGENTS.md`. Since 6.0.15 it
+also warns when the project's own `aldc.yaml` points `plans.root` somewhere other than
+`.claude/plans` (as a 5.3.0 project does): the plugin's tools read `plans.root`, while its
+agents write to `.claude/plans`. It never deletes anything; each warning says why it matters
+and what to do. See [Using both hosts in one repository](../docs/two-hosts.md) and
+[Move a project from 5.3.0 to the plugin](../docs/migrate-from-5.3.md).
 
 ## Layout
 
@@ -228,7 +231,7 @@ When a session stops partway, the next one is told at start which requirement is
 
 ## Unattended factory
 
-**Status (6.0.14).** The local factory (`factory.js`) is available, with human review and sign-off: a person approves the spec, checks the `signoff` list and reviews the branch before it is merged. Without a test command (`--test`, or the one the project configured), tests are compiled but not run. The GitHub issue-label trigger is still a preview: it has not run on GitHub yet.
+**Status (6.0.15).** The local factory (`factory.js`) is available, with human review and sign-off: a person approves the spec, checks the `signoff` list and reviews the branch before it is merged. Without a test command (`--test`, or the one the project configured), tests are compiled but not run. The GitHub issue-label trigger is still a preview: it has not run on GitHub yet.
 
 `tools/factory/factory.js <req>` takes an approved spec to an integrated, reviewed branch with no human in between. It is a dependency-free Node runner that decides the order and enforces the caps. It never calls a model itself.
 
@@ -322,7 +325,7 @@ CI-gated steps.
 
 ## En castellano
 
-**Versión actual: 6.0.14**, la que instala el marketplace y la que ejecuta la fábrica local.
+**Versión actual: 6.0.15**, la que instala el marketplace y la que ejecuta la fábrica local.
 
 **Requisitos.** Claude Code CLI reciente (2.1.278 o posterior), Node.js 20+ en el `PATH`, Git,
 un compilador AL (`alc.exe` de la extensión AL Language de VS Code en Windows, o la
@@ -330,7 +333,7 @@ herramienta dotnet `al` en cualquier plataforma), un proyecto AL con `app.json` 
 símbolos en `.alpackages`, y el marketplace de BCQuality. Opcionales: Python 3.9+ para
 Doctor y un sandbox de Business Central. ALDC no instala ninguno de ellos.
 
-<img src="../docs/assets/images/claude-code-install-es.svg" alt="Instala ALDC para Claude Code 6.0.14 en cuatro pasos" width="760">
+<img src="../docs/assets/images/claude-code-install-es.svg" alt="Instala ALDC para Claude Code 6.0.15 en cuatro pasos" width="760">
 
 **Instalación desde el marketplace (recomendada):**
 
@@ -400,6 +403,10 @@ por dominio sigue los tipos de fichero cambiados (una tabla → `data-modeling`)
 `/aldc:al-initialize` avisa de los ficheros de instrucciones que Copilot CLI cargaría además
 de `CLAUDE.md`, como los que dejó ALDC 5.3.0 en `.github/` o un `AGENTS.md`. Para usar los dos
 anfitriones en un mismo repositorio, ver [Using both hosts in one repository](../docs/two-hosts.md).
+La colección 5.3.0 para VS Code queda congelada (solo correcciones); para pasar un proyecto
+al plugin, ver [Move a project from 5.3.0 to the plugin](../docs/migrate-from-5.3.md). Desde la
+6.0.15 `/aldc:al-initialize` avisa si el `aldc.yaml` del proyecto deja los planes fuera de
+`.claude/plans`.
 La revisión certificada queda como opción bajo petición, también en el Conductor (`--certified` en la fábrica). Sin `--test`,
 la fábrica usa el comando de pruebas configurado en el proyecto (`ALDC_TEST_RUNNER` o
 `testing.runner` en `aldc.yaml`); las dos vías para pruebas desatendidas son AL-Go for

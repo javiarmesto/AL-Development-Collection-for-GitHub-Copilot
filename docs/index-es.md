@@ -9,7 +9,7 @@ hide:
 <div class="hero">
 <a class="hero-banner" href="#novedades">
   <span class="hero-banner__badge">NUEVO</span>
-  <span class="hero-banner__text">ALDC 5.3.0 · Workflows como comandos</span>
+  <span class="hero-banner__text">Extensión 5.4.0 · Sigue los tickets del plugin en Visor</span>
   <span class="hero-banner__arrow">→</span>
 </a>
 <div class="hero-eyebrow">ALDC · AL Agentic Engineering System · Business Central · <a href="../">English</a></div>
@@ -21,12 +21,12 @@ hide:
   <a class="md-button" href="#novedades">Explora las novedades</a>
   <a class="md-button" href="https://github.com/javiarmesto/ALDC-AL-Development-Collection">GitHub</a>
 </div>
-<p class="hero-subnote">ALDC 5.3.0 es la versión en VS Code Marketplace y en GitHub, solo en mantenimiento (correcciones y seguridad) desde diciembre de 2026. El plugin aldc, ahora en la 6.0.16, es la edición para Claude Code y GitHub Copilot CLI: se instala desde el marketplace de plugins y ejecuta la fábrica local desatendida. Cada canal se entrega por separado; consulta las <a href="https://github.com/javiarmesto/ALDC-AL-Development-Collection#readme">versiones por canal</a>.</p>
+<p class="hero-subnote">La extensión 5.4.0 de VS Code lee los planes de ambas ediciones. El toolkit de Copilot Chat se mantiene en la 5.3.0 y recibe correcciones de errores y de seguridad. El plugin aldc para Claude Code y GitHub Copilot CLI está en la 6.0.16. Consulta las <a href="https://github.com/javiarmesto/ALDC-AL-Development-Collection#readme">versiones por canal</a>.</p>
 <div class="hero-pills">
   <span class="pill">Architect → Spec → Conductor</span>
   <span class="pill pill--accent">Copilot Chat · CLI · Claude Code · Codex</span>
   <span class="pill pill--accent">AL18 · Tools · MCP</span>
-  <span class="pill pill--version"><b>ALDC 5.3.0</b> · MIT</span>
+  <span class="pill pill--version"><b>Toolkit 5.3.0</b> · MIT</span>
 </div>
 </div>
 
@@ -34,17 +34,17 @@ hide:
 
 <div class="grid cards" markdown="1">
 
+-   **Extensión 5.4.0 · Sigue el trabajo del plugin en VS Code**
+
+    ---
+
+    Abre **ALDC Visor** para consultar tickets, ejecuciones de la fábrica y bloqueos. **Project Manager** identifica la edición y permite [previsualizar la migración al plugin](migrate-from-5.3.md). Si ya tienes el toolkit 5.3.0, actualiza solo la extensión. Para versiones anteriores, usa **AL Collection: Update Toolkit** y revisa los prompts modificados antes de reemplazarlos.
+
 -   **5.3.0 · Los workflows son comandos**
 
     ---
 
     Los diez workflows se distribuyen como skills en lugar de archivos de prompt, porque el harness de Copilot de VS Code no carga archivos `.prompt.md`. Ejecuta `/al-spec-create`, `/al-build`, `/al-pr-prepare` y el resto desde el chat. Los nombres que tenían un punto llevan ahora un guion, y `@workspace use <nombre>` ya no es la forma de invocarlos.
-
--   **5.3.0 · Actualizar un proyecto existente**
-
-    ---
-
-    Actualiza la extensión y ejecuta AL Collection: Update Toolkit. Elimina los archivos de `.github/prompts/` que instaló ALDC y conserva una copia recuperable. Un prompt que hayas editado se queda en su sitio y se avisa en cada actualización hasta que lo sustituyas. Los plugins de terminal tienen su propia actualización.
 
 -   **5.2.1 · Subagentes internos en Copilot**
 
@@ -173,6 +173,6 @@ Todo lo de ALDC está aquí. Elige tu camino.
 
 <div class="status-footer" markdown="1">
 
-`✓ ALDC Core v1.2 COMPLIANT` &nbsp;·&nbsp; `v5.3.0` &nbsp;·&nbsp; `MIT` &nbsp;·&nbsp; Hecho por [Javier Armesto](https://www.linkedin.com/in/javiarmesto) &nbsp;·&nbsp; [English](../)
+`✓ ALDC Core v1.2 COMPLIANT` &nbsp;·&nbsp; `Toolkit 5.3.0` &nbsp;·&nbsp; `MIT` &nbsp;·&nbsp; Hecho por [Javier Armesto](https://www.linkedin.com/in/javiarmesto) &nbsp;·&nbsp; [English](../)
 
 </div>

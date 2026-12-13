@@ -3,8 +3,8 @@
 The collection for VS Code Copilot Chat is frozen at 5.3.0 (security and bug fixes only).
 New work goes into the `aldc` plugin, which runs on Claude Code and on GitHub Copilot CLI.
 This guide moves one AL project from the collection to the plugin without losing its
-requirements, specs or memory. It takes about fifteen minutes and every step can be undone
-with git.
+requirements, specs or memory. If you only want to read plugin plans, open **ALDC Visor** in VS Code extension
+5.4.0. You can skip the migration.
 
 ## What changes
 
@@ -34,7 +34,29 @@ The plan files keep their names: `<req>.architecture.md`, `<req>.spec.md`,
 | `@AL Pre-Sales & Project Estimation Specialist` | the `aldc-extras` plugin |
 | BC Agent Builder (`/al-agent-create`, `/al-agent-task`, `/al-agent-instructions`, `/al-agent-test`) | the `aldc-extras` plugin |
 
+## Move with VS Code extension 5.4.0
+
+Use this route **or** the manual steps below. Updating the extension alone keeps toolkit 5.3.0 in place.
+
+1. Commit your work and confirm that everyone can stop using the project's Copilot Chat
+   agents and skills. If the team needs both editions, [plan for two hosts](two-hosts.md) first.
+2. In a trusted workspace, run **AL Collection: Open Project Manager**. Select the solution
+   and use **ALDC edition** to copy the install commands for Claude Code or GitHub Copilot CLI.
+   Install the plugin in that host and check that it loads.
+3. Choose **Preview the move**. Check the plans and audits going to `.claude/`, the
+   `aldc.yaml` changes and the files marked for removal. Resolve any conflicting destination
+   files first. The default keeps edited toolkit files and files outside the toolkit folder.
+   Without a receipt, review and remove obsolete toolkit files manually as in step 7 below.
+4. Choose **Move** and inspect the result in **ALDC Visor** and `git status`. If you need
+   to go back, select **Undo the move** before anything edits the files the move wrote.
+   Undo leaves newly created plugin files in place. After edits, use version control.
+5. To keep the move, run `/aldc:al-initialize` in the terminal host. Review the warnings,
+   check the requirements in `.claude/plans/` and commit the reviewed changes.
+   **Install Toolkit** and **Update Toolkit** would copy the collection back.
+
 ## Steps
+
+Use this manual route if you prefer Git or do not have extension 5.4.0.
 
 1. **Start from a clean working tree.** Commit or stash your changes, so that every step
    below shows up in `git status` and can be undone.
@@ -92,11 +114,13 @@ The plan files keep their names: `<req>.architecture.md`, `<req>.spec.md`,
 | Tool | With the plugin |
 | --- | --- |
 | Doctor | Ships with the plugin: `python3 <plugin folder>/tools/context-doctor/aldc_context_doctor.py --workspace . --host claude --toolkit <plugin folder>`. On Copilot CLI it has not been measured with this plugin yet. See [Doctor](doctor.md). |
-| Project Manager and Visor | Part of the 5.3.0 VS Code extension. They manage the `.github/` toolkit and read `.github/plans/`, so they do not show a project that uses the plugin. |
+| Project Manager and Visor | Extension 5.4.0 detects the plugin and shows tickets, factory runs and blockers. Visor follows `plans.root` or discovers `.claude/plans/`, `.agents/plans/` and `.github/plans/` when unset. |
 | Validate Installation | `/aldc:al-initialize` (preview and `--verify`). |
 
 ## Undo
 
-Every step is a git change: `git restore --staged . && git restore .` before you commit,
-or `git revert <commit>` after. The plugin itself is removed with `claude plugin uninstall
-aldc@aldc-marketplace` or `copilot plugin uninstall aldc`.
+For the guided route, try **Undo the move** first while the files are unchanged.
+Otherwise, inspect `git status` and restore only the paths involved in the move.
+Review untracked files separately. If you committed the migration on its own, use
+`git revert <commit>`. To remove the plugin from your host as well, run
+`claude plugin uninstall aldc@aldc-marketplace` or `copilot plugin uninstall aldc`.

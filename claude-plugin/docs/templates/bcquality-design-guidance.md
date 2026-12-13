@@ -110,7 +110,9 @@ layers are the same rule; keep the highest enabled layer.
 The index is an installation precondition for these roles, not work to perform
 while designing/specifying. Never run `Build-KnowledgeIndex.ps1` here, including
 Entry's usual preparation build. Reuse a verified index/receipt for the actual
-corpus revision or use the provider's path-based discovery fallback. A receipt
+corpus revision or use the provider's path-based discovery fallback. In plugin mode the
+verified index is the file `tools/bcquality/index-state.js status` reports as
+`reusable` or `generated` (6.0.16); pass that path as `-IndexPath` to the helpers below. A receipt
 for a different corpus or revision is not evidence. Never load or search the raw
 one-line `knowledge-index.json` through a file reader.
 

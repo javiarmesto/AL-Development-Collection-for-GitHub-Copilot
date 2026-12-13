@@ -106,7 +106,7 @@ for (const mode of ['delegate', 'agent']) test(`the factory finishes through the
 });
 
 /** One CLI run against a stub provider that answers from script(request). */
-async function cli(cwd, args, script) {
+async function cli(cwd, args, script, extraEnv = {}) {
   const requests = [];
   const server = http.createServer((req, res) => {
     let body = '';
@@ -126,7 +126,7 @@ async function cli(cwd, args, script) {
     });
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
-  const env = { ...process.env, COPILOT_OFFLINE: 'true', COPILOT_PROVIDER_BASE_URL: `http://127.0.0.1:${server.address().port}/v1`, COPILOT_HOME: fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-copilot-home-')), COPILOT_AUTO_UPDATE: 'false', NO_PROXY: '127.0.0.1,localhost', no_proxy: '127.0.0.1,localhost' };
+  const env = { ...process.env, COPILOT_OFFLINE: 'true', COPILOT_PROVIDER_BASE_URL: `http://127.0.0.1:${server.address().port}/v1`, COPILOT_HOME: fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-copilot-home-')), COPILOT_AUTO_UPDATE: 'false', NO_PROXY: '127.0.0.1,localhost', no_proxy: '127.0.0.1,localhost', ...extraEnv };
   const r = await new Promise((ok) => { const c = spawn(BIN, ['-p', 'Build it', '--model', 'stub-model', '--allow-all', '--no-ask-user', '--no-auto-update', '--plugin-dir', path.join(repo, 'claude-plugin'), ...args], { cwd, env, stdio: 'ignore' }); c.on('close', ok); });
   server.close();
   const said = (text) => requests.some((q) => JSON.stringify(q.messages).includes(text));
@@ -172,6 +172,46 @@ test('the plugin hooks act on the real Copilot CLI: session context, Flow Scout,
   assert.match(JSON.stringify(child.messages.filter((m) => m.role === 'user')), /ALDC autonomy: pre-approved/);
   assert.match(JSON.stringify(child.messages.filter((m) => m.role === 'user')), /ALDC on Copilot CLI: this host does not expand/, 'and the subagent');
   assert.strictEqual(child.tools.filter((t) => /^al-symbols-mcp-/.test(t.function.name)).length, 6);
+});
+
+// 6.0.16: the hook briefs from the BCQuality copy the session loads (--plugin-dir and BCQUALITY_HOME, the same
+// folder), never from Claude Code's cache, and a declared copy that is not there is a diagnosis, not a switch.
+test('6.0.16: on the real Copilot CLI the reviewer is briefed from the BCQuality copy the session loads', { skip: BIN ? false : 'set ALDC_COPILOT_BIN to a copilot executable', timeout: 300e3 }, async () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'live-bcq-')));
+  git(root, 'init', '-q', '-b', 'main');
+  fs.mkdirSync(path.join(root, 'App/src'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'App/app.json'), '{"name":"Demo"}');
+  fs.writeFileSync(path.join(root, 'App/src/Score.Codeunit.al'), 'codeunit 50100 "Score" { procedure Raise(var Contact: Record Contact) begin Contact.Modify(); end; }\n');
+  const copy = (name) => {
+    const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `${name}-`)));
+    const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), text); };
+    put('plugin.json', JSON.stringify({ name: 'bcquality', version: '1.11.0', description: 'test copy', skills: ['./skills/'] }));
+    put('skills/al-code-review/SKILL.md', '---\nname: al-code-review\ndescription: Review AL code.\n---\n# Review\n');
+    put('community/knowledge/perf/modify.md', '---\ndomain: performance\nkeywords: [contact-modify, record-modify]\n---\n# Avoid redundant Modify\n');
+    return dir;
+  };
+  // Two copies with the same version: a pilot the session loads, and a stable one in Claude Code's cache.
+  const pilot = copy('bcq-pilot'), stable = copy('bcq-stable');
+  const config = fs.mkdtempSync(path.join(os.tmpdir(), 'live-claude-cfg-'));
+  fs.mkdirSync(path.join(config, 'plugins'), { recursive: true });
+  fs.writeFileSync(path.join(config, 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { 'bcquality@bcquality': [{ installPath: stable }] } }));
+  const sub = (json) => !json.tools.some((x) => x.function.name === 'task');
+  const delegate = (json) => (sub(json) ? { text: 'reviewed' } : json.messages.some((m) => m.role === 'tool') ? { text: 'done' }
+    : { tool: 'task', args: { agent_type: 'aldc:al-reviewer', description: 'Review', prompt: 'Review phase 1', name: 'rev', mode: 'sync' } });
+  const childText = async (args, env) => {
+    const r = await cli(root, args, delegate, { CLAUDE_CONFIG_DIR: config, BCQUALITY_HOME: '', ...env });
+    const child = r.requests.find(sub);
+    assert.ok(child, 'the delegation ran');
+    return JSON.stringify(child.messages.filter((m) => m.role === 'user'));
+  };
+  const loaded = await childText(['--plugin-dir', pilot], { BCQUALITY_HOME: pilot });
+  assert.ok(loaded.includes(`Provenance: root ${pilot} (env)`), 'the reviewer sees the loaded copy');
+  assert.ok(!loaded.includes(stable), 'and nothing from Claude Code\'s cache');
+  const unset = await childText(['--plugin-dir', pilot], {});
+  assert.ok(!unset.includes(stable), 'with nothing declared, Claude Code\'s cache is still not read');
+  const gone = await childText([], { BCQUALITY_HOME: path.join(pilot, 'gone') });
+  assert.match(gone, /No keyword candidates: BCQUALITY_HOME names .*gone, which does not exist/);
+  assert.ok(!gone.includes(stable));
 });
 
 // The compile gate lives in another plugin, aldc-verify (0.4.3 or later for this CLI), which the CLI does not

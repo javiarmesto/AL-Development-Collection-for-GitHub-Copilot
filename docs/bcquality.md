@@ -95,6 +95,70 @@ The configured skill owns routing, supported layer controls and index preparatio
 Pass the real request and paths, and retain actual dispatch results unchanged.
 `pilotSkills` is a multiroot policy, not an implicit plugin denylist.
 
+## One BCQuality copy per session (6.0.16)
+
+The host loads BCQuality's skills from one folder, and the plugin's hooks, the factory
+runner and `index-state.js` must read the same one. Since 6.0.16 they resolve it the same way:
+
+| Situation | Root used |
+| --- | --- |
+| `BCQUALITY_HOME` is set | That folder, and nothing else. If it does not exist, or is not a BCQuality plugin (no `skills/al-code-review/SKILL.md`), ALDC says so and gives no keyword candidates; it never falls back to another copy |
+| Copilot CLI, nothing set | A BCQuality folder beside the `aldc` plugin (Copilot CLI's own plugin folders). Claude Code's plugin cache is never read there |
+| Claude Code, nothing set | The copy Claude Code loads (a directory marketplace, else the installed cache) |
+| Factory runner | A `bcquality` folder among `ALDC_FACTORY_PLUGIN_DIRS` (the copy its steps load). A `BCQUALITY_HOME` that names another folder stops the BCQuality steps with both paths |
+
+Reviewers and Architect/Spec see the same provenance line: the root, its source, the version
+its `plugin.json` declares and the git HEAD observed in its `.git`, kept apart. A factory step
+that reports another folder as `pluginRoot` is not used. When a launcher loads BCQuality from a
+folder with `--plugin-dir`, give the same folder to `BCQUALITY_HOME` and restore the variable
+on exit, even when the run is cancelled:
+
+```powershell
+$bcq = (Resolve-Path 'C:\tools\BCQuality').Path
+$previous = $env:BCQUALITY_HOME
+try {
+    $env:BCQUALITY_HOME = $bcq
+    copilot --plugin-dir $bcq
+}
+finally {
+    $env:BCQUALITY_HOME = $previous
+}
+```
+
+The candidates the hook lists are an ALDC keyword match, not a BCQuality consultation. An
+empty list says "no heuristic keyword match"; neither replaces nor skips the provider route
+of the role's contract. The list follows `BCQUALITY_ENABLED_LAYERS` and is recomputed when an
+article changes, even without a new version. A brief that asks for a second opinion
+("Second opinion: contrast the existing report …") is told to contrast the evidence it gets,
+not to run a new consultation.
+
+## Knowledge index in plugin mode (6.0.16)
+
+```
+node <plugin folder>/tools/bcquality/index-state.js status . [--index-path <file>] [--json]
+node <plugin folder>/tools/bcquality/index-state.js build  . [--index-path <file>] [--json]
+```
+
+`status` reports the root and its source, the index file a step would use (`--index-path`,
+else `ALDC_BCQ_INDEX_PATH`, else `<root>/knowledge-index.json`), whether it is valid and fresh
+for that root and the enabled layers, whether this machine can generate one (PowerShell 7
+and BCQuality's generator) and, when it cannot, the fallback: READ's path-based discovery.
+Freshness is checked in Node the way BCQuality checks it (envelope, rows, `sourceSnapshot`)
+and against the disk (each article's SHA-256, articles added later, layers and filters).
+
+| State | Meaning |
+| --- | --- |
+| `reusable` | A fresh index of this root: discovery metadata, not a certified `prebuilt` receipt |
+| `generated` | `build` ran BCQuality's generator in this run and validated the result; the command, exit code, path, SHA-256 and validation are in `<index>.aldc-evidence.json` |
+| `not-attempted` | Missing, stale or invalid, with the reason, whether `build` could fix it here, and the fallback |
+
+`build` never writes inside the project: pass `--index-path` to a folder the launcher owns
+when BCQuality's own folder is read-only. A failed build leaves the previous index as it was.
+The factory runner checks the index before its BCQuality steps; when `ALDC_BCQ_INDEX_PATH`
+names a runner-owned file and the index there is missing or stale, it asks for a build. Its
+steps have no shell: they record `not-attempted` and use path-based discovery, and the runner's
+own preparation is recorded apart, in the `provider.index` block of its report.
+
 ## External multiroot setup
 
 Keep BCQuality outside AL source folders. Configuration supports `url`, `ref`,
@@ -123,7 +187,8 @@ These commands clone/update only in enabled multiroot mode. In plugin mode or
 when disabled, they exit before any Git/provider operation. YAML is parsed by the
 shared `tools/bcquality/config.js`, so another provider's `url` or `ref` is not
 mistaken for BCQuality's. An installed toolkit can obtain the YAML dependency by
-explicitly running `npm install --prefix <toolkit>/tools/aldc-validate`.
+explicitly running `npm install --prefix <toolkit>/tools/aldc-validate`. The plugin needs
+no such step since 6.0.16: it ships its own copy of the YAML reader (`tools/vendor/js-yaml`).
 
 ## Review and index evidence
 

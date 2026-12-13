@@ -4,7 +4,7 @@ AI-Native development toolkit for Microsoft Dynamics 365 Business Central.
 This directory is maintained directly as the Claude Code edition of ALDC (see
 [SURFACE.md](SURFACE.md)); runtime rules are in [docs/claude-runtime.md](docs/claude-runtime.md).
 
-**Current version: 6.0.15.** It is the version installed from the marketplace below and the
+**Current version: 6.0.16.** It is the version installed from the marketplace below and the
 one the local factory runs. See the [changelog](../CHANGELOG.md).
 
 ## Prerequisites
@@ -31,7 +31,7 @@ analyzer brakes, listed in this marketplace from `javiarmesto/aldc-verify-plugin
 **bcquality** (Microsoft's BCQuality, from its own marketplace). Add BCQuality's
 marketplace first, or the install stops with *"Is the bcquality marketplace added?"*.
 
-<img src="../docs/assets/images/claude-code-install-en.svg" alt="Install ALDC for Claude Code 6.0.15 in four steps" width="760">
+<img src="../docs/assets/images/claude-code-install-en.svg" alt="Install ALDC for Claude Code 6.0.16 in four steps" width="760">
 
 ### 1. From the marketplace (recommended)
 
@@ -63,7 +63,7 @@ claude plugin marketplace update aldc-marketplace
 claude plugin update aldc@aldc-marketplace
 ```
 
-Open a new session and check that `/plugin` shows `aldc` 6.0.15. The project files copied by
+Open a new session and check that `/plugin` shows `aldc` 6.0.16. The project files copied by
 `/aldc:al-initialize` (rules, `CLAUDE.md`) are updated separately: run it again and review
 the preview.
 
@@ -231,7 +231,7 @@ When a session stops partway, the next one is told at start which requirement is
 
 ## Unattended factory
 
-**Status (6.0.15).** The local factory (`factory.js`) is available, with human review and sign-off: a person approves the spec, checks the `signoff` list and reviews the branch before it is merged. Without a test command (`--test`, or the one the project configured), tests are compiled but not run. The GitHub issue-label trigger is still a preview: it has not run on GitHub yet.
+**Status (6.0.16).** The local factory (`factory.js`) is available, with human review and sign-off: a person approves the spec, checks the `signoff` list and reviews the branch before it is merged. Without a test command (`--test`, or the one the project configured), tests are compiled but not run. The GitHub issue-label trigger is still a preview: it has not run on GitHub yet.
 
 `tools/factory/factory.js <req>` takes an approved spec to an integrated, reviewed branch with no human in between. It is a dependency-free Node runner that decides the order and enforces the caps. It never calls a model itself.
 
@@ -267,6 +267,8 @@ copilot plugin install bcquality@bcquality
 ```
 
 `copilot plugin list` then shows `aldc`, `aldc-verify` and `bcquality`. To update them, `copilot plugin update aldc` (and the same for `aldc-verify` and `bcquality`), then open a new session. The CLI warns that an install by repository is deprecated in favour of `plugin@marketplace`. The factory plugin is not in the marketplace Copilot CLI reads from this repository (`.github/plugin/marketplace.json`): its `aldc` entry is the 5.3.0 collection, and Copilot CLI names a plugin's agents after its marketplace entry, so another entry name would not give the `aldc:` agents the factory asks for. To try the plugin without installing it, set `ALDC_FACTORY_PLUGIN_DIRS` to `<clone>/claude-plugin` and a checkout of `aldc-verify-plugin` (separated by `;` on Windows, `:` elsewhere).
+
+**One BCQuality copy (6.0.16).** On Copilot CLI the plugin's hooks look for BCQuality only beside this plugin, never in Claude Code's cache: in a rehearsal on 12 Dec 2026 the session loaded BCQuality 1.11.0 while the hook briefed the architect from Claude Code's 1.9.0 copy. When you load BCQuality with `--plugin-dir`, set `BCQUALITY_HOME` to the same folder; a `BCQUALITY_HOME` that does not exist is reported, never replaced by another copy. `tools/bcquality/index-state.js status .` shows which BCQuality and which knowledge index a step would use. See [One BCQuality copy per session](../docs/bcquality.md#one-bcquality-copy-per-session-6016).
 
 Run the factory from the plugin's folder: a clone (`<clone>/claude-plugin`) or the installed copy under the CLI's `installed-plugins/_direct/`.
 
@@ -325,7 +327,7 @@ CI-gated steps.
 
 ## En castellano
 
-**Versión actual: 6.0.15**, la que instala el marketplace y la que ejecuta la fábrica local.
+**Versión actual: 6.0.16**, la que instala el marketplace y la que ejecuta la fábrica local.
 
 **Requisitos.** Claude Code CLI reciente (2.1.278 o posterior), Node.js 20+ en el `PATH`, Git,
 un compilador AL (`alc.exe` de la extensión AL Language de VS Code en Windows, o la
@@ -333,7 +335,7 @@ herramienta dotnet `al` en cualquier plataforma), un proyecto AL con `app.json` 
 símbolos en `.alpackages`, y el marketplace de BCQuality. Opcionales: Python 3.9+ para
 Doctor y un sandbox de Business Central. ALDC no instala ninguno de ellos.
 
-<img src="../docs/assets/images/claude-code-install-es.svg" alt="Instala ALDC para Claude Code 6.0.15 en cuatro pasos" width="760">
+<img src="../docs/assets/images/claude-code-install-es.svg" alt="Instala ALDC para Claude Code 6.0.16 en cuatro pasos" width="760">
 
 **Instalación desde el marketplace (recomendada):**
 
@@ -407,6 +409,17 @@ La colección 5.3.0 para VS Code queda congelada (solo correcciones); para pasar
 al plugin, ver [Move a project from 5.3.0 to the plugin](../docs/migrate-from-5.3.md). Desde la
 6.0.15 `/aldc:al-initialize` avisa si el `aldc.yaml` del proyecto deja los planes fuera de
 `.claude/plans`.
+Desde la 6.0.16 los hooks, la fábrica e `index-state.js` usan una sola copia de BCQuality por
+sesión: la que indica `BCQUALITY_HOME` (si no existe, lo avisan y no buscan otra), en Copilot CLI
+la que está junto al plugin (nunca la caché de Claude Code) y en Claude Code la que carga Claude
+Code. Si cargas BCQuality con `--plugin-dir`, pon la misma carpeta en `BCQUALITY_HOME`.
+`node <carpeta del plugin>/tools/bcquality/index-state.js status .` dice qué copia y qué índice de
+conocimiento usaría un paso, si está vigente y, si no se puede generar, la alternativa (búsqueda
+por rutas). El plugin trae su propio lector YAML, así que ya no hace falta `npm install` para
+leer `aldc.yaml`. Al activar un rol, la sesión lee el contrato completo (si la lectura se corta,
+pide el resto y declara los huecos) y no lanza un subagente por ello; una segunda opinión es otro
+paso, solo si se pide, y queda registrada aparte del informe original. Detalle en
+[One BCQuality copy per session](../docs/bcquality.md#one-bcquality-copy-per-session-6016).
 La revisión certificada queda como opción bajo petición, también en el Conductor (`--certified` en la fábrica). Sin `--test`,
 la fábrica usa el comando de pruebas configurado en el proyecto (`ALDC_TEST_RUNNER` o
 `testing.runner` en `aldc.yaml`); las dos vías para pruebas desatendidas son AL-Go for

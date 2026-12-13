@@ -11,9 +11,8 @@ function readConfig(workspace, configName = 'aldc.yaml') {
   const raw = fs.existsSync(file) ? fs.readFileSync(file) : null;
   let data = {};
   if (raw) {
-    let yaml;
-    try { yaml = require(require.resolve('js-yaml', { paths: [__dirname, path.join(__dirname, '../aldc-validate')] })); }
-    catch { throw Error('YAML reader unavailable: install the declared ALDC npm dependencies, or tools/aldc-validate dependencies. No provider was probed.'); }
+    // 6.0.16: an installed js-yaml, else the copy the plugin ships (tools/vendor), so a clean install reads aldc.yaml.
+    const yaml = require('../vendor/yaml.js').loadYaml([__dirname, path.join(__dirname, '../aldc-validate')]);
     data = yaml.load(raw.toString('utf8')) || {};
   }
   if (typeof data !== 'object' || Array.isArray(data)) throw Error('aldc.yaml must be an object');

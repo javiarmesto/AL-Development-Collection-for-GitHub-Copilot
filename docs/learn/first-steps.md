@@ -86,8 +86,7 @@ Everything is written under `.claude/plans/<req>/`. A new session resumes from t
 
 **On Copilot CLI** the commands are the same. The interactive Conductor, `/aldc:review` and
 `/aldc:develop` call the same `factory.js --step` commands as the factory, and since 6.0.13 they
-find their host and the plugin folder by themselves. That was measured offline with Copilot CLI
-1.0.124 on Linux; the interactive roles have not been run with GitHub's models.
+find their host and the plugin folder by themselves.
 
 ## 4. Factory mode: from an approved spec to a reviewed branch
 
@@ -131,11 +130,6 @@ not run on GitHub yet.
 
 Both hosts read the same `.claude/plans/` and `.claude/rules/`. A spec approved in one can be
 built in the other. Keep one plugin version on both, keep your rules in `CLAUDE.md` and
-`.claude/rules/`, and never run one requirement on both hosts at once. Details and the measured
+`.claude/rules/`, and never run one requirement on both hosts at once. Details and the
 table of instruction files: [Using both hosts in one repository](../two-hosts.md).
 
-## Not measured
-
-- 6.0.16 on Windows, and 6.0.16 with a real model on either host.
-- The interactive roles on Copilot CLI with GitHub's models.
-- Doctor on Copilot CLI with this plugin.

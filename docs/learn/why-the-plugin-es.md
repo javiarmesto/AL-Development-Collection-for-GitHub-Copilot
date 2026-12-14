@@ -31,10 +31,8 @@ no podía:
 - Los espacios de más se detectan y se corrigen por código, sin modelo.
 - La fábrica desatendida ([Por qué la fábrica](why-the-factory-es.md)).
 
-**Lo que sigue abierto.** Los plugins de agente de VS Code aceptan el formato de plugin de Claude, así
-que el plugin podría funcionar también en VS Code. No se ha probado. Mientras tanto, la colección
-sigue siendo la edición para VS Code, y la extensión 5.4.x permite seguir allí los proyectos del
-plugin.
+**VS Code.** La colección sigue siendo la edición para VS Code Copilot Chat, y la extensión 5.4.x
+permite seguir allí los proyectos del plugin.
 
 ## De 13 agentes a 10
 

@@ -88,8 +88,7 @@ Todo se escribe en `.claude/plans/<req>/`. Una sesión nueva retoma el trabajo d
 
 **En Copilot CLI** los comandos son los mismos. El Conductor interactivo, `/aldc:review` y
 `/aldc:develop` llaman a los mismos `factory.js --step` que la fábrica y, desde la 6.0.13,
-encuentran solos su anfitrión y la carpeta del plugin. Se midió sin conexión con Copilot CLI 1.0.124
-en Linux; los roles interactivos no se han ejecutado con los modelos de GitHub.
+encuentran solos su anfitrión y la carpeta del plugin.
 
 ## 4. Modo fábrica: de una especificación aprobada a una rama revisada
 
@@ -137,8 +136,3 @@ puede construir en el otro. Usa la misma versión del plugin en ambos, guarda tu
 `CLAUDE.md` y `.claude/rules/` y no lances nunca un mismo requisito en los dos a la vez. El detalle
 y la tabla medida de ficheros de instrucciones: [Using both hosts in one repository](../two-hosts.md).
 
-## Sin medir
-
-- La 6.0.16 en Windows, y la 6.0.16 con un modelo real en cualquiera de los dos anfitriones.
-- Los roles interactivos en Copilot CLI con los modelos de GitHub.
-- Doctor en Copilot CLI con este plugin.

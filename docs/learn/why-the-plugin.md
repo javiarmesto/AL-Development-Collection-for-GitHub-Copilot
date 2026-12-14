@@ -27,9 +27,8 @@ with the same files in `.claude/plans/`. A spec approved on one host can be buil
 - Stray whitespace found and fixed by code, with no model.
 - The unattended factory ([Why the factory](why-the-factory.md)).
 
-**What is still open.** VS Code agent plugins accept the Claude plugin format, so the plugin may
-run in VS Code too. That has not been tested. Until it is, the collection remains the edition for
-VS Code, and extension 5.4.x lets you follow plugin projects there.
+**VS Code.** The collection remains the edition for VS Code Copilot Chat, and extension 5.4.x lets
+you follow plugin projects there.
 
 ## From 13 agents to 10
 

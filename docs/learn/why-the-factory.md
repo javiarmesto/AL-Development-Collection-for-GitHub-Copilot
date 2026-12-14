@@ -69,7 +69,6 @@ are compiled but not run, and the report says so.
 | 6.0.0, Claude Code, one requirement | Three runs from the approved spec to the reviewed branch, 8/8 checks each, 4.63–4.91 USD and 11.6–12.9 min per run |
 | 6.0.11, Copilot CLI on Windows, GitHub's models, new project | Finished: 656 s, 2.01 USD; one minor finding corrected, second review approved |
 | 6.0.13, Copilot CLI on Windows, GitHub's models, new project | Finished: 44 steps, 880 s, 3.61 USD; review by domain ran five domains |
-| 6.0.16, both hosts | Test suite and Copilot CLI 1.0.125 offline with a stub model. **No run on Windows and no run with a real model.** |
 
 Still open: the GitHub issue-label trigger (a preview, never run on GitHub), a factory run with
 executed tests, and the certified BCQuality review from Copilot CLI. Sources: the

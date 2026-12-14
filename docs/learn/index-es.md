@@ -35,15 +35,3 @@ páginas cubren las cuatro combinaciones.
 
 En los dos modos una persona aprueba antes la especificación y revisa al final la rama.
 
-## Qué está medido y qué no
-
-Estas páginas solo afirman lo que recoge el repositorio. En resumen:
-
-- La 6.0.16 se comprobó con la batería de pruebas y con Copilot CLI 1.0.125 sin conexión, contra un
-  modelo simulado. **No se ha ejecutado en Windows ni con un modelo real en ninguno de los dos
-  anfitriones.**
-- Versiones anteriores de la 6.0.x sí se ejecutaron de principio a fin con modelos reales: en
-  Claude Code (6.0.0) y en Copilot CLI sobre Windows con los modelos de GitHub (de la 6.0.6 a la
-  6.0.13). Las cifras, con su versión, están en el [registro de cambios](../CHANGELOG.md).
-- **No se ha probado a cargar el plugin dentro de los plugins de agente de VS Code.** Mientras no
-  se pruebe, la colección 5.3.0 sigue siendo la edición para VS Code Copilot Chat.

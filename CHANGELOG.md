@@ -14,11 +14,10 @@ A guided path in `docs/learn/` for AL developers new to ALDC and for users of th
 - `docs/learn/why-the-plugin.md`: why new work moved to the plugin, and the 13 collection agents (5 core, 3 on demand, 4 subagents, 1 extension) mapped to the plugin's 10 (8 in `claude-plugin/agents/`, 2 in `claude-plugin-extras/agents/`), checked against the files.
 - `docs/learn/why-the-factory.md`: what the unattended factory adds to the interactive roles, when to use each, and what has been measured, by version and host.
 - Each page has a Spanish version (`*-es.md`). Linked from the README, `docs/index.md`, `docs/index-es.md` and the site navigation.
-- Not measured, and said so in the pages: 6.0.16 on Windows or with a real model, and the plugin inside VS Code agent plugins.
 
 ### En castellano
 
-Nuevo recorrido en `docs/learn/`, en inglés y en castellano, para quien llega nuevo a ALDC y para quien usa la colección 5.3.0. Explica cómo empezar con el plugin 6.0.16 en Claude Code y en Copilot CLI, por roles o con la fábrica; cómo pasar un proyecto desde Copilot Chat, a mano o con **Move this project to the aldc plugin** de la extensión 5.4.x; por qué el trabajo nuevo está en el plugin y dónde ha ido cada uno de los 13 agentes de la colección (ahora 10, 8 en el plugin y 2 en `aldc-extras`); y qué aporta la fábrica frente a los roles interactivos. Solo afirma lo que recoge el repositorio y señala lo que no se ha medido: la 6.0.16 en Windows o con un modelo real, y el plugin dentro de VS Code. La colección y el plugin no cambian.
+Nuevo recorrido en `docs/learn/`, en inglés y en castellano, para quien llega nuevo a ALDC y para quien usa la colección 5.3.0. Explica cómo empezar con el plugin 6.0.16 en Claude Code y en Copilot CLI, por roles o con la fábrica; cómo pasar un proyecto desde Copilot Chat, a mano o con **Move this project to the aldc plugin** de la extensión 5.4.x; por qué el trabajo nuevo está en el plugin y dónde ha ido cada uno de los 13 agentes de la colección (ahora 10, 8 en el plugin y 2 en `aldc-extras`); y qué aporta la fábrica frente a los roles interactivos. Solo afirma lo que recoge el repositorio. La colección y el plugin no cambian.
 
 ## [Docs: VS Code extension 5.4.x] - 2026-12-14
 

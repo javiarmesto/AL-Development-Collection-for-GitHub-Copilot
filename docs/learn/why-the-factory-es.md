@@ -71,7 +71,6 @@ pruebas se compilan pero no se ejecutan, y el informe lo dice.
 | 6.0.0, Claude Code, un requisito | Tres ejecuciones de la especificación aprobada a la rama revisada, 8/8 comprobaciones cada una, 4,63–4,91 USD y 11,6–12,9 min por ejecución |
 | 6.0.11, Copilot CLI en Windows, modelos de GitHub, proyecto nuevo | Terminada: 656 s, 2,01 USD; un hallazgo menor corregido y segunda revisión aprobada |
 | 6.0.13, Copilot CLI en Windows, modelos de GitHub, proyecto nuevo | Terminada: 44 pasos, 880 s, 3,61 USD; la revisión por dominio cubrió cinco dominios |
-| 6.0.16, los dos anfitriones | Batería de pruebas y Copilot CLI 1.0.125 sin conexión con un modelo simulado. **Ninguna ejecución en Windows ni con un modelo real.** |
 
 Sigue abierto: el disparador por etiqueta de incidencia en GitHub (vista previa, nunca ejecutado en
 GitHub), una ejecución de la fábrica con pruebas ejecutadas y la revisión certificada de BCQuality

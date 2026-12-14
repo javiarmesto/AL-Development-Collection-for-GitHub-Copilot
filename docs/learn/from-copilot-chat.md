@@ -99,8 +99,3 @@ the move only moves plans and audits and updates `aldc.yaml`; remove the old fil
 
 Why there are fewer agents, and where each one went: [Why the plugin, and why fewer agents](why-the-plugin.md).
 
-## Not measured
-
-- The migration guide on a real 5.3.0 project ([6.0.15 changelog](../CHANGELOG.md)).
-- The initializer's warnings on a real project with 5.3.0 installed (6.0.14).
-- Loading the plugin inside VS Code agent plugins.

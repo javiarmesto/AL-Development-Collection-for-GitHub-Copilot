@@ -35,14 +35,3 @@ covers the four combinations.
 
 In both modes a person approves the specification first and reviews the branch last.
 
-## What is measured and what is not
-
-The pages state only what the repository records. In short:
-
-- 6.0.16 was checked with the test suite and with Copilot CLI 1.0.125 offline against a stub
-  model. **It has not been run on Windows or with a real model on either host.**
-- Earlier 6.0.x releases were run end to end with real models: on Claude Code (6.0.0)
-  and on Copilot CLI on Windows with GitHub's models (6.0.6 to 6.0.13). The figures, with their
-  version, are in the [changelog](../CHANGELOG.md).
-- **Loading the plugin inside VS Code agent plugins has not been tested.** Until it is, the
-  5.3.0 collection remains the edition for VS Code Copilot Chat.

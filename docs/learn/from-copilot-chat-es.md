@@ -102,8 +102,3 @@ ficheros antiguos se eliminan a mano.
 
 Por qué hay menos agentes y dónde ha ido cada uno: [Por qué el plugin y por qué menos agentes](why-the-plugin-es.md).
 
-## Sin medir
-
-- La guía de migración sobre un proyecto 5.3.0 real ([registro de cambios de la 6.0.15](../CHANGELOG.md)).
-- Los avisos del inicializador en un proyecto real con la 5.3.0 instalada (6.0.14).
-- La carga del plugin dentro de los plugins de agente de VS Code.

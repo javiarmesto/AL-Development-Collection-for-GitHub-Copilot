@@ -9,7 +9,7 @@ hide:
 <div class="hero">
 <a class="hero-banner" href="#novedades">
   <span class="hero-banner__badge">NUEVO</span>
-  <span class="hero-banner__text">Extensión 5.4.0 · Sigue los tickets del plugin en Visor</span>
+  <span class="hero-banner__text">Extensión 5.4.x · Sigue los tickets del plugin en Visor</span>
   <span class="hero-banner__arrow">→</span>
 </a>
 <div class="hero-eyebrow">ALDC · AL Agentic Engineering System · Business Central · <a href="../">English</a></div>
@@ -21,7 +21,7 @@ hide:
   <a class="md-button" href="#novedades">Explora las novedades</a>
   <a class="md-button" href="https://github.com/javiarmesto/ALDC-AL-Development-Collection">GitHub</a>
 </div>
-<p class="hero-subnote">La extensión 5.4.0 de VS Code lee los planes de ambas ediciones. El toolkit de Copilot Chat se mantiene en la 5.3.0 y recibe correcciones de errores y de seguridad. El plugin aldc para Claude Code y GitHub Copilot CLI está en la 6.0.16. Consulta las <a href="https://github.com/javiarmesto/ALDC-AL-Development-Collection#readme">versiones por canal</a>.</p>
+<p class="hero-subnote">La extensión 5.4.x de VS Code lee los planes de ambas ediciones. El toolkit de Copilot Chat se mantiene en la 5.3.0 y recibe correcciones de errores y de seguridad. El plugin aldc para Claude Code y GitHub Copilot CLI está en la 6.0.16. Consulta las <a href="https://github.com/javiarmesto/ALDC-AL-Development-Collection#readme">versiones por canal</a>.</p>
 <div class="hero-pills">
   <span class="pill">Architect → Spec → Conductor</span>
   <span class="pill pill--accent">Copilot Chat · CLI · Claude Code · Codex</span>
@@ -34,7 +34,7 @@ hide:
 
 <div class="grid cards" markdown="1">
 
--   **Extensión 5.4.0 · Sigue el trabajo del plugin en VS Code**
+-   **Extensión 5.4.x · Sigue el trabajo del plugin en VS Code**
 
     ---
 

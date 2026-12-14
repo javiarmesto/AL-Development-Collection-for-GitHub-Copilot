@@ -25,15 +25,17 @@ criteria. You approve the design and spec, then review the implementation and te
 Use the **`aldc` plugin** for Claude Code or GitHub Copilot CLI. Choose the **collection**
 for VS Code Copilot Chat. You can follow either edition's plans in VS Code.
 
-<img src="docs/assets/images/aldc-editions.svg" alt="Two editions of ALDC: the aldc plugin 6.0.16 for Claude Code and GitHub Copilot CLI, and toolkit 5.3.0 for Copilot Chat. VS Code extension 5.4.0 reads both editions" width="900">
+<img src="docs/assets/images/aldc-editions.svg" alt="Two editions of ALDC: the aldc plugin 6.0.16 for Claude Code and GitHub Copilot CLI, and toolkit 5.3.0 for Copilot Chat. VS Code extension 5.4.x reads both editions" width="900">
 
 | Where you work | What to install | Get started |
 | --- | --- | --- |
 | Claude Code | `aldc` plugin 6.0.16 | [Install from aldc-marketplace](claude-plugin/README.md) |
 | GitHub Copilot CLI | `aldc` plugin 6.0.16 | [Install from this repository](claude-plugin/README.md#on-github-copilot-cli-preview) |
-| VS Code with Copilot Chat | Extension 5.4.0 · Toolkit 5.3.0 | [Marketplace](https://marketplace.visualstudio.com/items?itemName=javierarmestogonzalez.al-development-collection) · [Setup](#vs-code-with-copilot-chat-collection-530) |
+| VS Code with Copilot Chat | Extension 5.4.x · Toolkit 5.3.0 | [Marketplace](https://marketplace.visualstudio.com/items?itemName=javierarmestogonzalez.al-development-collection) · [Setup](#vs-code-with-copilot-chat-collection-530) |
 
-### What can I do with extension 5.4.0?
+### What can I do with extension 5.4.x?
+
+Check the [Marketplace version](https://marketplace.visualstudio.com/items?itemName=javierarmestogonzalez.al-development-collection) before you start. The features below require extension 5.4.0 or later.
 
 Run **AL Collection: Open Project Manager** and check **ALDC edition**. It shows
 which files identify the collection, the plugin or both in the selected solution.
@@ -54,11 +56,11 @@ and the local factory. To use it from both terminal hosts, see [Using both hosts
 ### Collection 5.3.0: maintenance only
 
 The Copilot Chat toolkit has received only security and bug fixes since December 2026.
-The [VS Code extension](https://github.com/javiarmesto/aldc-vscode-extension/releases/tag/v5.4.0) and the `aldc` plugin have separate releases.
+The [VS Code extension](https://github.com/javiarmesto/aldc-vscode-extension/releases/latest) and the `aldc` plugin have separate releases.
 
 | Topic | What it means for you |
 | --- | --- |
-| Existing projects | Keep working as they are. Extension 5.4.0 accepts the existing 5.3.0 installation receipt. |
+| Existing projects | Keep working as they are. Extension 5.4.x accepts the existing 5.3.0 installation receipt. |
 | Fixes | Security and bug fixes are released as 5.3.x. |
 | VS Code changes | VS Code is retiring its Local agent harness (deprecated in 1.146, removal planned for February 2027). The collection's handoffs run only in that harness; its workflow skills already run in the Copilot harness. |
 | What comes next | VS Code agent plugins accept the Claude plugin format, so the `aldc` plugin may run in VS Code too. That is being tested; until it is confirmed, the collection remains the edition for VS Code. |
@@ -629,7 +631,7 @@ See the [plugin and collection changelog](CHANGELOG.md) and the [VS Code extensi
 | | 6.0.14 | Stray whitespace fixed by code; BCQuality review follows the changed file types; initializer warns about other instruction files |
 | | 6.0.13 | BCQuality minor findings reach the correction; security and privacy reviewed first; the interactive roles on Copilot CLI |
 | | 6.0.12 | The factory and the interactive roles call BCQuality's skills by phase |
-| VS Code extension | 5.4.0 | Visor reads plugin plans and tickets. Project Manager previews migration to the plugin. |
+| VS Code extension | 5.4.x | Visor reads plugin plans and tickets. Project Manager previews migration to the plugin. |
 | Collection | 5.3.0 | The ten workflows ship as skills run as slash commands |
 | | 5.2.1 | Architect, Spec and Conductor launch their subagents in the Copilot harness and the Copilot CLI |
 | | 5.2.0 | Explicit security review, BCQuality article dispositions, configurable Conductor autonomy |
@@ -659,6 +661,6 @@ MIT — See [LICENSE](LICENSE) for details.
 
 <div align="center">
 
-**Status:** ALDC Core v1.2 COMPLIANT · **aldc plugin (Claude Code, Copilot CLI):** 6.0.16 · **VS Code extension** 5.4.0 · **Collection (VS Code Copilot Chat):** 5.3.0, maintenance only
+**Status:** ALDC Core v1.2 COMPLIANT · **aldc plugin (Claude Code, Copilot CLI):** 6.0.16 · **VS Code extension** 5.4.x · **Collection (VS Code Copilot Chat):** 5.3.0, maintenance only
 
 </div>

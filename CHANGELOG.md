@@ -7,17 +7,18 @@
 
 ## [Docs: Learn ALDC 6.0] - 2026-12-14
 
-A guided path in `docs/learn/` for AL developers new to ALDC and for users of the 5.3.0 collection, in English and Spanish. It orders the existing reference pages and answers four questions with the repository as evidence. No change to the collection or to the plugin.
+A guided path in `docs/learn/`, in English and Spanish, for AL developers new to ALDC and for teams on the 5.3.0 collection. It teaches the method by following one requirement, a credit check when a sales order is released, from a sentence to a reviewed branch, and explains the reasons behind 6.0. No change to the collection or to the plugin.
 
-- `docs/learn/first-steps.md`: install plugin 6.0.16 on Claude Code and on Copilot CLI, initialize a project, and work by role (`/aldc:*`) or with the factory (`factory.js --host claude|copilot`).
-- `docs/learn/from-copilot-chat.md`: decide whether to move, then move with the extension's **Move this project to the aldc plugin** (5.4.x) or by hand with Git; requirements in progress; old command → new command.
-- `docs/learn/why-the-plugin.md`: why new work moved to the plugin, and the 13 collection agents (5 core, 3 on demand, 4 subagents, 1 extension) mapped to the plugin's 10 (8 in `claude-plugin/agents/`, 2 in `claude-plugin-extras/agents/`), checked against the files.
-- `docs/learn/why-the-factory.md`: what the unattended factory adds to the interactive roles, when to use each, and what has been measured, by version and host.
+- `docs/learn/index.md`: the idea behind ALDC (people decide, agents work, the evidence proves it), two readers and two ways of working, the workshop and the factory.
+- `docs/learn/first-steps.md`: *Your first requirement*, from install to a reviewed branch on Claude Code or Copilot CLI, in the workshop (`/aldc:*`) and in the factory (`factory.js --host claude|copilot`).
+- `docs/learn/from-copilot-chat.md`: *Moving from Copilot Chat*, what travels with you and the move with the extension's **Move this project to the aldc plugin** (5.4.x) or by hand.
+- `docs/learn/why-the-plugin.md`: why new work moved to the plugin, and why 13 agents became 10 (8 in `claude-plugin/agents/`, 2 in `claude-plugin-extras/agents/`), with the full mapping checked against the files.
+- `docs/learn/why-the-factory.md`: what makes an unattended build trustworthy, what stays with a person, and when to choose each way of working.
 - Each page has a Spanish version (`*-es.md`). Linked from the README, `docs/index.md`, `docs/index-es.md` and the site navigation.
 
 ### En castellano
 
-Nuevo recorrido en `docs/learn/`, en inglés y en castellano, para quien llega nuevo a ALDC y para quien usa la colección 5.3.0. Explica cómo empezar con el plugin 6.0.16 en Claude Code y en Copilot CLI, por roles o con la fábrica; cómo pasar un proyecto desde Copilot Chat, a mano o con **Move this project to the aldc plugin** de la extensión 5.4.x; por qué el trabajo nuevo está en el plugin y dónde ha ido cada uno de los 13 agentes de la colección (ahora 10, 8 en el plugin y 2 en `aldc-extras`); y qué aporta la fábrica frente a los roles interactivos. Solo afirma lo que recoge el repositorio. La colección y el plugin no cambian.
+Nuevo recorrido en `docs/learn/`, en inglés y en castellano, para quien llega nuevo a ALDC y para los equipos que siguen en la colección 5.3.0. Enseña el método siguiendo un requisito, un control de crédito al lanzar un pedido de venta, desde una frase hasta una rama revisada, en Claude Code o en Copilot CLI, en el taller o en la fábrica. Explica también cómo pasar un proyecto desde Copilot Chat, por qué el trabajo nuevo está en el plugin y por qué los 13 agentes de la colección quedan en 10, y qué hace que la fábrica sea de fiar. La colección y el plugin no cambian.
 
 ## [Docs: VS Code extension 5.4.x] - 2026-12-14
 

@@ -1,91 +1,83 @@
-# From Copilot Chat to the plugin
+# Moving from Copilot Chat
 
 [Español](from-copilot-chat-es.md) · [Learn ALDC 6.0](index.md)
 
-You use the ALDC 5.3.0 collection in VS Code Copilot Chat. This page helps you decide whether to
-move, and shows the two ways to do it. The full checklist is
-[Move a project from the 5.3.0 collection to the aldc plugin](../migrate-from-5.3.md).
+If you use ALDC 5.3.0 in VS Code, you already work the ALDC way: the architect before the code, a
+specification you approve, reviews that cite their sources. Moving to the plugin does not ask you
+to unlearn any of that. It changes where the agents live, not how you think.
 
-## Do you need to move?
+This page helps you decide, and then walks you through the move.
 
-| Your situation | What to do |
-| --- | --- |
-| You want to keep working in Copilot Chat | Stay. The collection gets security and bug fixes as 5.3.x. Update only the VS Code extension. |
-| You only want to follow plugin work in VS Code | No move. Extension 5.4.x shows plugin plans, tickets, factory runs and `blocked.md` in **ALDC Visor**. |
-| You want tickets, parallel builds, BCQuality checks by phase or the factory | Move the project to the plugin. Those exist only there. |
-| Part of the team stays in Copilot Chat | Read [Using both hosts in one repository](../two-hosts.md) before anything else. |
+## First, decide whether you need to move
 
-The move does not install the plugin. Install it first on Claude Code or Copilot CLI and check that
-it loads ([First steps](first-steps.md)).
+There is no deadline on your project. The 5.3.0 collection keeps receiving security and bug fixes,
+and the VS Code extension 5.4 shows plugin projects in its **ALDC Visor**, so a team can follow
+plugin work from VS Code without moving anything.
 
-## What changes in the project
+Move when you want what only the plugin offers: requirements cut into tickets and built in
+parallel, Business Central guidance consulted at each phase, the unattended factory, and the same
+agents on Claude Code and Copilot CLI. If part of your team will stay in Copilot Chat for a while,
+read [Using both hosts in one repository](../two-hosts.md) before you start.
 
-| 5.3.0 | Plugin |
-| --- | --- |
-| Toolkit copied into `.github/` | Nothing copied into `.github/`; the host loads the plugin |
-| Plans in `.github/plans/<req>/` | Plans in `.claude/plans/<req>/`, same file names |
-| Audits in `.github/audits/` | Audits in `.claude/audits/` |
-| Phases (`<req>-phase-N-complete.md`) | Tickets (`tickets/T-NN.md`), built in git worktrees |
-| **AL Collection: Update Toolkit** | `claude plugin update` or `copilot plugin update` |
+## What travels with you
 
-## Route A: the extension's Project Manager (5.4.x)
+Your work is in your plans: architectures, specifications, test plans and the project memory.
+All of it moves as it is, with the same file names, from `.github/plans/` to `.claude/plans/`.
+Audits move from `.github/audits/` to `.claude/audits/`.
 
-Extension 5.4.0 added **Move this project to the aldc plugin** to the Project Manager.
+What you leave behind is the toolkit copy in `.github/`. The plugin is loaded by the host, so
+nothing needs to be copied into your project any more, and updating ALDC becomes one command
+instead of a toolkit refresh.
 
-1. Commit your work. Agree with the team: after the move, the 5.3.0 agents and `/al-*` skills
-   leave the project.
-2. Run **AL Collection: Open Project Manager** in a trusted workspace. The **ALDC edition** card
-   says whether the project uses the collection, the plugin, both or neither, and copies the
-   plugin's install commands.
-3. Choose **Preview the move**. It lists the plans and audits that go to `.claude/`, the two lines
-   that change in `aldc.yaml` (`plans.root` and `audits.root`), the unchanged toolkit files that go
-   and the edited ones that stay. A file that exists in both places with different content stops
-   the plan.
-4. Choose **Move**, then check **ALDC Visor** and `git status`.
-5. To keep it, run `/aldc:al-initialize` in the terminal host and read its warnings. Commit.
+One thing works differently. In 5.3.0 the conductor built a requirement in phases. The plugin cuts
+it into tickets. A specification you approved but have not built yet is ready for tickets as it
+is. A requirement half built in phases is better finished in 5.3.0, or you can cut what is left
+into tickets.
 
-**Undo the move** works only while nothing the move wrote has changed. After that, use version
-control. Do not run **Install Toolkit** or **Update Toolkit** on a moved project: it copies the
-5.3.0 files back. Without an installation receipt (a toolkit from before 5.0.0, or copied by hand),
-the move only moves plans and audits and updates `aldc.yaml`; remove the old files by hand.
+## The guided way: let the extension do it
 
-## Route B: by hand with Git
+The VS Code extension 5.4 can move the project for you, and show you everything before it does.
 
-1. Start from a clean working tree.
-2. Install the plugin on your host.
-3. Move plans and audits before the plugin writes anything:
+1. Commit your work and agree with your team. After the move, the 5.3.0 agents leave the project.
+2. Install the plugin in Claude Code or Copilot CLI and check that it loads
+   ([Your first requirement](first-steps.md) shows how). The move does not install it.
+3. In VS Code, open **AL Collection: Open Project Manager**. The **ALDC edition** card tells you
+   which edition the project uses and gives you the install commands.
+4. Choose **Preview the move**. Read it like a pull request: the plans and audits that go to
+   `.claude/`, the two lines that change in `aldc.yaml`, the toolkit files that go and the ones you
+   edited, which stay.
+5. Choose **Move**, then look at **ALDC Visor** and `git status`.
+6. Run `/aldc:al-initialize` in the terminal host, read what it tells you and commit.
 
-   ```bash
-   git mv .github/plans .claude/plans
-   git mv .github/audits .claude/audits   # if the folder exists
-   ```
+If the result is not what you expected, **Undo the move** puts everything back, as long as you
+have not edited the moved files yet. After that, your version control is the way back.
 
-4. Point `aldc.yaml` at them:
+## The hand-made way: Git and three edits
 
-   ```yaml
-   plans:
-     root: ".claude/plans"
-   audits:
-     root: ".claude/audits"
-   ```
+If you prefer to see every step in your own terms:
 
-5. Run `/aldc:al-initialize`. Since 6.0.15 it warns when `plans.root` does not match; since
-   6.0.14 it lists the 5.3.0 files left in `.github/` and any `AGENTS.md`.
-6. Remove the 5.3.0 files it lists with `git rm`, unless someone still uses them. Keep files your
-   team wrote.
-7. Open a new session, run `/aldc:al-initialize` again (no warnings), and commit the move as one
-   change.
+```bash
+git mv .github/plans .claude/plans
+git mv .github/audits .claude/audits   # if the folder exists
+```
 
-## Requirements in progress
+Tell the plugin where the plans now live, in `aldc.yaml`:
 
-- **Approved spec, not built:** `/aldc:tickets <req>`, then `/aldc:conduct <req>` or the factory.
-- **Half built in phases:** finish it with 5.3.0, or cut what is left with `/aldc:tickets <req>`.
-  The plugin does not read phase files.
-- **Architecture only:** go on with `/aldc:spec`.
+```yaml
+plans:
+  root: ".claude/plans"
+audits:
+  root: ".claude/audits"
+```
 
-## What you call now
+Then run `/aldc:al-initialize`. It looks at your project with fresh eyes and tells you what is
+left over from 5.3.0 in `.github/`. Remove those files with `git rm`, keep anything your team
+wrote itself, and commit the move as one change. The full checklist is in
+[Move a project from the 5.3.0 collection](../migrate-from-5.3.md).
 
-| You used (5.3.0) | You call (plugin) |
+## Same roles, new names
+
+| You used to call | Now you call |
 | --- | --- |
 | `@AL Architecture & Design Specialist` | `/aldc:architect` |
 | `@AL Spec Agent`, `/al-spec-create` | `/aldc:spec` |
@@ -97,5 +89,5 @@ the move only moves plans and audits and updates `aldc.yaml`; remove the old fil
 | `/al-build`, `/al-pr-prepare`, `/al-memory-create`, `/al-context-create`, `/al-initialize` | The same names under `/aldc:` |
 | `@AL Pre-Sales & Project Estimation Specialist`, the `/al-agent-*` workflows | The optional `aldc-extras` plugin |
 
-Why there are fewer agents, and where each one went: [Why the plugin, and why fewer agents](why-the-plugin.md).
-
+Why there are fewer agents, and why that is a good thing:
+[Why the plugin](why-the-plugin.md).

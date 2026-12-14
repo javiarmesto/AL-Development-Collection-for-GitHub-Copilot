@@ -2,77 +2,70 @@
 
 [English](why-the-factory.md) · [Aprende ALDC 6.0](index-es.md)
 
-El plugin ofrece dos formas de construir una especificación aprobada: los roles interactivos, en los
-que apruebas cada paso, y la fábrica desatendida (`factory.js`), que va de la especificación a una
-rama revisada sin nadie de por medio. Esta página explica qué añade la fábrica y cuándo conviene cada
-modo.
+En todo requisito llega un momento en que ya está todo pensado. El diseño está aprobado, la
+especificación dice con exactitud qué significa «terminado», y lo que queda es trabajo cuidadoso y
+repetitivo: investigar el código, construir cada ticket, integrar, compilar, revisar, corregir y
+volver a revisar. Para ese momento se hizo la fábrica.
 
-## Qué hace la fábrica que no hace el flujo interactivo
+## El taller y la fábrica
 
-**El orden y los límites viven fuera del modelo.** `factory.js` es un programa de Node sin
-dependencias. Decide el orden de los pasos y aplica un presupuesto total, un límite de tiempo y un
-número de reintentos por ticket (15 USD, 2 horas y 2 reintentos por defecto, en `crew.json`). Nunca
-llama a un modelo por sí mismo. En el flujo interactivo el Conductor, que es un modelo, sigue su
-contrato; en la fábrica lo hace un programa.
+En el **taller** te sientas junto a los agentes. El director de orquesta propone, tú apruebas y
+sigue. Ves cada paso según ocurre. Así se aprende ALDC, así se da forma a un diseño que todavía se
+mueve y así se trata un cambio que necesita tu mirada en cada curva.
 
-**Una sesión aislada por rol.** El investigador, el que corta los tickets, un implementador por
-ticket en su propio worktree, el integrador, los revisores, el validador, el redactor del informe y
-la retrospectiva se ejecutan cada uno en una sesión aparte del anfitrión: un `claude -p` en Claude
-Code, una sesión de Copilot CLI en Copilot CLI. Ningún rol ve la conversación de otro, solo los
-ficheros que deja.
+En la **fábrica** entregas una especificación aprobada y te vas. Los mismos agentes hacen el mismo
+trabajo, pero nadie te espera entre un paso y otro. Vuelves y encuentras una rama integrada y
+revisada, con el relato completo de cómo se llegó hasta ella.
 
-**Cada paso queda registrado.** `factory-run.json` recoge cada paso, su resultado y su coste. Cuando
-un límite o una comprobación detiene la ejecución, `blocked.md` explica por qué, y lanzar de nuevo el
-mismo comando la retoma desde los ficheros: nada de lo ya hecho se construye dos veces.
+Ninguno es mejor que el otro. Responden a momentos distintos del mismo requisito.
 
-**Comprobaciones deterministas entre los roles.** La compilación se prueba antes de lanzar ningún rol
-y después de cada integración. Los espacios de más se corrigen por código. Los skills de conocimiento
-y de revisión de BCQuality los llama la fábrica, no un rol. Los hallazgos menores de una revisión
-aprobada reciben una corrección y una revisión más; una corrección que no compila se aparta.
+## Qué hace que la fábrica sea de fiar
 
-**Una retrospectiva en cada ejecución.** Toda ejecución que haya lanzado un rol termina con
-`retro.md`: propuestas para reglas, skills y `crew.json`. La fábrica deshace cualquier cambio que la
-retrospectiva haga en un fichero; tú decides qué adoptar.
+Dejar que la IA trabaje sola solo tiene sentido si algo que no es el modelo la mantiene en su
+sitio. Esa es la idea central de la fábrica.
 
-## Qué comparten los dos modos
+**El orden y los límites no dependen del modelo.** Un pequeño programa decide qué rol se ejecuta a
+continuación y detiene la ejecución cuando llega al presupuesto, al límite de tiempo o al número de
+reintentos que tú hayas fijado. Ningún modelo puede convencerlo de saltárselos.
 
-Los mismos agentes, skills, reglas, hooks y ficheros de plan. El Conductor interactivo y
-`/aldc:review` llaman a los mismos pasos deterministas que la fábrica (`factory.js --step probe |
-knowledge | review | whitespace`). En los dos modos, la especificación, su aprobación y la revisión de
-la rama final siguen en manos de una persona.
+**Cada rol empieza de cero.** El investigador, los implementadores, los revisores y los demás
+trabajan cada uno en su propia sesión. Ninguno hereda las suposiciones de otro; solo comparten los
+ficheros que cada uno deja, y que tú también puedes leer.
 
-## Cuándo usar cada uno
+**No hay nada oculto.** Cada paso queda registrado con su resultado y su coste. Si la ejecución se
+detiene, deja escrito por qué, y al lanzar de nuevo el mismo comando continúa desde ahí, sin rehacer
+lo que ya estaba hecho.
 
-| Usa los roles interactivos cuando… | Usa la fábrica cuando… |
-| --- | --- |
-| El diseño o la especificación siguen abiertos | La especificación está aprobada y sus decisiones abiertas tienen un valor por defecto |
-| Quieres aprobar el corte, cada oleada y cada revisión | Quieres la rama revisada e integrada, y juzgar después el resultado |
-| El cambio es pequeño: `/aldc:develop` y después `/aldc:review` | El requisito tiene varios tickets que se pueden construir en paralelo |
-| Estás aprendiendo ALDC o el proyecto | Necesitas un registro de cada paso y su coste, y límites firmes |
-| Solo analizas: `/aldc:audit`, `/aldc:triage` | Quieres trabajar en cualquiera de los dos anfitriones con el mismo comando |
+**Aprende, pero lo que aprende lo decides tú.** Al final de cada ejecución, una retrospectiva
+propone mejoras a reglas, skills y ajustes. La fábrica nunca las aplica por su cuenta. Tú lees las
+propuestas y eliges.
 
-La fábrica no arranca sin `<req>.spec.md`, ni cuando la especificación tiene una decisión humana
-abierta sin valor por defecto. Debe ejecutarse en la copia de trabajo principal del proyecto.
+## Lo que siempre queda en tus manos
 
-## Lo que sigue haciendo una persona
+La fábrica solo arranca a partir de una especificación que tú has aprobado, y rechaza una que aún
+tenga una decisión abierta sin valor por defecto. Termina con una rama que revisas y fusionas tú.
+Por el camino te deja una lista breve de las áreas que una persona debería revisar a mano, para que
+sepas por dónde empezar a mirar.
 
-1. Aprueba la arquitectura y la especificación antes de la ejecución.
-2. Lee el informe final, la lista `signoff` (áreas de riesgo que revisar a mano cuando no se ha
-   ejecutado ninguna prueba) y `retro.md`.
-3. Revisa la rama `aldc/<req>` y la fusiona.
+Dicho de otro modo: la fábrica se ocupa del trabajo que hay entre tus decisiones. No se ocupa de
+las decisiones.
 
-Sin un comando de pruebas (`--test`, `ALDC_TEST_RUNNER` o `testing.runner` en `aldc.yaml`), las
-pruebas se compilan pero no se ejecutan, y el informe lo dice.
+## Cómo elegir en la práctica
 
-## Qué se ha medido
+Recurre al **taller** cuando el diseño siga abierto, cuando el cambio sea pequeño, cuando estés
+conociendo el proyecto o cuando solo quieras analizar con `/aldc:audit` o `/aldc:triage`.
 
-| Versión y anfitrión | Resultado |
-| --- | --- |
-| 6.0.0, Claude Code, un requisito | Tres ejecuciones de la especificación aprobada a la rama revisada, 8/8 comprobaciones cada una, 4,63–4,91 USD y 11,6–12,9 min por ejecución |
-| 6.0.11, Copilot CLI en Windows, modelos de GitHub, proyecto nuevo | Terminada: 656 s, 2,01 USD; un hallazgo menor corregido y segunda revisión aprobada |
-| 6.0.13, Copilot CLI en Windows, modelos de GitHub, proyecto nuevo | Terminada: 44 pasos, 880 s, 3,61 USD; la revisión por dominio cubrió cinco dominios |
+Recurre a la **fábrica** cuando la especificación esté aprobada y estable, el requisito se reparta
+en varios tickets que puedan construirse a la vez y te importe tener un registro completo de lo
+hecho.
 
-Sigue abierto: el disparador por etiqueta de incidencia en GitHub (vista previa, nunca ejecutado en
-GitHub), una ejecución de la fábrica con pruebas ejecutadas y la revisión certificada de BCQuality
-desde Copilot CLI. Fuentes: el [registro de cambios](../CHANGELOG.md) y la
-[guía del plugin](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/claude-plugin/README.md#unattended-factory).
+Muchos equipos usarán los dos sobre el mismo requisito: el taller para la arquitectura y la
+especificación, la fábrica para la construcción. En Claude Code y en Copilot CLI el comando es el
+mismo; solo cambia `--host`.
+
+```bash
+node <carpeta del plugin>/tools/factory/factory.js <req> --project . --host claude
+node <carpeta del plugin>/tools/factory/factory.js <req> --project . --host copilot
+```
+
+Para ver el viaje completo sobre un ejemplo, vuelve a [Tu primer requisito](first-steps-es.md).

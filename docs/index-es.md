@@ -34,11 +34,11 @@ hide:
 
 <div class="grid cards" markdown="1">
 
--   **Aprende ALDC 6.0 · Empieza con el plugin o pásate a él**
+-   **Aprende ALDC 6.0 · Las personas deciden, los agentes trabajan, la evidencia lo demuestra**
 
     ---
 
-    Un recorrido guiado para quien llega nuevo a ALDC y para quien usa la 5.3.0: [primeros pasos](learn/first-steps-es.md) en Claude Code y Copilot CLI, por roles o con la fábrica; [de Copilot Chat al plugin](learn/from-copilot-chat-es.md); [por qué el plugin y por qué menos agentes](learn/why-the-plugin-es.md); [por qué la fábrica](learn/why-the-factory-es.md). Empieza en [Aprende ALDC 6.0](learn/index-es.md).
+    Un recorrido guiado para quien llega nuevo a ALDC y para los equipos que siguen en la 5.3.0. Sigue [tu primer requisito](learn/first-steps-es.md) desde una frase hasta una rama revisada, en Claude Code o en Copilot CLI, en el taller o en la fábrica. Después, lee [pasar desde Copilot Chat](learn/from-copilot-chat-es.md), [por qué el plugin](learn/why-the-plugin-es.md) y [por qué la fábrica](learn/why-the-factory-es.md). Empieza en [Aprende ALDC 6.0](learn/index-es.md).
 
 -   **Extensión 5.4.x · Sigue el trabajo del plugin en VS Code**
 

@@ -1,45 +1,61 @@
-# Por qué el plugin y por qué menos agentes
+# Por qué el plugin
 
 [English](why-the-plugin.md) · [Aprende ALDC 6.0](index-es.md)
 
-## Por qué el trabajo nuevo está en el plugin
+Toda herramienta se apoya en el terreno que pisa. Para ALDC 5.x ese terreno era VS Code Copilot
+Chat, y empezó a moverse.
 
-La colección para VS Code Copilot Chat está congelada en la 5.3.0 desde el 12 de diciembre de 2026 y
-solo recibe correcciones de errores y de seguridad. El trabajo nuevo va al plugin `aldc`. El
-repositorio da estas razones.
+## El terreno se movió
 
-**VS Code retira el entorno del que depende la colección.** VS Code dejó obsoleto su harness de
-agentes Local en la 1.146 y prevé eliminarlo en febrero de 2027. Los traspasos entre agentes de la
-colección solo funcionan en ese harness. Sus flujos ya pasaron a skills en la 5.3.0 por la misma
-razón: el harness de Copilot no carga ficheros de prompt.
+La colección se diseñó en torno a los traspasos: el arquitecto pasa el trabajo al agente de
+especificación, este al director de orquesta, con un botón entre uno y otro. Esos traspasos
+funcionan en un harness de agentes que VS Code dejó obsoleto en la versión 1.146 y prevé retirar en
+febrero de 2027. Podríamos haber reconstruido el mismo flujo sobre lo que venga después, y volver a
+reconstruirlo más tarde.
 
-**Un plugin, dos anfitriones.** El mismo plugin `aldc` funciona en Claude Code y en GitHub Copilot
-CLI, con los mismos ficheros en `.claude/plans/`. Una especificación aprobada en un anfitrión se
-puede construir en el otro.
+En lugar de eso, el trabajo nuevo fue a un sitio donde el método se sostiene por sí mismo: un plugin
+que el anfitrión carga tal cual. Hoy lo cargan dos anfitriones, Claude Code y GitHub Copilot CLI, y
+los dos leen los mismos planes de tu repositorio. La colección 5.3.0 sigue ahí, recibe correcciones
+y continúa siendo la edición para VS Code Copilot Chat.
 
-**Las comprobaciones las hace el código, no la buena voluntad.** El plugin trae lo que la colección
-no podía:
+## De las buenas intenciones a lo que se cumple
 
-- Hooks al iniciar la sesión, al usar herramientas, al arrancar un subagente y al terminar. En modo
-  `pre-approved`, el hook de cierre bloquea un informe final que la evidencia no respalda: una
-  compilación en rojo o desfasada, pruebas dadas por buenas sin ejecutor de pruebas, tablas sin
-  tabledata en un permission set.
-- Tickets con rangos de ID separados, construidos en paralelo en worktrees de git y fusionados por
-  un script determinista que rechaza cualquier objeto fuera del rango del ticket.
-- BCQuality llamado por fases: preguntas de conocimiento antes del corte y una revisión por dominio
-  antes de la revisión final, con seguridad y privacidad primero.
-- Los espacios de más se detectan y se corrigen por código, sin modelo.
-- La fábrica desatendida ([Por qué la fábrica](why-the-factory-es.md)).
+En un chat, una regla es una petición. Le pides al modelo que compile antes de informar, que no se
+salga del rango de objetos de cada cambio, que nunca diga que las pruebas pasaron si no se
+ejecutó ninguna. Casi siempre lo hace. «Casi siempre» no basta para código que registra pedidos de
+venta.
 
-**VS Code.** La colección sigue siendo la edición para VS Code Copilot Chat, y la extensión 5.4.x
-permite seguir allí los proyectos del plugin.
+Un plugin puede hacer algo más que pedir. Puede comprobar:
 
-## De 13 agentes a 10
+- No se acepta un informe final con la compilación en rojo o que presume de pruebas que no se
+  ejecutaron.
+- Los tickets los fusiona un script que rechaza cualquier objeto fuera del rango del ticket.
+- Las buenas prácticas de Business Central se consultan antes de repartir el trabajo y otra vez
+  antes de la revisión final, empezando por la seguridad y la privacidad.
+- Los pequeños descuidos de estilo en las líneas cambiadas se corrigen por código, sin otra vuelta
+  con un modelo.
 
-La colección trae 13 agentes en `agents/`. El plugin trae 8 en `claude-plugin/agents/` y 2 en el
-opcional `claude-plugin-extras/agents/`. Los dos recuentos se han comprobado contra los ficheros.
+Nada de esto sustituye tu criterio. Significa que lo dedicas al diseño y al negocio, no a cazar lo
+que un programa puede cazar.
 
-| Colección (5.3.0) | Grupo | Plugin (6.0.16) |
+## Menos agentes, cada uno con una sola tarea
+
+La colección tenía 13 agentes. El plugin tiene 10: ocho en el núcleo y dos en el opcional
+`aldc-extras`. No se ha perdido ningún papel. Lo que cambia es que cada tarea tiene ahora un único
+responsable.
+
+En la 5.3.0 había dos agentes que escribían AL a partir de una especificación (el desarrollador
+directo y el subagente de implementación del director de orquesta) y tres que revisaban código (el
+revisor de fase, el revisor del desarrollador y Dredd). Hacían el mismo trabajo en situaciones
+distintas, con reglas copiadas de uno a otro. En el plugin hay un implementador con dos modos y un
+revisor con cuatro ámbitos. Cada regla vive en un solo sitio. El revisor no recibe nunca una
+herramienta de escritura, en ningún ámbito, para que una revisión independiente siga siéndolo.
+
+El subagente de planificación pasó a llamarse `al-researcher`, porque lo que hace es investigar. La
+preventa y la construcción de agentes, que no intervienen en la construcción de un requisito, se
+trasladaron a `aldc-extras`, y el núcleo se mantiene centrado.
+
+| Colección 5.3.0 | Grupo | Plugin 6.0 |
 | --- | --- | --- |
 | `al-architect` | Principal | `al-architect` |
 | `al-spec-agent` | Principal | `al-spec-agent` |
@@ -55,33 +71,14 @@ opcional `claude-plugin-extras/agents/`. Los dos recuentos se han comprobado con
 | `al-knowledge-consultant` | Subagente | `al-knowledge-consultant` |
 | `al-agent-builder` | Extensión | `al-agent-builder` en `aldc-extras` |
 
-Cinco principales, tres bajo demanda, cuatro subagentes y una extensión suman 13. En el plugin, esos
-13 nombres quedan en 10 agentes sin perder ningún papel. `al-reviewer` ganó además un cuarto ámbito,
-`validate`, que contrasta el trabajo entregado con la petición original (6.0.0).
+El revisor aprendió además algo nuevo: un ámbito `validate` que contrasta el trabajo entregado con
+la petición original, no solo con la especificación. Una especificación puede cumplirse al pie de
+la letra y, aun así, no dar al negocio lo que pidió; aquí es donde se detecta.
 
-## Por qué menos agentes
+## Lo que no ha cambiado
 
-El cambio llegó con el plugin 5.4.0, descrito como «podar antes de la fábrica», y se completó en la
-6.0.0.
+El método. Sigues aprobando el diseño y la especificación antes de que se escriba código. Los
+agentes siguen trabajando bajo contrato. Las revisiones siguen citando sus fuentes. El plugin es
+una casa mejor para la misma forma de trabajar.
 
-- **Un contrato por tarea.** El desarrollador directo y el subagente de implementación escribían AL
-  a partir de una especificación; tres agentes revisaban código en solo lectura (el subagente de
-  revisión, el revisor del desarrollador y Dredd). Cada pareja o trío pasó a ser un solo agente con
-  un modo o ámbito explícito, de modo que una regla se cambia en un único sitio. `al-reviewer` no
-  tiene herramienta de escritura ni de consola en ningún ámbito.
-- **Un nombre que dice lo que hace.** El subagente de planificación investiga; no planifica. Ahora
-  se llama `al-researcher`.
-- **Un núcleo más pequeño.** La preventa y la construcción de agentes no intervienen en la
-  construcción de un requisito. Pasaron a `aldc-extras`, que solo instalas si lo necesitas.
-- **Lo que no cuenta como agente.** La regla `al-agent-toolkit` sigue en el plugin principal, porque
-  el implementador y el revisor la aplican a cualquier app que extienda `Agent Metadata Provider`.
-
-Los seis nombres antiguos vivieron como alias en la 5.4.x y se eliminaron en la 6.0.0. Quien lance un
-nombre antiguo recibe «agent not found». Los valores `skill.id` de los informes (`al-review-subagent`,
-`al-developer-reviewer`, `dredd`) no cambian: identifican formatos de informe, no agentes.
-
-## Una nota sobre los recuentos de la colección
-
-El `CLAUDE.md` de la raíz del repositorio describe la colección como «5 core + 3 on-demand +
-4 subagents + 1 extension», lo que coincide con `agents/`. Su bloque de estructura del proyecto dice
-«3 subagents»; los ficheros muestran cuatro.
+Lo siguiente: [Por qué la fábrica](why-the-factory-es.md).

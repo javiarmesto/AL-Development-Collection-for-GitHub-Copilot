@@ -2,75 +2,68 @@
 
 [Español](why-the-factory-es.md) · [Learn ALDC 6.0](index.md)
 
-The plugin offers two ways to build an approved specification: the interactive roles, where you
-approve each step, and the unattended factory (`factory.js`), which goes from the spec to a
-reviewed branch with no person in between. This page says what the factory adds and when to use
-each.
+There is a moment in every requirement when the thinking is done. The design is approved, the
+specification says exactly what "done" means, and what is left is careful, repetitive work:
+research the code, build each ticket, integrate, compile, review, correct, review again. That is
+the moment the factory was made for.
 
-## What the factory does that the interactive flow does not
+## The workshop and the factory
 
-**Order and limits live outside the model.** `factory.js` is a Node runner with no dependencies.
-It decides the order of the steps and enforces a total budget, a time limit and a number of
-retries per ticket (15 USD, 2 hours and 2 retries by default, in `crew.json`). It never calls a
-model itself. In the interactive flow the Conductor, a model, follows its contract; in the factory
-a program does.
+In the **workshop**, you sit beside the agents. The conductor proposes, you approve, it continues.
+You see every step as it happens. That is how you learn ALDC, how you shape a design that is still
+moving, and how you handle a change that needs your eye at each turn.
 
-**One isolated session per role.** Researcher, ticket cutter, one implementer per ticket in its
-own worktree, integrator, reviewers, validator, reporter and retro each run as a separate session
-of the host: one `claude -p` on Claude Code, one Copilot CLI session on Copilot CLI. No role sees
-another role's conversation, only the files it leaves.
+In the **factory**, you hand over an approved specification and walk away. The same agents do the
+same work, but nobody waits for you between steps. You come back to an integrated, reviewed branch
+and a full account of how it got there.
 
-**Every step is on record.** `factory-run.json` lists each step, its result and its cost. When a
-cap or a check stops the run, `blocked.md` says why, and running the same command again resumes
-from the files: nothing already done is built twice.
+Neither is better. They answer different moments of the same requirement.
 
-**Deterministic checks between the roles.** The build is tried before any role runs and after
-each integration. Stray whitespace is fixed by code. BCQuality's knowledge and review skills are
-called by the runner, not left to a role. Minor findings of an approved review get one correction
-and one more review; a correction that does not build is set aside.
+## What makes the factory trustworthy
 
-**A retro on every run.** Each run that launched a role ends with `retro.md`: proposals for rules,
-skills and `crew.json`. The runner puts back any file the retro changed; you decide what to adopt.
+Letting AI work unattended only makes sense if something other than the model keeps it honest.
+That is the core idea of the factory.
 
-## What both modes share
+**The order and the limits are not up to the model.** A small program decides which role runs next
+and stops the run when it reaches the budget, the time limit or the number of retries you set. A
+model cannot talk its way past them.
 
-The same agents, skills, rules, hooks and plan files. The interactive Conductor and `/aldc:review`
-call the same deterministic steps as the factory (`factory.js --step probe | knowledge | review |
-whitespace`). The specification, its approval and the review of the final branch stay with a
-person in both.
+**Each role starts clean.** The researcher, the implementers, the reviewers and the others each run
+in their own session. No role inherits another's assumptions; they share only the files each one
+leaves behind, which you can read too.
 
-## When to use each
+**Nothing is hidden.** Every step is recorded with its result and its cost. If the run stops, it
+writes down why, and running the same command again continues from there, without redoing what is
+already done.
 
-| Use the interactive roles when… | Use the factory when… |
-| --- | --- |
-| The design or the spec is still open | The spec is approved and its open decisions have a default |
-| You want to approve the cut, each wave and each review | You want the branch reviewed and integrated, then judge the result |
-| The change is small: `/aldc:develop` then `/aldc:review` | The requirement has several tickets that can be built in parallel |
-| You are learning ALDC or the project | You need a record of every step and its cost, and hard limits |
-| You only analyse: `/aldc:audit`, `/aldc:triage` | You want to run on either host with the same command |
+**It learns, but you decide what it learns.** At the end of every run, a retrospective proposes
+improvements to rules, skills and settings. The factory never applies them on its own. You read the
+proposals and choose.
 
-The factory refuses to start without `<req>.spec.md`, or when the spec has an open human decision
-with no default. It must run in the project's main checkout.
+## What always stays with you
 
-## What a person still does
+The factory starts only from a specification you approved, and refuses one that still has an open
+decision without a default. It ends with a branch you review and merge. In between, it hands you a
+short list of the areas a person should check by hand, so you know where to look first.
 
-1. Approves the architecture and the specification before the run.
-2. Reads the final report, the `signoff` list (risk areas to check by hand when no test ran) and
-   `retro.md`.
-3. Reviews the branch `aldc/<req>` and merges it.
+In other words, the factory takes over the work between your decisions. It does not take over the
+decisions.
 
-Without a test command (`--test`, `ALDC_TEST_RUNNER` or `testing.runner` in `aldc.yaml`), tests
-are compiled but not run, and the report says so.
+## Choosing, in practice
 
-## What has been measured
+Reach for the **workshop** when the design is still open, when the change is small, when you are
+learning the project, or when you only want to analyse with `/aldc:audit` or `/aldc:triage`.
 
-| Version and host | Result |
-| --- | --- |
-| 6.0.0, Claude Code, one requirement | Three runs from the approved spec to the reviewed branch, 8/8 checks each, 4.63–4.91 USD and 11.6–12.9 min per run |
-| 6.0.11, Copilot CLI on Windows, GitHub's models, new project | Finished: 656 s, 2.01 USD; one minor finding corrected, second review approved |
-| 6.0.13, Copilot CLI on Windows, GitHub's models, new project | Finished: 44 steps, 880 s, 3.61 USD; review by domain ran five domains |
+Reach for the **factory** when the spec is approved and stable, the requirement splits into several
+tickets that can be built side by side, and you value a complete record of what was done.
 
-Still open: the GitHub issue-label trigger (a preview, never run on GitHub), a factory run with
-executed tests, and the certified BCQuality review from Copilot CLI. Sources: the
-[changelog](../CHANGELOG.md) and the
-[plugin guide](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/claude-plugin/README.md#unattended-factory).
+Many teams will use both on the same requirement: the workshop for the architecture and the spec,
+the factory for the build. On Claude Code and on Copilot CLI the command is the same; only
+`--host` changes.
+
+```bash
+node <plugin folder>/tools/factory/factory.js <req> --project . --host claude
+node <plugin folder>/tools/factory/factory.js <req> --project . --host copilot
+```
+
+To see the whole journey on one example, go back to [Your first requirement](first-steps.md).

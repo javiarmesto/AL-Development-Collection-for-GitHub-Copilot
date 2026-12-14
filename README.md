@@ -94,9 +94,9 @@ Updating one edition never updates the other. See [installation and recovery](do
    technical specification for your review before any code is written.
 
 New to ALDC, or moving from the 5.3.0 collection? [Learn ALDC 6.0](docs/learn/index.md)
-([en castellano](docs/learn/index-es.md)) walks through the first steps on both hosts and in both
-modes, the move from Copilot Chat, why new work moved to the plugin, where each of the 13 agents
-went, and when to use the factory.
+([en castellano](docs/learn/index-es.md)) follows one requirement from a sentence to a reviewed branch, on
+both hosts and in both ways of working, then explains the move from Copilot Chat, why new work
+moved to the plugin and when to let the factory build.
 
 [Installation guide](https://javiarmesto.github.io/ALDC-AL-Development-Collection/start/) ·
 [Guía en castellano](https://javiarmesto.github.io/ALDC-AL-Development-Collection/start-es/) ·

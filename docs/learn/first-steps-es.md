@@ -1,30 +1,24 @@
-# Primeros pasos con el plugin
+# Tu primer requisito
 
 [English](first-steps.md) · [Aprende ALDC 6.0](index-es.md)
 
-Esta página te lleva desde cero hasta un primer requisito con el plugin `aldc` 6.0.16, en Claude
-Code o en GitHub Copilot CLI, en modo interactivo y con la fábrica.
+La mejor forma de entender ALDC es verlo trabajar sobre algo concreto. En esta página llevamos un
+requisito desde una frase hasta una rama revisada:
 
-## Antes de empezar
+> *Ventas pide que no se pueda lanzar un pedido de venta si el cliente supera su límite de crédito,
+> salvo que lo apruebe un responsable.*
 
-ALDC aporta el método, los agentes y las comprobaciones. No aporta Business Central ni las
-herramientas de AL. Necesitas:
+Parece poca cosa. Toca el registro estándar, los datos del cliente, los permisos y la pantalla del
+usuario. Justo el tipo de cambio en el que una respuesta rápida de un modelo puede fallar sin que
+nadie lo note.
 
-- Un proyecto AL con `app.json` y sus símbolos en `.alpackages`, y un sandbox de Business Central
-  para todo lo que publiques o pruebes.
-- Node.js 20+ y Git en el `PATH`.
-- Un compilador de AL: `alc.exe` de la extensión AL Language (Windows) o la herramienta `al` de
-  dotnet.
-- Claude Code 2.1.278 o posterior, o GitHub Copilot CLI (el repositorio recoge ejecuciones con la
-  1.0.124 y la 1.0.125).
-- Python 3.9+ solo si quieres Doctor.
+## Prepara el terreno
 
-## 1. Instala el plugin
+ALDC aporta el método y los agentes. Tu proyecto aporta el resto: un proyecto AL con `app.json` y
+sus símbolos, un sandbox de Business Central, Node.js 20+, Git y un compilador de AL. Después,
+instala el plugin en el anfitrión que uses.
 
-El plugin depende de otros dos: **aldc-verify** (compilación y analizadores) y **bcquality**
-(el conocimiento BCQuality de Microsoft).
-
-**Claude Code** instala las dependencias por ti. Añade antes el marketplace de BCQuality:
+En **Claude Code**:
 
 ```bash
 claude plugin marketplace add microsoft/BCQuality
@@ -32,9 +26,7 @@ claude plugin marketplace add javiarmesto/ALDC-AL-Development-Collection
 claude plugin install aldc@aldc-marketplace
 ```
 
-Reinicia Claude Code. `/plugin` muestra `aldc` 6.0.16.
-
-**GitHub Copilot CLI** no instala las dependencias de un plugin, así que instala los tres:
+En **GitHub Copilot CLI**, que no instala las dependencias por su cuenta:
 
 ```bash
 copilot plugin install javiarmesto/ALDC-AL-Development-Collection:claude-plugin
@@ -43,96 +35,102 @@ copilot plugin marketplace add microsoft/BCQuality
 copilot plugin install bcquality@bcquality
 ```
 
-`copilot plugin list` muestra `aldc`, `aldc-verify` y `bcquality`. En una misma sesión instala
-`aldc` y no `aldc-cli` (los roles de la 5.3.0 para Copilot CLI).
+Abre el anfitrión en la carpeta del proyecto y ejecuta `/aldc:al-initialize`. Antes de escribir
+nada te enseña lo que va a escribir: las reglas de AL que seguirán tus agentes, una memoria del
+proyecto y un pequeño bloque en `CLAUDE.md`. Nunca borra nada. A partir de aquí, cada requisito
+vive en su propia carpeta dentro de `.claude/plans/`, de modo que cualquier sesión, en cualquiera
+de los dos anfitriones, puede retomar lo que dejó otra.
 
-La estimación de preventa y la construcción de agentes de Business Central están en el plugin
-opcional `aldc-extras`: `/plugin install aldc-extras@aldc-marketplace` en Claude Code.
+## Primer paso: entender antes de construir
 
-## 2. Inicializa el proyecto
-
-Abre el anfitrión en la carpeta del proyecto AL y ejecuta, en cualquiera de los dos:
+Empieza por el arquitecto.
 
 ```
-/aldc:al-initialize
+/aldc:architect
 ```
 
-Primero enseña una vista previa. Después copia nueve reglas de AL por ruta a `.claude/rules/`, crea
-`.claude/plans/memory.md` y añade un bloque gestionado al `CLAUDE.md` del proyecto. Nunca borra
-nada. Lee sus avisos (`warnings`): señalan ficheros de instrucciones que otro anfitrión también
-cargaría y un `plans.root` que no apunta a `.claude/plans`.
+Pega el requisito. El arquitecto no escribe código. Se pregunta qué hace ya Business Central: hay
+un control de límite de crédito estándar, hay eventos al lanzar un pedido a los que suscribirse,
+hay patrones de aprobación. Propone un diseño que los amplía en lugar de pelearse con ellos y lo
+deja en `credit-check.architecture.md`.
 
-Escribe `/aldc:` para ver los comandos. En Claude Code deberías ver 8 agentes, 8 skills de entrada,
-5 skills de flujo y 12 skills de conocimiento. La instalación demuestra que el plugin carga; no
-demuestra que el proyecto compile ni que Business Central esté accesible.
+Es el primer momento que te pertenece. Léelo. Discútelo. Apruébalo solo cuando sea el diseño que
+defenderías.
 
-## 3. Modo interactivo: un rol cada vez
+## Segundo paso: convertir el diseño en un compromiso
 
-Tú llevas el trabajo y apruebas cada paso. Por defecto, las puertas se detienen y te preguntan
-(modo `human`).
+```
+/aldc:spec
+```
 
-| Paso | Comando | Lo que apruebas |
-| --- | --- | --- |
-| Diseño (complejidad media o alta) | `/aldc:architect` | `<req>.architecture.md` |
-| Especificación | `/aldc:spec` | `<req>.spec.md`, con criterios de aceptación y puntos del requisito |
-| Corte en tickets | `/aldc:tickets <req>` | Los tickets, comprobados por `tickets.js` (sin ciclos, rangos de ID separados, todos los criterios cubiertos) |
-| Construcción | `/aldc:conduct <req>` | Investigación, oleadas de tickets en worktrees de git, integración y revisión final |
+La especificación es donde lo difuso se vuelve comprobable. «No se puede lanzar» pasa a ser una
+serie de criterios de aceptación que se pueden verificar uno a uno: qué error ve el usuario, quién
+cuenta como responsable, qué pasa con los pedidos ya lanzados. Cada cosa que pidió el solicitante
+queda enlazada con los criterios que la demuestran, para que nada de lo que pidió el negocio se
+pierda por el camino.
 
-Para un cambio pequeño, sáltate la cadena: `/aldc:develop` implementa y compila, y `/aldc:review`
-revisa el incremento en un contexto independiente antes de que lo aceptes.
+Aprueba la especificación y habrás asumido un compromiso que el resto del proceso tiene que cumplir.
 
-Dos roles nunca tocan el código: `/aldc:audit` (auditoría estática contra BCQuality) y
-`/aldc:triage` (de un síntoma a un diagnóstico y una propuesta de arreglo mínimo).
+## Tercer paso: repartir el trabajo
 
-Todo se escribe en `.claude/plans/<req>/`. Una sesión nueva retoma el trabajo desde esos ficheros.
+```
+/aldc:tickets credit-check
+```
 
-**En Copilot CLI** los comandos son los mismos. El Conductor interactivo, `/aldc:review` y
-`/aldc:develop` llaman a los mismos `factory.js --step` que la fábrica y, desde la 6.0.13,
-encuentran solos su anfitrión y la carpeta del plugin.
+La especificación aprobada se reparte en tickets pequeños y completos: uno para el control al
+lanzar, otro para la aprobación del responsable, otro para los permisos. Cada ticket recibe su
+propio rango de identificadores de objeto, y una comprobación confirma que todos los criterios
+están cubiertos y que ningún ticket pisa a otro. Así, los tickets independientes se pueden
+construir a la vez.
 
-## 4. Modo fábrica: de una especificación aprobada a una rama revisada
+## Cuarto paso: construir, en el taller o en la fábrica
 
-Con la especificación aprobada, la fábrica puede construirla sin nadie de por medio. Necesita git y
-debe ejecutarse en la copia de trabajo principal del proyecto.
+**En el taller**, el director de orquesta guía la construcción y se detiene contigo en cada punto de
+control:
 
-**Claude Code:**
+```
+/aldc:conduct credit-check
+```
+
+Investiga el código, construye los tickets en paralelo, cada uno en su propia copia del
+repositorio, los integra, compila y lanza una revisión independiente contra tu especificación y
+contra las buenas prácticas de Business Central. Ves cada resultado y apruebas el paso siguiente.
+
+**En la fábrica**, entregas la especificación aprobada y la dejas trabajar:
 
 ```bash
-node <carpeta del plugin>/tools/factory/factory.js <req> --project . --host claude --verify "<comando de compilación>"
+node <carpeta del plugin>/tools/factory/factory.js credit-check --project . --host claude
 ```
 
-**Copilot CLI:**
+En Copilot CLI, usa `--host copilot`. La fábrica ejecuta los mismos roles, uno tras otro, dentro de
+un presupuesto, un límite de tiempo y un número de reintentos. Si algo la detiene, deja escrito el
+motivo en `blocked.md`; vuelve a lanzar el mismo comando y seguirá desde donde se quedó.
 
-```bash
-node <carpeta del plugin>/tools/factory/factory.js <req> --project . --host copilot
+En los dos casos terminas con la rama `aldc/credit-check` y un informe final. El informe incluye
+una lista breve de las áreas que una persona debería revisar a mano. La última decisión, fusionar,
+es tuya.
+
+## Cuando el cambio es pequeño
+
+No todos los cambios necesitan el viaje completo. Para corregir un texto o añadir un campo:
+
+```
+/aldc:develop
+/aldc:review
 ```
 
-`<carpeta del plugin>` es la carpeta `claude-plugin/` de un clon o la copia instalada del plugin (en
-Copilot CLI, dentro de `installed-plugins/_direct/`). Sin `--verify`, la fábrica compila con
-`aldc-verify` si lo encuentra junto al plugin. El comando de compilación se prueba una vez antes de
-lanzar ningún rol.
+El primero implementa y compila; el segundo revisa el cambio en un contexto aparte, como lo haría
+un compañero, antes de que lo des por bueno. Cuando solo quieres mirar, `/aldc:audit` revisa código
+existente y `/aldc:triage` va de un síntoma a un diagnóstico. Ninguno de los dos toca el código.
 
-Lo que obtienes, todo en `.claude/plans/<req>/` y en la rama `aldc/<req>`:
+## Lo que acabas de aprender
 
-- `factory-run.json`: cada paso, su resultado y su coste.
-- `blocked.md` cuando un límite (presupuesto, tiempo, reintentos) o una comprobación detiene la
-  ejecución. Vuelve a lanzar el mismo comando para retomarla desde los ficheros.
-- El informe final con una lista `signoff`: las áreas de riesgo que una persona debe revisar cuando
-  no se ha ejecutado ninguna prueba.
-- `retro.md`: propuestas para reglas, skills y `crew.json`. La fábrica nunca las aplica.
+No has escrito AL y en ningún momento te has quedado fuera. Aprobaste un diseño, una especificación
+y un reparto. Los agentes hicieron la investigación, el código y las revisiones. Los ficheros de
+`.claude/plans/` cuentan la historia completa a quien la pida más adelante, incluido tú dentro de
+seis meses.
 
-Los límites por defecto son 15 USD, 2 horas y 2 reintentos por ticket (`crew.json`, o `--budget`,
-`--hours`, `--parallel`). El código de salida 0 indica terminado; 1, bloqueado; 3, fallo de una
-herramienta. Las pruebas solo se ejecutan si das `--test` o configuras un ejecutor de pruebas; si
-no, se compilan y el informe dice que no se ejecutaron.
-
-La rama la revisas y la fusionas tú. El disparador por etiqueta de incidencia en GitHub es una vista
-previa que aún no se ha ejecutado en GitHub.
-
-## 5. Si trabajas con los dos anfitriones
-
-Los dos leen los mismos `.claude/plans/` y `.claude/rules/`. Una especificación aprobada en uno se
-puede construir en el otro. Usa la misma versión del plugin en ambos, guarda tus reglas en
-`CLAUDE.md` y `.claude/rules/` y no lances nunca un mismo requisito en los dos a la vez. El detalle
-y la tabla medida de ficheros de instrucciones: [Using both hosts in one repository](../two-hosts.md).
-
+Lo siguiente: si tu equipo ya trabaja con ALDC en VS Code, lee
+[Pasar desde Copilot Chat](from-copilot-chat-es.md). Si quieres saber cuándo elegir la fábrica, lee
+[Por qué la fábrica](why-the-factory-es.md). Si trabajas con los dos anfitriones, lee
+[Using both hosts in one repository](../two-hosts.md).

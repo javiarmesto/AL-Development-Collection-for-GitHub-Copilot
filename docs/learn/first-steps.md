@@ -1,29 +1,23 @@
-# First steps with the plugin
+# Your first requirement
 
 [Español](first-steps-es.md) · [Learn ALDC 6.0](index.md)
 
-This page takes you from nothing to a first requirement with the `aldc` plugin 6.0.16, on
-Claude Code or on GitHub Copilot CLI, in interactive mode and with the factory.
+The best way to understand ALDC is to watch it work on something concrete. On this page we take
+one requirement from a sentence to a reviewed branch:
 
-## Before you start
+> *Sales asks that a sales order cannot be released when the customer is over their credit limit,
+> unless a manager approves it.*
 
-ALDC brings the method, the agents and the checks. It does not bring Business Central or the
-AL toolchain. You need:
+It sounds small. It touches standard posting, customer data, permissions and the user's screen.
+That is exactly the kind of change where a fast answer from an AI model can go wrong quietly.
 
-- An AL project with `app.json` and its symbols in `.alpackages`, and a Business Central
-  sandbox for anything you publish or test.
-- Node.js 20+ and Git on `PATH`.
-- An AL compiler: `alc.exe` from the AL Language extension (Windows) or the `al` dotnet tool.
-- Claude Code 2.1.278 or later, or GitHub Copilot CLI (the repository records runs with 1.0.124
-  and 1.0.125).
-- Python 3.9+ only if you want Doctor.
+## Get ready
 
-## 1. Install the plugin
+ALDC brings the method and the agents. Your project brings the rest: an AL project with `app.json`
+and its symbols, a Business Central sandbox, Node.js 20+, Git and an AL compiler. Then install
+the plugin in the host you use.
 
-The plugin depends on two others: **aldc-verify** (compile and analyzer checks) and
-**bcquality** (Microsoft's BCQuality knowledge).
-
-**Claude Code** installs the dependencies for you. Add BCQuality's marketplace first:
+On **Claude Code**:
 
 ```bash
 claude plugin marketplace add microsoft/BCQuality
@@ -31,9 +25,7 @@ claude plugin marketplace add javiarmesto/ALDC-AL-Development-Collection
 claude plugin install aldc@aldc-marketplace
 ```
 
-Restart Claude Code. `/plugin` shows `aldc` 6.0.16.
-
-**GitHub Copilot CLI** does not install a plugin's dependencies, so install the three:
+On **GitHub Copilot CLI**, which does not install dependencies by itself:
 
 ```bash
 copilot plugin install javiarmesto/ALDC-AL-Development-Collection:claude-plugin
@@ -42,94 +34,96 @@ copilot plugin marketplace add microsoft/BCQuality
 copilot plugin install bcquality@bcquality
 ```
 
-`copilot plugin list` shows `aldc`, `aldc-verify` and `bcquality`. Install `aldc`, not `aldc-cli`
-(the 5.3.0 roles for Copilot CLI) in the same session.
+Open the host in your project folder and run `/aldc:al-initialize`. It shows you what it will
+write before it writes it: the AL rules your agents will follow, a project memory and a short
+block in `CLAUDE.md`. It never deletes anything. From now on, every requirement lives in its own
+folder under `.claude/plans/`, so any session, on either host, can pick up where another left off.
 
-Pre-sales estimation and Business Central agent building are in the optional `aldc-extras`
-plugin: `/plugin install aldc-extras@aldc-marketplace` on Claude Code.
+## Step one: understand before you build
 
-## 2. Initialize the project
-
-Open the host in the AL project folder and run, on either host:
+Start with the architect.
 
 ```
-/aldc:al-initialize
+/aldc:architect
 ```
 
-It shows a preview first. Then it copies nine path-scoped AL rules to `.claude/rules/`, seeds
-`.claude/plans/memory.md` and adds a managed block to the project's `CLAUDE.md`. It never
-deletes anything. Read its `warnings`: they list instruction files another host would also load,
-and a `plans.root` that does not point at `.claude/plans`.
+Paste the requirement. The architect does not write code. It asks what Business Central already
+does: there is a standard credit limit check, there are release events you can subscribe to,
+there are approval patterns. It proposes a design that extends them instead of fighting them, and
+writes it to `credit-check.architecture.md`.
 
-Type `/aldc:` to see the commands. On Claude Code you should see 8 agents, 8 entry skills,
-5 workflow skills and 12 knowledge skills. Installation proves that the plugin loads; it does
-not prove that your project compiles or that Business Central is reachable.
+This is the first moment that belongs to you. Read it. Push back. Approve it only when it is the
+design you would defend.
 
-## 3. Interactive mode: one role at a time
+## Step two: turn the design into a promise
 
-You drive the work and approve each step. The gates stop and ask you by default (`human` mode).
+```
+/aldc:spec
+```
 
-| Step | Command | You approve |
-| --- | --- | --- |
-| Design (medium or high complexity) | `/aldc:architect` | `<req>.architecture.md` |
-| Specification | `/aldc:spec` | `<req>.spec.md`, with acceptance criteria and requirement points |
-| Cut into tickets | `/aldc:tickets <req>` | The tickets, checked by `tickets.js` (no cycles, disjoint object ID ranges, every criterion covered) |
-| Build | `/aldc:conduct <req>` | Research, waves of tickets in git worktrees, integration, final review |
+The specification is where vague becomes testable. "Cannot be released" becomes acceptance
+criteria you can check one by one: which error the user sees, who counts as a manager, what
+happens to orders already released. Each thing the requester asked for is traced to the criteria
+that prove it, so nothing the business asked for gets lost on the way.
 
-For a small change, skip the chain: `/aldc:develop` implements and builds, then
-`/aldc:review` reviews the increment in an independent context before you accept it.
+Approve the spec, and you have made a promise the rest of the process must keep.
 
-Two roles never edit code: `/aldc:audit` (a static audit against BCQuality) and
-`/aldc:triage` (from a symptom to a diagnosis and a minimal fix proposal).
+## Step three: cut the work
 
-Everything is written under `.claude/plans/<req>/`. A new session resumes from those files.
+```
+/aldc:tickets credit-check
+```
 
-**On Copilot CLI** the commands are the same. The interactive Conductor, `/aldc:review` and
-`/aldc:develop` call the same `factory.js --step` commands as the factory, and since 6.0.13 they
-find their host and the plugin folder by themselves.
+The approved spec is cut into small vertical tickets: one for the release check, one for the
+manager approval, one for permissions. Each ticket gets its own range of object IDs, and a check
+confirms that every criterion is covered and that no two tickets step on each other. Independent
+tickets can then be built at the same time.
 
-## 4. Factory mode: from an approved spec to a reviewed branch
+## Step four: build it, in the workshop or in the factory
 
-When the spec is approved, the factory can build it with no person in between. It needs git
-and must run in the project's main checkout.
+**In the workshop**, the conductor guides the build and stops for you at each checkpoint:
 
-**Claude Code:**
+```
+/aldc:conduct credit-check
+```
+
+It researches the code, builds the tickets in parallel, each in its own copy of the repository,
+integrates them, compiles, and runs an independent review against your spec and against Business
+Central guidance. You see each result and approve the next step.
+
+**In the factory**, you hand the approved spec over and let it run:
 
 ```bash
-node <plugin folder>/tools/factory/factory.js <req> --project . --host claude --verify "<compile command>"
+node <plugin folder>/tools/factory/factory.js credit-check --project . --host claude
 ```
 
-**Copilot CLI:**
+On Copilot CLI, use `--host copilot`. The factory runs the same roles, one after another, within
+a budget, a time limit and a number of retries. If something stops it, it writes down why in
+`blocked.md`; run the same command again and it continues from where it stopped.
 
-```bash
-node <plugin folder>/tools/factory/factory.js <req> --project . --host copilot
+Either way, you end with the branch `aldc/credit-check` and a final report. The report includes a
+short list of the areas a person should still check by hand. The last decision, merging, is yours.
+
+## When the change is small
+
+Not every change needs the whole journey. To fix a label or add a field:
+
+```
+/aldc:develop
+/aldc:review
 ```
 
-`<plugin folder>` is a clone's `claude-plugin/` or the installed copy of the plugin (on Copilot
-CLI, under the CLI's `installed-plugins/_direct/`). With no `--verify`, the runner compiles with
-`aldc-verify` when it finds it beside the plugin. The build command is tried once before any role
-runs.
+The first implements and compiles; the second reviews the change in a separate context, as a
+colleague would, before you accept it. When you only need to look, `/aldc:audit` reviews existing
+code and `/aldc:triage` goes from a symptom to a diagnosis. Neither of them edits code.
 
-What you get, all under `.claude/plans/<req>/` and the branch `aldc/<req>`:
+## What you just learned
 
-- `factory-run.json`: every step, its result and its cost.
-- `blocked.md` when a cap (budget, time, retries) or a check stops the run. Run the same command
-  again to resume from the files.
-- The final report with a `signoff` list: the risk areas a person must check when no test ran.
-- `retro.md`: proposals for rules, skills and `crew.json`. The runner never applies them.
+You never typed AL, and you were never out of the loop. You approved a design, a specification
+and a cut. Agents did the research, the code and the reviews. The files in `.claude/plans/` tell
+the whole story to anyone who asks later, including you in six months.
 
-The default caps are 15 USD, 2 hours and 2 retries per ticket (`crew.json`, or `--budget`,
-`--hours`, `--parallel`). Exit code 0 means finished, 1 blocked, 3 a tool failure. Tests run only
-if you give `--test` or configure a test runner; otherwise they are compiled and reported as
-not run.
-
-You review the branch and merge it yourself. The GitHub issue-label trigger is a preview that has
-not run on GitHub yet.
-
-## 5. If you work on both hosts
-
-Both hosts read the same `.claude/plans/` and `.claude/rules/`. A spec approved in one can be
-built in the other. Keep one plugin version on both, keep your rules in `CLAUDE.md` and
-`.claude/rules/`, and never run one requirement on both hosts at once. Details and the
-table of instruction files: [Using both hosts in one repository](../two-hosts.md).
-
+Next: if your team already works with ALDC in VS Code, read
+[Moving from Copilot Chat](from-copilot-chat.md). If you want to know when to choose the factory,
+read [Why the factory](why-the-factory.md). If you work on both hosts, read
+[Using both hosts in one repository](../two-hosts.md).

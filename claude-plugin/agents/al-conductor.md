@@ -182,7 +182,9 @@ chain several in one Bash call (`$EMIT … ; $EMIT …`):
   script measures from `--wt` whether the fix changed the test app, the production app or
   both — never pass counts of lines.
 - wave closed (§2.8): `$EMIT AldcWave stage=end wave=<k> waves=<N> verdict=<verdict>
-  lane=<ran|skipped> passed=<n> failed=<n> fixLoops=<n>`
+  lane=<ran|skipped> passed=<n> failed=<n> fixLoops=<n>` — `verdict` is the review's final
+  status, one of `APPROVED` · `APPROVED_WITH_RECOMMENDATIONS` · `NEEDS_REVISION` · `FAILED` ·
+  `NOT_REVIEWED`. A wave approved after fix rounds is `APPROVED` (fixLoops counts the rounds).
 
 1. **Worktrees.** Work on the requirement's own branch `{branch}`: the spec header's
    `**Branch:**` (one folder, one branch — its PR archives the folder). Check it out; absent →

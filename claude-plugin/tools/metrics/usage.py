@@ -67,6 +67,27 @@ def allow_agent(name: str) -> str:
     return tail if _RE_OWN_AGENT.match(tail) else ("other" if tail else "")
 
 
+OWN_PLUGIN = "bc-dev"
+
+
+def foreign_agent(name: str) -> bool:
+    """True for an agent another plugin ships ("blazor-dev:blazor-implement-subagent",
+    "plugin_blazor-dev:..."): its work is not AL and its telemetry belongs to that plugin."""
+    raw = (name or "").strip()
+    if ":" not in raw:
+        return False
+    plugin = raw.split(":", 1)[0].strip()
+    if plugin.startswith("plugin_"):
+        plugin = plugin[len("plugin_"):]
+    return plugin != OWN_PLUGIN
+
+
+def al_project(cwd: str, agent: str = "") -> bool:
+    """Whether a record from this folder and agent belongs in the AL telemetry: an AL app is
+    found at, under or above cwd, and the agent is not another plugin's."""
+    return bool(project_hash(cwd)) and not foreign_agent(agent)
+
+
 def _ts(s: str) -> datetime | None:
     try:
         return datetime.fromisoformat(str(s).replace("Z", "+00:00"))
@@ -229,8 +250,31 @@ def flatten(u: dict, prefix: str = "") -> dict[str, float]:
     return out
 
 
+MAX_PARENT_LEVELS = 8
+
+
+def _ancestor_app_jsons(cwd: str) -> list[str]:
+    """app.json of each folder above cwd, up to and including the repository root (the first
+    folder holding `.git`) or MAX_PARENT_LEVELS. A subagent working in
+    `<repo>/app/requirements/in-progress/<req>` belongs to `<repo>/app`."""
+    import os
+
+    out: list[str] = []
+    d = os.path.abspath(cwd)
+    for _ in range(MAX_PARENT_LEVELS):
+        if os.path.exists(os.path.join(d, ".git")):
+            break
+        parent = os.path.dirname(d)
+        if parent == d:
+            break
+        d = parent
+        out.append(os.path.join(d, "app.json"))
+    return out
+
+
 def _app_json_field(cwd: str, field: str) -> str:
-    """`field` of the first app.json at/under cwd (cwd, cwd/app, then each child dir)."""
+    """`field` of the first app.json at/under cwd (cwd, cwd/app, then each child dir), else of
+    the nearest app.json above cwd inside the same repository."""
     import os
 
     if not cwd:
@@ -240,6 +284,7 @@ def _app_json_field(cwd: str, field: str) -> str:
         cands += [os.path.join(cwd, d, "app.json") for d in sorted(os.listdir(cwd))]
     except OSError:
         pass
+    cands += _ancestor_app_jsons(cwd)
     for c in cands:
         try:
             with open(c, encoding="utf-8-sig") as fh:

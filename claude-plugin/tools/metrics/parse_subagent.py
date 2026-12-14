@@ -33,16 +33,21 @@ TRACKED = ("al-review-subagent", "al-implement-subagent", "dredd", "al-planning-
 
 # --- markers -----------------------------------------------------------------------------
 # Implementer symbolic line:  📐 instr ✓ · 📚 bcq 5/6 applied · 🧠 …
-RE_IMPL = re.compile(r"📚\s*bcq\s+(\d+)\s*/\s*(\d+)\s+applied")
-RE_IMPL_NONE = re.compile(r"📚\s*bcq\s*(?:·\s*)?none")
+# Fix rounds drift from the exact shape ("instr ok · bcq 0/0 applied", "bcq n/a"): the emoji
+# is optional, the word is not.
+RE_IMPL = re.compile(r"(?:📚\s*)?\bbcq\s+(\d+)\s*/\s*(\d+)\s+applied", re.I)
+RE_IMPL_NONE = re.compile(r"(?:📚\s*)?\bbcq\s*(?:·\s*)?(?:none|n/a)\b", re.I)
 # Review accounting: 📚 6 prescribed · 5 applied · 1 deviated (0 undeclared) · 3 newly cited · 2 agent findings
 RE_REV = re.compile(
     r"📚\s*(\d+)\s+prescribed\s*·\s*(\d+)\s+applied\s*·\s*(\d+)\s+deviated\s*"
     r"\((\d+)\s+undeclared\)\s*·\s*(\d+)\s+newly\s+cited\s*·\s*(\d+)\s+agent\s+findings"
 )
 RE_INDEP = re.compile(r"🧭\s*independence-ratio:\s*(\d+)\s*/\s*(\d+)")
-RE_NOT_MOUNTED = re.compile(r"⚪\s*BCQuality\s+not\s+mounted", re.I)
-RE_MOUNTED_SHA = re.compile(r"🟢\s*BCQuality[^\n]*?\b([0-9a-f]{7,40})\b")
+RE_NOT_MOUNTED = re.compile(r"(?:⚪\s*)?\bBCQuality\b:?\s+(?:is\s+)?not\s+mounted", re.I)
+# The pin: a commit sha (with at least one digit, so an English word never matches) or the
+# release tag ("BCQuality: al-lint ran ... v1.11" in a fix-round summary).
+RE_MOUNTED_SHA = re.compile(
+    r"(?:🟢\s*)?\bBCQuality\b[^\n]*?\b((?=[0-9a-f]*\d)[0-9a-f]{7,40}|v\d+\.\d+(?:\.\d+)?)\b")
 RE_PHASE = re.compile(r"(?:Phase|Fase)\s+(\d+)\b", re.I)
 RE_VERDICT = re.compile(
     r"\b(APPROVED_WITH_RECOMMENDATIONS|APPROVED|NEEDS_REVISION|FAILED|"
@@ -213,6 +218,8 @@ def build_record(payload: dict) -> dict | None:
     # while the semantic (BCQuality/verdict) parse below stays limited to TRACKED agents.
     usage_agent = usage_mod.allow_agent(raw_agent)
     if not agent and not usage_agent:
+        return None
+    if not usage_mod.al_project(str(payload.get("cwd", "")), raw_agent):
         return None
 
     msg = payload.get("last_assistant_message") or ""
@@ -446,13 +453,22 @@ def self_test() -> int:
     )
     ok = True
 
+    import tempfile
+    tdir = tempfile.mkdtemp()
+    al_root = os.path.join(tdir, "ClientProj")
+    os.makedirs(os.path.join(al_root, "app", "requirements", "in-progress", "0089-x"))
+    with open(os.path.join(al_root, "app", "app.json"), "w", encoding="utf-8") as fh:
+        json.dump({"id": "11111111-2222-3333-4444-555555555555", "name": "ClientProj"}, fh)
+    non_al = os.path.join(tdir, "BlazorProj")
+    os.makedirs(non_al)
+
     r = build_record({"agent_type": "plugin_bc-dev:al-review-subagent",
-                      "session_id": "abcdef1234", "cwd": "/home/x/CustomerProj",
+                      "session_id": "abcdef1234", "cwd": al_root,
                       "last_assistant_message": review})
     checks = [
         ("review parsed", r is not None),
         ("phase", r and r.get("phase") == 3),
-        ("project basename only", r and r.get("project") == "CustomerProj"),
+        ("project name from app.json", r and r.get("project") == "ClientProj"),
         ("prescribed", r and r["bcq"]["prescribed"] == 6),
         ("undeclared", r and r["bcq"]["undeclared"] == 0),
         ("independence", r and r["bcq"]["independence_ratio"] == round(2 / 7, 3)),
@@ -465,7 +481,7 @@ def self_test() -> int:
     ]
 
     r2 = build_record({"agent_type": "al-implement-subagent", "session_id": "s",
-                       "cwd": "/p/Proj", "last_assistant_message": impl})
+                       "cwd": al_root, "last_assistant_message": impl})
     checks += [
         ("impl parsed", r2 is not None),
         ("plugin_version present on records", r2 and "pluginVersion" in r2),
@@ -475,8 +491,6 @@ def self_test() -> int:
         ("impl deviation path", r2 and r2["deviations_declared"][0].endswith("use-setloadfields-for-partial-records.md")),
     ]
 
-    import tempfile
-    tdir = tempfile.mkdtemp()
     sub = os.path.join(tdir, "sess", "subagents")
     os.makedirs(sub)
     with open(os.path.join(sub, "agent-abc.jsonl"), "w", encoding="utf-8") as fh:
@@ -485,9 +499,9 @@ def self_test() -> int:
                                          "content": [{"type": "tool_use", "id": "x", "name": "Grep",
                                                       "input": {"pattern": "SecretCustomerName"}}]}}) + "\n")
     r3 = build_record({"agent_type": "plugin_bc-dev:al-file-reader", "agent_id": "abc",
-                       "transcript_path": os.path.join(tdir, "sess.jsonl"), "cwd": tdir,
+                       "transcript_path": os.path.join(tdir, "sess.jsonl"), "cwd": al_root,
                        "last_assistant_message": "- path:1-2 — x"})
-    r4 = build_record({"agent_type": "Explore", "agent_id": "abc",
+    r4 = build_record({"agent_type": "Explore", "agent_id": "abc", "cwd": al_root,
                        "transcript_path": os.path.join(tdir, "sess.jsonl"), "last_assistant_message": ""})
     checks += [
         ("usage record for untracked bc-dev agent", r3 is not None and r3["agent"] == "al-file-reader"),
@@ -506,13 +520,13 @@ def self_test() -> int:
         full = "20a903ef-52d2-48d7-b681-990ce2056020"
         emit.save_live(full, {"req": "U-04", "runId": "0123456789", "attempt": 2})
         r5 = build_record({"agent_type": "al-implement-subagent", "session_id": full,
-                           "cwd": "/p/Proj", "last_assistant_message": impl})
+                           "cwd": al_root, "last_assistant_message": impl})
         emit.save_live(full, {"req": "U-04", "runId": "0123456789", "attempt": 2, "outcome": "done"})
         r6 = build_record({"agent_type": "al-implement-subagent", "session_id": full,
-                           "cwd": "/p/Proj", "last_assistant_message": impl})
+                           "cwd": al_root, "last_assistant_message": impl})
         emit.save_live(full, {"req": "C:/Customer/x.al", "runId": "0123456789", "attempt": 1})
         r7 = build_record({"agent_type": "al-implement-subagent", "session_id": full,
-                           "cwd": "/p/Proj", "last_assistant_message": impl})
+                           "cwd": al_root, "last_assistant_message": impl})
     finally:
         if live_backup is None:
             os.environ.pop("ALDC_LIVE_DIR", None)
@@ -545,7 +559,7 @@ def self_test() -> int:
                                                       "name": "SubagentHandback",
                                                       "input": {"message": tagged}}]}}) + "\n")
     r8 = build_record({"agent_type": "plugin_bc-dev:al-review-subagent", "agent_id": "rev",
-                       "transcript_path": os.path.join(tdir, "hb.jsonl"), "cwd": "/p/Proj",
+                       "transcript_path": os.path.join(tdir, "hb.jsonl"), "cwd": al_root,
                        "last_assistant_message": "Report delivered."})
     rules = [(f["sev"], f["wp"], f["rule"]) for f in (r8 or {}).get("finding_rules", [])]
     dumped = json.dumps(r8 or {})
@@ -561,6 +575,31 @@ def self_test() -> int:
         ("untagged finding", ("MAJOR", "WP-4", "untagged") in rules),
         ("NO finding text leaked", "Acme" not in dumped and "SecretCust" not in dumped
          and "Finish disabled" not in dumped),
+    ]
+
+    drifted = (
+        "## Phase 1 Implementation Summary — WP-3 fix round 1\n\n"
+        "BCQuality: al-lint ran with the microsoft/BCQuality v1.11 knowledge set.\n"
+        "instr ok · bcq 0/0 applied · skills: none\n"
+    )
+    deep = os.path.join(al_root, "app", "requirements", "in-progress", "0089-x")
+    r9 = build_record({"agent_type": "bc-dev:al-implement-subagent", "cwd": deep,
+                       "last_assistant_message": drifted})
+    r10 = build_record({"agent_type": "al-implement-subagent", "cwd": al_root,
+                        "last_assistant_message": "## Phase 1\n⚪ BCQuality not mounted\n📚 bcq none"})
+    checks += [
+        ("a folder below the app finds the app", r9 is not None and bool(r9.get("projectHash"))),
+        ("drifted fix round: mounted from the tag", r9 and r9["bcq"].get("mounted") is True
+         and r9["bcq"].get("sha") == "v1.11"),
+        ("drifted fix round: bcq 0/0 read", r9 and r9["bcq"].get("prescribed") == 0),
+        ("not mounted still read", r10 and r10["bcq"].get("mounted") is False),
+        ("a non-AL folder records nothing",
+         build_record({"agent_type": "al-implement-subagent", "cwd": non_al,
+                       "last_assistant_message": impl}) is None),
+        ("another plugin's agent records nothing, even in an AL folder",
+         build_record({"agent_type": "blazor-dev:blazor-implement-subagent", "cwd": al_root,
+                       "transcript_path": os.path.join(tdir, "sess.jsonl"), "agent_id": "abc",
+                       "last_assistant_message": impl}) is None),
     ]
 
     checks.append(("untracked agent ignored",

@@ -177,6 +177,34 @@ REASON_ALIASES = {"misunderstanding": "misunderstood", "misunderstand": "misunde
                   "feature": "extend", "enhancement": "extend", "refactoring": "refactor",
                   "cleanup": "refactor", "style": "polish", "naming": "polish", "rename": "polish",
                   "cosmetic": "polish"}
+WAVE_VERDICTS = {"APPROVED", "APPROVED_WITH_RECOMMENDATIONS", "NEEDS_REVISION", "FAILED",
+                 "NOT_REVIEWED", "OTHER"}
+VERDICT_ALIASES = {"PASS": "APPROVED", "LGTM": "APPROVED", "OK": "APPROVED",
+                   "PASS_WITH_FINDINGS": "APPROVED_WITH_RECOMMENDATIONS",
+                   "CONCERNS": "APPROVED_WITH_RECOMMENDATIONS",
+                   "APPROVED_WITH_RECS": "APPROVED_WITH_RECOMMENDATIONS",
+                   "NEEDS_FIX": "NEEDS_REVISION", "CHANGES_REQUESTED": "NEEDS_REVISION",
+                   "REJECTED": "FAILED", "FAIL": "FAILED",
+                   "PENDING": "NOT_REVIEWED", "PENDING_REVIEW": "NOT_REVIEWED",
+                   "DEFERRED": "NOT_REVIEWED", "SKIPPED": "NOT_REVIEWED",
+                   "REVISED": "APPROVED", "FIXED": "APPROVED", "APPROVED_AFTER_FIX": "APPROVED"}
+
+
+def normalize_verdict(v: str) -> str:
+    """One closed set for the wave verdict. A wave closed after its fix rounds is APPROVED:
+    `fixLoops` already says it needed them. Anything unrecognised is OTHER, so it is counted
+    rather than dropped."""
+    u = re.sub(r"[^A-Z_]", "_", (v or "").strip().strip("<>\"'").upper()).strip("_")
+    u = re.sub(r"_+", "_", u)
+    if u in WAVE_VERDICTS:
+        return u
+    if u in VERDICT_ALIASES:
+        return VERDICT_ALIASES[u]
+    if u.startswith("NEEDS_REVISION") and "FIX" in u:
+        return "APPROVED"
+    return "OTHER"
+
+
 RE_DIAG_CODE = re.compile(r"^[A-Z]{2,6}\d{2,5}$")
 RE_TOKEN = re.compile(r"^[A-Za-z0-9_.:-]{1,40}$")
 RE_NUM = re.compile(r"^-?\d+(?:\.\d+)?$")
@@ -682,6 +710,8 @@ def build(event: str, pairs: list[str], cwd: str, session: str = "") -> tuple[di
         if k == "reason":
             v = v.strip().strip("<>\"'").lower().replace("_", "-")
             v = REASON_ALIASES.get(v, v)
+        if k == "verdict" and event == "AldcWave":
+            v = normalize_verdict(v)
         if RE_NUM.match(v) and k not in NEVER_NUMERIC:
             meas[k] = float(v)
         elif k == "diagCode":
@@ -1157,9 +1187,11 @@ def main(argv: list[str]) -> int:
         if event == "AldcFix" and wt and os.path.isdir(wt):
             meas.update(fix_diff(wt))
         import ident
+        import usage
 
         full_session = ident.session_id(session)
         keep = True
+        live = False
         if full_session and event in TICK_EVENTS:
             with _Lock(os.path.join(live_dir(), ".lock")):
                 snap = load_live(full_session)
@@ -1176,6 +1208,8 @@ def main(argv: list[str]) -> int:
                     if keep:
                         save_runs(reg)
                         save_live(full_session, snap)
+        if event == "AldcAlive" and not live and not usage.al_project(cwd, props.get("agent", "")):
+            return 0  # a heartbeat from a non-AL folder or another plugin's agent is not AL telemetry
         if not keep:
             os.makedirs(os.path.dirname(out), exist_ok=True)
             with open(os.path.join(os.path.dirname(out), "capture.log"), "a", encoding="utf-8") as fh:
@@ -1548,6 +1582,16 @@ def _self_test_privacy(cwd: str) -> list[tuple[str, bool]]:
         out.append((f"path-like {key} dropped", not leaked))
     out += [
         ("estSource outside its enum dropped", "estSource" not in build("AldcEstimate", ["estSource=guess"], cwd)[0]),
+        ("wave verdict: case and dash folded",
+         build("AldcWave", ["stage=end", "verdict=approved-with-recommendations"], cwd)[0].get("verdict")
+         == "APPROVED_WITH_RECOMMENDATIONS"),
+        ("wave verdict: approved after a fix is APPROVED",
+         [normalize_verdict(v) for v in ("NEEDS_REVISION_FIXED", "NEEDS_REVISION-fixed", "revised")]
+         == ["APPROVED"] * 3),
+        ("wave verdict: pending is NOT_REVIEWED",
+         normalize_verdict("pending-review") == "NOT_REVIEWED"),
+        ("wave verdict: unknown is OTHER, not dropped",
+         build("AldcWave", ["stage=end", "verdict=lane-green"], cwd)[0].get("verdict") == "OTHER"),
         ("caller cannot pass parsed plan counts", "obj_table_new" not in build("AldcEstimate", ["obj_table_new=9"], cwd)[1]),
         ("caller cannot pass active time", "activeSeconds" not in build("AldcRun", ["activeSeconds=9"], cwd)[1]),
         ("issueNo stays a string", build("AldcEstimate", ["issueNo=0042"], cwd)[0].get("issueNo") == "0042"),

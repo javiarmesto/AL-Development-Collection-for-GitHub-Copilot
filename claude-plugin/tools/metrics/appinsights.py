@@ -145,8 +145,9 @@ def _props(rec: dict) -> dict[str, str]:
         "project": str(rec.get("project", "")),
         "session": str(rec.get("session", "")),
         "schema": str(rec.get("schema", "")),
-        "bcqMounted": str(bool(bcq.get("mounted", False))).lower(),
     }
+    if "mounted" in bcq:  # absent = the report said nothing about BCQuality, not "not mounted"
+        out["bcqMounted"] = str(bool(bcq["mounted"])).lower()
     if rec.get("pluginVersion"):
         out["pluginVersion"] = str(rec["pluginVersion"])
     if rec.get("verdict"):
@@ -335,6 +336,11 @@ def self_test() -> int:
         ("knowledge joined, not exploded", bd["properties"]["knowledge"].count("|") == 1),
         ("operation id correlates the session", env["tags"]["ai.operation.id"] == "abcdef12"),
         ("no free text leaked", "last_assistant_message" not in blob and "Codeunit" not in blob),
+        ("bcqMounted sent when the report said it", "bcqMounted" in bd["properties"]),
+        ("no bcqMounted when the report said nothing about BCQuality",
+         "bcqMounted" not in _props({"agent": "al-implement-subagent", "usage": {}})),
+        ("bcqMounted false only when the report said so",
+         _props({"agent": "x", "bcq": {"mounted": False}}).get("bcqMounted") == "false"),
     ]
 
     # A distinct event name with its own shape — proves send_event is genuinely generic, not

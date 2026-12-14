@@ -127,9 +127,13 @@ customEvents
 //
 // These contribute no prescriptions and skew every ratio above. A steady trickle means a
 // SessionStart hook that is not landing on someone's machine.
+// Only phases whose report said something about BCQuality count: since bc-dev 11.1 a phase
+// with no BCQuality line carries no bcqMounted at all. Before 11.1 such a phase was sent as
+// "false", so older weeks overstate the problem; the pluginVersion filter drops them.
 // ---------------------------------------------------------------------------
 customEvents
-| where name == "AldcPhase"
+| where name == "AldcPhase" and isnotempty(tostring(customDimensions.bcqMounted))
+| where parse_version(tostring(customDimensions.pluginVersion)) >= parse_version("11.1.0")
 | summarize notMounted = countif(tostring(customDimensions.bcqMounted) == "false"),
             total = count()
           by project_ = tostring(customDimensions.['project']),
@@ -248,14 +252,14 @@ customEvents
             req = take_any(tostring(customDimensions.req)),
             wave = max(todouble(customMeasurements.wave)), waves = max(todouble(customMeasurements.waves))
   by user = tostring(customDimensions.user), session = tostring(customDimensions.session),
-     project = tostring(customDimensions.project), where = tostring(customDimensions.where)
+     ['project'] = tostring(customDimensions['project']), ['where'] = tostring(customDimensions['where'])
 | order by lastSeen desc;
 
 // L2. Median wave and WP duration per tier — what the panel's ETA is built from.
 customEvents
 | where timestamp > ago(90d) and name in ("AldcWave", "AldcWp") and customDimensions.stage == "end"
 | extend tier = tostring(customDimensions.tier), d = todouble(customMeasurements.durationS)
-| summarize n = count(), p50 = percentile(d, 50), p80 = percentile(d, 80) by name, project = tostring(customDimensions.project);
+| summarize n = count(), p50 = percentile(d, 50), p80 = percentile(d, 80) by name, ['project'] = tostring(customDimensions['project']);
 
 // ===========================================================================
 // ESTIMATION (record schema 3) — duration ~ planned scope.

@@ -1,4 +1,15 @@
 # ALDC Core Changelog
+## [11.1.0] - 2026-12-14
+
+### Fixed
+
+- **AL telemetry only from AL work**: subagent phases and heartbeats are recorded only when an AL app is found at, under or above the folder, and never for another plugin's agents (`blazor-dev:*`). Blazor and other non-AL subagents had sent 2,700 phases and 29 billion tokens into the AL resource, more than all AL sessions together. The Blazor rows already there were copied to the Blazor App Insights (`migratedFrom`, `origTimestamp`).
+- **A subagent working below its app finds the app**: `project_hash` / `project_name` also look at the folders above cwd up to the repository root, so a subagent in `app/requirements/in-progress/<req>` keeps its project.
+- **`bcqMounted` means what it says**: sent only when the report carried a BCQuality line. Before, every record without one was sent as `false`, and about 97% of phases looked like "BCQuality not mounted". The health check (query 7 and the workbook tile) counts versions from 11.1.0 on.
+- **Fix-round reports are read**: the parser accepts the BCQuality and `bcq` lines without the emoji and the release tag as the pin (`BCQuality: … v1.11`, `bcq 0/0 applied`, `bcq n/a`); the implementer is told to keep the exact marker lines in every return.
+- **Wave verdicts from one closed set** (`APPROVED` · `APPROVED_WITH_RECOMMENDATIONS` · `NEEDS_REVISION` · `FAILED` · `NOT_REVIEWED` · `OTHER`): over 20 spellings had arrived (`NEEDS_REVISION-fixed`, `approved`, `pending-review`…). A wave approved after fix rounds is `APPROVED`.
+- **L1 and L2 queries parse**: `project` and `where` are reserved words in KQL and are now quoted (`customDimensions['project']`).
+
 ## [11.0.0] - 2026-12-11
 
 ### Changed

@@ -110,6 +110,11 @@ diagnostics on those files, return the same summary with `WP-shared`.
 
 ## Output format (the metrics parser reads the marker lines — keep them exact)
 
+Every return carries the two marker lines exactly as below, emoji included: the first pass, each
+fix round and shared-files mode alike. A fix round with no new worklist still writes
+`🟢 BCQuality {sha}` and `📚 bcq 0/0 applied`; never paraphrase them ("BCQuality: al-lint ran",
+"bcq n/a").
+
 ```markdown
 ## Phase {wave} Implementation Summary — WP-{n}: {title}
 

@@ -183,7 +183,7 @@
             "type": 3,
             "content": {
               "version": "KqlItem/1.0",
-              "query": "customEvents\n| where name == 'AldcPhase'\n| where '*' in ({Project}) or tostring(customDimensions.['project']) in ({Project})\n| summarize phases = count(),\n            notMounted = countif(tostring(customDimensions.bcqMounted) == 'false'),\n            undeclared = sum(todouble(customMeasurements.undeclared))\n          by ['project'] = tostring(customDimensions.['project'])\n| extend ['BCQuality missing %'] = round(100.0 * notMounted / phases, 1)\n| order by undeclared desc, ['BCQuality missing %'] desc",
+              "query": "customEvents\n| where name == 'AldcPhase'\n| where '*' in ({Project}) or tostring(customDimensions.['project']) in ({Project})\n| where isnotempty(tostring(customDimensions.bcqMounted)) and parse_version(tostring(customDimensions.pluginVersion)) >= parse_version('11.1.0')\n| summarize phases = count(),\n            notMounted = countif(tostring(customDimensions.bcqMounted) == 'false'),\n            undeclared = sum(todouble(customMeasurements.undeclared))\n          by ['project'] = tostring(customDimensions.['project'])\n| extend ['BCQuality missing %'] = round(100.0 * notMounted / phases, 1)\n| order by undeclared desc, ['BCQuality missing %'] desc",
               "size": 0,
               "title": "Per project \u2014 undeclared deviations and runs with BCQuality missing",
               "timeContext": {

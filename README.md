@@ -6,7 +6,7 @@
 
 **Build AL extensions for Microsoft Dynamics 365 Business Central with specialist agents and human review.**
 
-[Get started](https://javiarmesto.github.io/ALDC-AL-Development-Collection/start/) · [Guía en español](https://javiarmesto.github.io/ALDC-AL-Development-Collection/start-es/) · [Update](#update) · [Move to the plugin](docs/migrate-from-5.3.md)
+[Get started](https://javiarmesto.github.io/ALDC-AL-Development-Collection/start/) · [Guía en español](https://javiarmesto.github.io/ALDC-AL-Development-Collection/start-es/) · [Update](#update) · [Move to the plugin](docs/migrate-from-5.3.md) · [Learn ALDC 6.0](docs/learn/index.md) ([en castellano](docs/learn/index-es.md))
 
 [![ALDC Core](https://img.shields.io/badge/ALDC%20Core-v1.2%20Compliant-0891B2.svg?style=flat-square&labelColor=0F172A)](docs/framework/ALDC-Core-Spec-v1.2.md)
 [![GitHub Release](https://img.shields.io/github/v/release/javiarmesto/ALDC-AL-Development-Collection?style=flat-square&labelColor=0F172A&color=D946EF&label=GitHub%20release)](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases)
@@ -92,6 +92,11 @@ Updating one edition never updates the other. See [installation and recovery](do
    environment.
 3. Start with one small, bounded requirement. Architect and Spec prepare the design and the
    technical specification for your review before any code is written.
+
+New to ALDC, or moving from the 5.3.0 collection? [Learn ALDC 6.0](docs/learn/index.md)
+([en castellano](docs/learn/index-es.md)) follows one requirement from a sentence to a reviewed branch, on
+both hosts and in both ways of working, then explains the move from Copilot Chat, why new work
+moved to the plugin and when to let the factory build.
 
 [Installation guide](https://javiarmesto.github.io/ALDC-AL-Development-Collection/start/) ·
 [Guía en castellano](https://javiarmesto.github.io/ALDC-AL-Development-Collection/start-es/) ·

@@ -34,6 +34,12 @@ hide:
 
 <div class="grid cards" markdown="1">
 
+-   **Learn ALDC 6.0 · People decide, agents work, evidence proves it**
+
+    ---
+
+    A guided path for AL developers new to ALDC and for teams on 5.3.0. Follow [your first requirement](learn/first-steps.md) from a sentence to a reviewed branch, on Claude Code or Copilot CLI, in the workshop or in the factory. Then read [moving from Copilot Chat](learn/from-copilot-chat.md), [why the plugin](learn/why-the-plugin.md) and [why the factory](learn/why-the-factory.md). Start at [Learn ALDC 6.0](learn/index.md).
+
 -   **Extension 5.4.x · Follow plugin work in VS Code**
 
     ---

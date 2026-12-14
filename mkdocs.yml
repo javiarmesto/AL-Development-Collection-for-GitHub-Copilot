@@ -136,6 +136,18 @@ nav:
   - BCQuality (reviews/audits): bcquality.md
   - Both hosts in one repository: two-hosts.md
   - Move from 5.3.0 to the plugin: migrate-from-5.3.md
+  - Learn ALDC 6.0:
+    - Overview: learn/index.md
+    - Your first requirement: learn/first-steps.md
+    - Moving from Copilot Chat: learn/from-copilot-chat.md
+    - Why the plugin: learn/why-the-plugin.md
+    - Why the factory: learn/why-the-factory.md
+  - Aprende ALDC 6.0 (ES):
+    - Resumen: learn/index-es.md
+    - Tu primer requisito: learn/first-steps-es.md
+    - Pasar desde Copilot Chat: learn/from-copilot-chat-es.md
+    - Por qué el plugin: learn/why-the-plugin-es.md
+    - Por qué la fábrica: learn/why-the-factory-es.md
   - Doctor (diagnostics): doctor.md
   - Doctor (diagnóstico, ES): doctor-es.md
   - Instructions:

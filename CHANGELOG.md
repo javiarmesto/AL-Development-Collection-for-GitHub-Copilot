@@ -5,6 +5,21 @@
 > plugin for Claude Code and GitHub Copilot CLI (entries headed "Claude Code plugin 6.0.x").
 > See [Collection 5.3.0: maintenance only](README.md#collection-530-maintenance-only).
 
+## [Docs: Learn ALDC 6.0] - 2026-12-14
+
+A guided path in `docs/learn/`, in English and Spanish, for AL developers new to ALDC and for teams on the 5.3.0 collection. It teaches the method by following one requirement, a credit check when a sales order is released, from a sentence to a reviewed branch, and explains the reasons behind 6.0. No change to the collection or to the plugin.
+
+- `docs/learn/index.md`: the idea behind ALDC (people decide, agents work, the evidence proves it), two readers and two ways of working, the workshop and the factory.
+- `docs/learn/first-steps.md`: *Your first requirement*, from install to a reviewed branch on Claude Code or Copilot CLI, in the workshop (`/aldc:*`) and in the factory (`factory.js --host claude|copilot`).
+- `docs/learn/from-copilot-chat.md`: *Moving from Copilot Chat*, what travels with you and the move with the extension's **Move this project to the aldc plugin** (5.4.x) or by hand.
+- `docs/learn/why-the-plugin.md`: why new work moved to the plugin, and why 13 agents became 10 (8 in `claude-plugin/agents/`, 2 in `claude-plugin-extras/agents/`), with the full mapping checked against the files.
+- `docs/learn/why-the-factory.md`: what makes an unattended build trustworthy, what stays with a person, and when to choose each way of working.
+- Each page has a Spanish version (`*-es.md`). Linked from the README, `docs/index.md`, `docs/index-es.md` and the site navigation.
+
+### En castellano
+
+Nuevo recorrido en `docs/learn/`, en inglés y en castellano, para quien llega nuevo a ALDC y para los equipos que siguen en la colección 5.3.0. Enseña el método siguiendo un requisito, un control de crédito al lanzar un pedido de venta, desde una frase hasta una rama revisada, en Claude Code o en Copilot CLI, en el taller o en la fábrica. Explica también cómo pasar un proyecto desde Copilot Chat, por qué el trabajo nuevo está en el plugin y por qué los 13 agentes de la colección quedan en 10, y qué hace que la fábrica sea de fiar. La colección y el plugin no cambian.
+
 ## [Docs: VS Code extension 5.4.x] - 2026-12-14
 
 The VS Code extension is 5.4.x on the Marketplace (5.4.1 at the time of writing; [aldc-vscode-extension](https://github.com/javiarmesto/aldc-vscode-extension), tag `v5.4.1`). It installs the same 5.3.0 toolkit, file for file. Since 5.4.0 its Visor reads the plans and tickets of plugin projects and its Project Manager previews a move to the plugin. No change to the collection or to the plugin.

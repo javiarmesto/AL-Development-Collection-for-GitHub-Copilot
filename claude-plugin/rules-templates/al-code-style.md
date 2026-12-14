@@ -82,7 +82,8 @@ src/
 
 ### Intent
 Code carries **no comments** except documentation comments. A guard
-(`tools/comment-guard`) denies any edit that adds one.
+(`tools/comment-guard`) removes every comment an edit adds before the edit is applied, and tells
+the agent what it removed: write the code without them in the first place.
 
 **Allowed**
 - `///` XML documentation comments on objects, procedures (global and local, event publishers

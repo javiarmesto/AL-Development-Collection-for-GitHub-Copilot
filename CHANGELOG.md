@@ -1,4 +1,10 @@
 # ALDC Core Changelog
+## [11.2.0] - 2026-12-14
+
+### Changed
+
+- **The comment guard cleans up instead of refusing**: an edit that adds a forbidden comment is no longer denied (which cost the agent a second round). The guard removes the comments it adds from the Write/Edit before it lands (`updatedInput`: a whole-line comment takes its line with it, a trailing one takes the blanks before it) and tells the agent what it removed and why (`additionalContext`). It makes no permission decision, so the user's normal permission flow still applies. Comments already in the replaced text are left alone. The PreToolUse dispatcher lets a rewrite win over other non-deny outputs; a deny from any guard still wins over everything.
+
 ## [11.1.0] - 2026-12-14
 
 ### Fixed

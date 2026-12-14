@@ -79,7 +79,15 @@ pre "main-thread-guard deny (main thread writes .al)" DENY \
   "ALDC routing"
 pre "main-thread-guard fast path stays silent" SILENT \
   '{"session_id":"s3","tool_name":"Edit","tool_input":{"file_path":"/a/b.al","old_string":"Caption = '\''Tpyo'\'';","new_string":"Caption = '\''Typo'\'';"}}'
-pre "comment-guard deny (subagent adds a comment to .al)" DENY   '{"session_id":"s9","agent_type":"bc-dev:al-developer","agent_id":"z","tool_name":"Edit","tool_input":{"file_path":"/a/b.al","old_string":"X := 1;","new_string":"// set X\nX := 1;"}}'   "no comments in code"
+CG_JSON='{"session_id":"s9","agent_type":"bc-dev:al-developer","agent_id":"z","tool_name":"Edit","tool_input":{"file_path":"/a/b.al","old_string":"X := 1;","new_string":"// set X\nX := 1;"}}'
+cg_out="$(printf '%s' "$CG_JSON" | bash "$PRE")"
+if [ "$(json_get "$cg_out" hookSpecificOutput.updatedInput.new_string 2>/dev/null)" = "X := 1;" ] \
+   && json_get "$cg_out" hookSpecificOutput.additionalContext 2>/dev/null | grep -q "REMOVED" \
+   && ! printf '%s' "$cg_out" | grep -q '"permissionDecision"'; then
+  ok "comment-guard strips the added comment, warns the agent, leaves the permission flow alone"
+else
+  bad "comment-guard rewrite (got: ${cg_out:0:200})"
+fi
 pre "subagent Edit of .al is allowed" SILENT \
   '{"session_id":"s4","agent_type":"bc-dev:al-developer","agent_id":"y","tool_name":"Edit","tool_input":{"file_path":"/a/b.al","old_string":"a","new_string":"b"}}'
 pre "main thread Write of .md is allowed" SILENT \

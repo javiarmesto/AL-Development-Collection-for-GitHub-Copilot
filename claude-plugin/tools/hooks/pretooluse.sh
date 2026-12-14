@@ -101,6 +101,7 @@ if [ "$armed" = "1" ]; then
 fi
 
 first_output=""
+rewrite_output=""
 for g in "${guards[@]}"; do
   script="$root/$g"
   [ -f "$script" ] || continue
@@ -117,10 +118,16 @@ for g in "${guards[@]}"; do
     printf '%s\n' "$out"
     exit 0
   fi
+  if printf '%s' "$out" | grep -q '"updatedInput"'; then
+    rewrite_output="$out"
+    continue
+  fi
   [ -z "$first_output" ] && first_output="$out"
 done
 
-# No deny: pass on the first non-deny decision a guard made (freshdesk-guard's "ask" on
-# createTicketNote; an "allow" would pass the same way). Otherwise silent.
+# No deny: a guard that rewrote the input (comment-guard strips forbidden comments) wins,
+# since dropping it would run the unrewritten call. Otherwise pass on the first non-deny
+# decision a guard made (freshdesk-guard's "ask" on createTicketNote). Otherwise silent.
+[ -n "$rewrite_output" ] && { printf '%s\n' "$rewrite_output"; exit 0; }
 [ -n "$first_output" ] && printf '%s\n' "$first_output"
 exit 0

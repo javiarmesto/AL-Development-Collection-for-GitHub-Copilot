@@ -131,15 +131,25 @@ class Hook(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout.decode().strip()
 
-    def test_edit_adding_comment_denied(self):
+    def rewritten(self, out):
+        self.assertTrue(out, "expected a rewrite")
+        spec = json.loads(out)["hookSpecificOutput"]
+        self.assertNotIn("permissionDecision", spec)
+        return spec["updatedInput"], spec["additionalContext"]
+
+    def test_edit_adding_comment_stripped(self):
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "A.al")
             with open(path, "w") as handle:
                 handle.write("procedure A()\nbegin\n    X := 1;\nend;\n")
             out = self.run_hook({"tool_name": "Edit", "tool_input": {
                 "file_path": path, "old_string": "    X := 1;", "new_string": "    // set X\n    X := 1;"}})
-            self.assertIn('"deny"', out)
-            self.assertIn("set X", out)
+            updated, notice = self.rewritten(out)
+            self.assertEqual(updated["new_string"], "    X := 1;")
+            self.assertEqual(updated["old_string"], "    X := 1;")
+            self.assertEqual(updated["file_path"], path)
+            self.assertIn("set X", notice)
+            self.assertIn("REMOVED", notice)
 
     def test_edit_keeping_existing_comment_allowed(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -171,20 +181,21 @@ class Hook(unittest.TestCase):
             "        // [THEN] Discount is 15 percent")
         self.assertEqual(out, "")
 
-    def test_prose_in_test_codeunit_denied(self):
+    def test_prose_in_test_codeunit_stripped(self):
         out = self.edit_test_codeunit(
             "        // [GIVEN] A sales line\n        // setup is shared, so init once\n"
             "        Initialize();")
-        self.assertIn('"deny"', out)
-        self.assertIn("setup is shared", out)
-        self.assertNotIn("A sales line", out)
+        updated, notice = self.rewritten(out)
+        self.assertEqual(updated["new_string"], "        // [GIVEN] A sales line\n        Initialize();")
+        self.assertIn("setup is shared", notice)
 
-    def test_gwt_lines_in_non_test_codeunit_denied(self):
+    def test_gwt_lines_in_non_test_codeunit_stripped(self):
         out = self.edit_test_codeunit(
             "        // [GIVEN] A sales line\n        Initialize();",
             codeunit=self.TEST_CODEUNIT.replace("    Subtype = Test;\n", ""))
-        self.assertIn('"deny"', out)
-        self.assertIn("[GIVEN] A sales line", out)
+        updated, notice = self.rewritten(out)
+        self.assertEqual(updated["new_string"], "        Initialize();")
+        self.assertIn("[GIVEN] A sales line", notice)
 
     def test_write_new_test_codeunit_with_gwt_allowed(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -205,6 +216,37 @@ class Hook(unittest.TestCase):
         out = self.run_hook({"tool_name": "Write", "tool_input": {
             "file_path": "README.md", "content": "// anything"}})
         self.assertEqual(out, "")
+
+    def test_write_strips_and_keeps_the_rest(self):
+        with tempfile.TemporaryDirectory() as folder:
+            content = ("procedure A()\r\nbegin\r\n    // explain\r\n    X := 1; // why\r\n"
+                       "    /// <summary>ok</summary>\r\n    Y := /* inline */ 2;\r\n"
+                       "    Message('http://x // kept');\r\nend;\r\n")
+            updated, _ = self.rewritten(self.run_hook({"tool_name": "Write", "tool_input": {
+                "file_path": os.path.join(folder, "A.al"), "content": content}}))
+            self.assertEqual(updated["content"], (
+                "procedure A()\r\nbegin\r\n    X := 1;\r\n"
+                "    /// <summary>ok</summary>\r\n    Y := 2;\r\n"
+                "    Message('http://x // kept');\r\nend;\r\n"))
+
+    def test_multiline_block_comment_removed_whole(self):
+        text, found = cg.strip_added("a = 1;\n/* one\n   two */\nb = 2;\n", "", "cs", False)
+        self.assertEqual(text, "a = 1;\nb = 2;\n")
+        self.assertEqual(len(found), 1)
+
+    def test_existing_comment_in_old_string_kept(self):
+        text, found = cg.strip_added("// legacy\nX := 2;", "// legacy\nX := 1;", "al", False)
+        self.assertEqual((text, found), ("// legacy\nX := 2;", []))
+
+    def test_replace_all_flag_kept(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "A.al")
+            with open(path, "w") as handle:
+                handle.write("X := 1;\nX := 1;\n")
+            updated, _ = self.rewritten(self.run_hook({"tool_name": "Edit", "tool_input": {
+                "file_path": path, "old_string": "X := 1;", "new_string": "X := 2; // two",
+                "replace_all": True}}))
+            self.assertEqual((updated["new_string"], updated["replace_all"]), ("X := 2;", True))
 
     def test_kill_switch(self):
         env = dict(os.environ, DSC_COMMENT_GUARD_DISABLE="1")

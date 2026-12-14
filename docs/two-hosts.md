@@ -71,6 +71,6 @@ Two things follow from the table.
 ## What this page does not cover
 
 - VS Code Copilot Chat. The 5.3.0 collection, in maintenance only, is the edition for VS Code;
-  it installs into `.github/`. Its extension (5.4.1) shows plugin projects in Visor. Whether VS Code's agent plugins load the `aldc` plugin has not been tested.
+  it installs into `.github/`. Its extension (5.4.x) shows plugin projects in Visor. Whether VS Code's agent plugins load the `aldc` plugin has not been tested.
 - Claude Code's subagents: the table measures its main session only.
 - Copilot CLI on Windows or macOS: the table was measured on Linux.

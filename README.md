@@ -33,7 +33,7 @@ ALDC ships as two editions. Pick the one that matches the tool you work in.
 | --- | --- | --- | --- | --- |
 | **Claude Code** | `aldc` plugin | 6.0.16 | Plugin marketplace `aldc-marketplace` (this repository) | [`claude-plugin/README.md`](claude-plugin/README.md) |
 | **GitHub Copilot CLI** | `aldc` plugin, the same one | 6.0.16 | `copilot plugin install javiarmesto/ALDC-AL-Development-Collection:claude-plugin` | [On GitHub Copilot CLI](claude-plugin/README.md#on-github-copilot-cli-preview) |
-| **VS Code with Copilot Chat** | AL Development Collection | 5.3.0, maintenance only | [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=javierarmestogonzalez.al-development-collection) | [Install the collection](#vs-code-with-copilot-chat-collection-530) |
+| **VS Code with Copilot Chat** | AL Development Collection | Extension 5.4.1 with toolkit 5.3.0, maintenance only | [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=javierarmestogonzalez.al-development-collection) | [Install the collection](#vs-code-with-copilot-chat-collection-530) |
 
 - **The plugin** is where new work happens: tickets, parallel implementers in git
   worktrees, BCQuality called by phase, a four-step final review and the unattended local
@@ -42,6 +42,8 @@ ALDC ships as two editions. Pick the one that matches the tool you work in.
 - **The collection** installs agents, workflow skills and instructions into your project's
   `.github/` folder, with the Project Manager and Visor views in VS Code. It is in
   maintenance: see [Collection 5.3.0: maintenance only](#collection-530-maintenance-only).
+  The VS Code extension that installs it is 5.4.1: the toolkit is still 5.3.0, file for
+  file, and Visor and the Project Manager also show projects that use the plugin.
 - A version in one edition says nothing about the other. Each has its own entries in the
   [changelog](CHANGELOG.md).
 
@@ -52,12 +54,12 @@ no new features; new work goes into the `aldc` plugin.
 
 | Topic | What it means for you |
 | --- | --- |
-| Existing projects | Keep working as they are. The 5.3.0 extension and toolkit stay available. |
-| Fixes | Security and bug fixes are released as 5.3.x. |
+| Existing projects | Keep working as they are. Extension 5.4.1 installs the same 5.3.0 toolkit, so a project with it needs no update; extension 5.3.0 stays available. |
+| Fixes | Toolkit security and bug fixes are released as 5.3.x. The VS Code extension has its own version (5.4.1 since December 2026). |
 | VS Code changes | VS Code is retiring its Local agent harness (deprecated in 1.146, removal planned for February 2027). The collection's handoffs run only in that harness; its workflow skills already run in the Copilot harness. |
 | What comes next | VS Code agent plugins accept the Claude plugin format, so the `aldc` plugin may run in VS Code too. That is being tested; until it is confirmed, the collection remains the edition for VS Code. |
-| Moving a project to the plugin | Follow [Move a project from 5.3.0 to the plugin](docs/migrate-from-5.3.md): move the plans, point `aldc.yaml` at them, run `/aldc:al-initialize` and remove what its warnings list. About fifteen minutes, every step undoable with git. |
-| Project Manager, Visor | Stay in the 5.3.0 extension. They manage the `.github/` toolkit and read `.github/plans/`, so they do not show a project that uses the plugin. |
+| Moving a project to the plugin | Follow [Move a project from 5.3.0 to the plugin](docs/migrate-from-5.3.md): move the plans, point `aldc.yaml` at them, run `/aldc:al-initialize` and remove what its warnings list. About fifteen minutes, every step undoable with git. In VS Code, extension 5.4.1 can do the move for you: **Move this project to the aldc plugin** in the Project Manager previews it, applies it and can undo it. |
+| Project Manager, Visor | Since extension 5.4.0, Visor reads the plans of every edition (`.claude/plans`, `.agents/plans`, `.github/plans`) and the plugin factory's tickets, runs and blocks. The Project Manager shows which edition a project uses, moves a 5.3.0 project to the plugin and copies the plugin's install commands. Installing the plugin inside VS Code is not offered yet. |
 | Doctor | Ships with both editions (Python 3.9+, read-only). |
 
 Other distributions in this repository, generated from the same sources: `aldc-cli`
@@ -180,7 +182,10 @@ Then, from the Command Palette:
 
 In VS Code, **AL Collection: Open Project Manager** (also a view in the Explorer) previews
 and confirms an update, verifies the installation, restores the previous transaction and
-runs Doctor; the **ALDC Visor** view lists the plan files of each requirement. The optional
+runs Doctor; the **ALDC Visor** view lists the plan files of each requirement. Since extension
+5.4.0 both also cover projects that use the `aldc` plugin: Visor reads `.claude/plans` and
+the factory's tickets, and the Project Manager shows the project's edition and can move it to
+the plugin. The optional
 `al-collection.autoInstall` setting is `false` by default. Restoring the toolkit covers
 installation files, not Business Central data. See
 [installation and recovery](docs/plugin-packaging.md).
@@ -626,6 +631,8 @@ Every release is in the [changelog](CHANGELOG.md). The plugin's entries are head
 | | 6.0.14 | Stray whitespace fixed by code; BCQuality review follows the changed file types; initializer warns about other instruction files |
 | | 6.0.13 | BCQuality minor findings reach the correction; security and privacy reviewed first; the interactive roles on Copilot CLI |
 | | 6.0.12 | The factory and the interactive roles call BCQuality's skills by phase |
+| VS Code extension | 5.4.1 | Marketplace guide rewritten; extension behavior unchanged from 5.4.0 |
+| | 5.4.0 | Visor and the Project Manager show plugin projects and move a 5.3.0 project to the plugin; toolkit stays 5.3.0 |
 | Collection | 5.3.0 | The ten workflows ship as skills run as slash commands |
 | | 5.2.1 | Architect, Spec and Conductor launch their subagents in the Copilot harness and the Copilot CLI |
 | | 5.2.0 | Explicit security review, BCQuality article dispositions, configurable Conductor autonomy |
@@ -655,6 +662,6 @@ MIT — See [LICENSE](LICENSE) for details.
 
 <div align="center">
 
-**Status:** ALDC Core v1.2 COMPLIANT · **aldc plugin (Claude Code, Copilot CLI):** 6.0.16 · **Collection (VS Code Copilot Chat):** 5.3.0, maintenance only
+**Status:** ALDC Core v1.2 COMPLIANT · **aldc plugin (Claude Code, Copilot CLI):** 6.0.16 · **Collection (VS Code Copilot Chat):** toolkit 5.3.0, maintenance only, extension 5.4.1
 
 </div>

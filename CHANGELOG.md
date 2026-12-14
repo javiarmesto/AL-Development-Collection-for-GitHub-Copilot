@@ -5,6 +5,18 @@
 > plugin for Claude Code and GitHub Copilot CLI (entries headed "Claude Code plugin 6.0.x").
 > See [Collection 5.3.0: maintenance only](README.md#collection-530-maintenance-only).
 
+## [Docs: VS Code extension 5.4.1] - 2026-12-14
+
+The VS Code extension is now 5.4.1 on the Marketplace (from [aldc-vscode-extension](https://github.com/javiarmesto/aldc-vscode-extension), tag `v5.4.1`). It installs the same 5.3.0 toolkit, file for file. Since 5.4.0 its Visor and Project Manager also show projects that use the `aldc` plugin and can move a 5.3.0 project to it. No change to the collection or to the plugin.
+
+- README: editions table, maintenance table (fixes, moving a project, Project Manager and Visor), the VS Code section, release history and status line.
+- `docs/migrate-from-5.3.md`: the Project Manager's **Move this project to the aldc plugin** as a shortcut for steps 4, 5 and 7, and what Visor reads.
+- `docs/index.md`, `docs/index-es.md`, `docs/start.md`, `docs/start-es.md`, `docs/two-hosts.md`: the extension version.
+
+### En castellano
+
+La extensión de VS Code pasa a la 5.4.1 en el Marketplace e instala el mismo toolkit 5.3.0. Desde la 5.4.0, su Visor y su Project Manager muestran también los proyectos que usan el plugin `aldc` y pueden pasar a él un proyecto 5.3.0. Esta entrada solo actualiza la documentación; la colección y el plugin no cambian.
+
 ## [Claude Code plugin 6.0.16] - 2026-12-12
 
 A rehearsal on Copilot CLI 1.0.125 (Windows, ALDC 6.0.11, BCQuality 1.11.0) showed the session loading BCQuality from one folder while the plugin's hook briefed the architect from another copy with an older version, no way to know which knowledge index a plugin-mode step would read, a diagnosis tool that stopped for lack of a YAML reader, a role contract acted on after reading 60 of its 411 lines, and hook candidates that could read as a BCQuality consultation. This release corrects the five points. `aldc` and `aldc-extras` move to 6.0.16.

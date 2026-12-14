@@ -36,6 +36,14 @@ The plan files keep their names: `<req>.architecture.md`, `<req>.spec.md`,
 
 ## Steps
 
+**In VS Code (extension 5.4.0 or later)** the Project Manager's **Move this project to the
+aldc plugin** does steps 4, 5 and 7 for you. It shows a preview first. It moves the plans
+and audits, adds `plans.root` and `audits.root` to `aldc.yaml`, and removes the 5.3.0
+toolkit files its installation receipt records, if they are unchanged. It never touches a
+file the receipt does not record. **Undo the move** restores everything, but only while
+nothing the move wrote has changed. It does not install the plugin: do steps 1 to 3 first,
+then 6 to 9.
+
 1. **Start from a clean working tree.** Commit or stash your changes, so that every step
    below shows up in `git status` and can be undone.
 2. **Decide who stays on 5.3.0.** If someone on the team still works in VS Code with the
@@ -92,7 +100,7 @@ The plan files keep their names: `<req>.architecture.md`, `<req>.spec.md`,
 | Tool | With the plugin |
 | --- | --- |
 | Doctor | Ships with the plugin: `python3 <plugin folder>/tools/context-doctor/aldc_context_doctor.py --workspace . --host claude --toolkit <plugin folder>`. On Copilot CLI it has not been measured with this plugin yet. See [Doctor](doctor.md). |
-| Project Manager and Visor | Part of the 5.3.0 VS Code extension. They manage the `.github/` toolkit and read `.github/plans/`, so they do not show a project that uses the plugin. |
+| Project Manager and Visor | Part of the VS Code extension. Since 5.4.0 Visor reads `.claude/plans` and the plugin factory's tickets, runs and blocks, and the Project Manager shows the project's edition and copies the plugin's install commands. With extension 5.3.0 they read only `.github/plans/`. |
 | Validate Installation | `/aldc:al-initialize` (preview and `--verify`). |
 
 ## Undo

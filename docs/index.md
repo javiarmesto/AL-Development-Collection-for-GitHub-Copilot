@@ -21,7 +21,7 @@ hide:
   <a class="md-button" href="#whats-new">Explore what is new</a>
   <a class="md-button" href="https://github.com/javiarmesto/ALDC-AL-Development-Collection">GitHub</a>
 </div>
-<p class="hero-subnote">ALDC 5.3.0 is the release on the VS Code Marketplace and on GitHub, in maintenance only (security and bug fixes) since December 2026. The aldc plugin, now 6.0.16, is the edition for Claude Code and GitHub Copilot CLI: it installs from the plugin marketplace and runs the unattended local factory. Each channel is delivered separately; see the <a href="https://github.com/javiarmesto/ALDC-AL-Development-Collection#readme">versions by channel</a>.</p>
+<p class="hero-subnote">On the VS Code Marketplace, extension 5.4.1 installs the ALDC 5.3.0 collection, in maintenance only (security and bug fixes) since December 2026; its Visor and Project Manager also show projects that use the plugin. The aldc plugin, now 6.0.16, is the edition for Claude Code and GitHub Copilot CLI: it installs from the plugin marketplace and runs the unattended local factory. Each channel is delivered separately; see the <a href="https://github.com/javiarmesto/ALDC-AL-Development-Collection#readme">versions by channel</a>.</p>
 <div class="hero-pills">
   <span class="pill">Architect → Spec → Conductor</span>
   <span class="pill pill--accent">Copilot Chat · CLI · Claude Code · Codex</span>

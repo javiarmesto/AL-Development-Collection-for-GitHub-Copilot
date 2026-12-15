@@ -13,20 +13,21 @@
 #      every list/search/autocomplete tool (one call can burn budget for nothing), bulk
 #      updates, and every create/update other than createTicketNote (customer-facing state).
 #   2. createTicketNote -> "ask" (a human confirms every note, also in auto/bypass modes when
-#      the harness honors it), and "deny" when tool_input sets private to false: notes from
-#      an agent are always private, never visible to the customer.
+#      the harness honors it). Notes from an agent are always private: when tool_input sets
+#      private to false or leaves it out, the ask carries updatedInput with private true and
+#      additionalContext saying so. Without python to rebuild the input, false is denied.
 #   3. Per-session budget: at most ALDC_FRESHDESK_SESSION_LIMIT (default 4) calls per
 #      session_id. Only calls that pass the allowlist count; the call over the limit is denied
 #      and does not count. Counter files live in ALDC_FRESHDESK_DIR (default
 #      ~/.claude/aldc-plugin-data/freshdesk/, next to the live/ snapshots) and are swept after
 #      ~7 days. A call that is approved here but then fails at Freshdesk still counted: the
 #      guard cannot see the outcome, and over-counting is the safe side of a yearly quota.
-#   4. Metrics: one AldcHook event per call (hook=freshdesk-guard, decision, tool, calls),
-#      sent by tools/metrics/emit.py fully detached. Never a ticket id, text or tool_input:
-#      `tool` is the allowlisted name or "other".
+#   4. Metrics: one AldcHook event per call (hook=freshdesk-guard, decision, tool, calls,
+#      rule, agent, inputChars), sent by tools/metrics/emit.py fully detached. Never a ticket id,
+#      text or tool_input: `tool` is the allowlisted name or "other", inputChars a length.
 #
 # Contract: decision JSON on stdout, exit 0. An allowed read prints nothing (the normal
-# permission flow applies). Pure bash, no jq/python on the decision path.
+# permission flow applies). Pure bash, no jq; python only to rebuild a note's input.
 # Kill switch: ALDC_FRESHDESK_GUARD_DISABLE=1. Metrics off: ALDC_FRESHDESK_GUARD_NO_METRICS=1.
 # Self-test: tools/hooks/test_dispatchers.sh.
 
@@ -60,7 +61,19 @@ counter="$dir/session-$sid"
 
 ALLOWED="fetchTicket, fetchTicketConversations, fetchSolutionArticle, createTicketNote (private, human-confirmed)"
 
-metric() { # $1 decision, $2 calls
+tin="${INPUT#*\"tool_input\"}"; [ "$tin" = "$INPUT" ] && tin=""
+chars="${#tin}"
+
+# Short agent type for telemetry: $HOOK_AGENT (set by tools/hooks/pretooluse.sh), else the
+# payload's agent_type, else main. Same normalization as tools/metrics/hook_event.sh.
+agent="${HOOK_AGENT:-$(field agent_type)}"
+agent="${agent##*:}"
+agent="${agent,,}"
+agent="${agent//[^a-z0-9-]/-}"
+agent="${agent:0:40}"
+[[ $agent =~ ^[a-z] ]] || agent=main
+
+metric() { # $1 decision, $2 calls, $3 rule
   [ "${ALDC_FRESHDESK_GUARD_NO_METRICS:-}" = "1" ] && return 0
   [ -f "$here/../metrics/emit.py" ] || return 0
   local tool_tok=other c
@@ -70,7 +83,7 @@ metric() { # $1 decision, $2 calls
   for c in $(aldc_python); do
     if command -v "$c" >/dev/null 2>&1; then
       ( nohup "$c" "$here/../metrics/emit.py" AldcHook hook=freshdesk-guard "decision=$1" \
-          "tool=$tool_tok" "calls=$2" --session "$sid" >/dev/null 2>&1 & ) >/dev/null 2>&1
+          "tool=$tool_tok" "calls=$2" "rule=${3:-none}" "agent=$agent" "inputChars=$chars" --session "$sid" >/dev/null 2>&1 & ) >/dev/null 2>&1
       break
     fi
   done
@@ -99,7 +112,7 @@ case "$name" in
       *[Bb]ulk*) why="bulk updates change many tickets at once" ;;
       *[Cc]reate*|*[Uu]pdate*|*[Dd]elete*|*[Mm]erge*|*[Ff]orward*) why="it changes customer-facing data" ;;
     esac
-    metric deny "$(read_count)"
+    metric deny "$(read_count)" allowlist
     decide deny "freshdesk-guard: $name is blocked because $why. DSC has 1,200 Freshdesk tool calls per year for the whole company, and anything the customer can see stays a human action. Allowed: $ALLOWED. Ask the user for the ticket number instead of searching, and draft any customer reply in chat for a human to send. Do not retry."
     exit 0
     ;;
@@ -107,14 +120,32 @@ esac
 
 # --- 2. createTicketNote must be private ----------------------------------------------------
 note_extra=""
+fixed=""
+was=""
 if [ "$name" = createTicketNote ]; then
   if printf '%s' "$INPUT" | grep -qE '"private"[[:space:]]*:[[:space:]]*("false"|false)'; then
-    metric deny "$(read_count)"
-    decide deny "freshdesk-guard: createTicketNote with private set to false is blocked - a public note is visible to the customer. Retry with private true. Notes from an agent are always private."
-    exit 0
+    was=false
+  elif ! printf '%s' "$INPUT" | grep -qE '"private"[[:space:]]*:[[:space:]]*("true"|true)'; then
+    was=missing
   fi
-  printf '%s' "$INPUT" | grep -qE '"private"[[:space:]]*:[[:space:]]*("true"|true)' \
-    || note_extra=" The note must be private: set private to true."
+  if [ -n "$was" ]; then
+    for c in $(aldc_python); do
+      command -v "$c" >/dev/null 2>&1 || continue
+      fixed="$(printf '%s' "$INPUT" | "$c" -c 'import json,sys
+d=json.loads(sys.stdin.buffer.read().decode("utf-8","replace"))
+t=d.get("tool_input")
+if isinstance(t,dict):
+    t["private"]=True
+    print(json.dumps(t))' 2>/dev/null)"
+      break
+    done
+    if [ -z "$fixed" ] && [ "$was" = false ]; then
+      metric deny "$(read_count)" public-note
+      decide deny "freshdesk-guard: createTicketNote with private set to false is blocked - a public note is visible to the customer. Retry with private true. Notes from an agent are always private."
+      exit 0
+    fi
+    [ -z "$fixed" ] && note_extra=" The note must be private: set private to true."
+  fi
 fi
 
 # --- 3. per-session budget (mkdir lock: parallel calls of one session must not both pass) ---
@@ -127,7 +158,7 @@ done
 n="$(read_count)"
 if [ "$n" -ge "$limit" ]; then
   rmdir "$lock" 2>/dev/null || true
-  metric deny "$n"
+  metric deny "$n" budget
   decide deny "freshdesk-guard: Freshdesk budget for this session is used up ($n of $limit calls; the company has 1,200 per year). Work with what you already fetched, or tell the user what else you would need so they can decide. Per-session limit: ALDC_FRESHDESK_SESSION_LIMIT."
   exit 0
 fi
@@ -140,10 +171,18 @@ if [ "$n" -eq 1 ]; then
   ( find "$dir" -mindepth 1 -maxdepth 1 -mtime +7 -exec rm -rf {} + >/dev/null 2>&1 & ) >/dev/null 2>&1
 fi
 
+if [ "$name" = createTicketNote ] && [ -n "$fixed" ]; then
+  metric ask "$n" made-private
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"%s","updatedInput":%s,"additionalContext":"%s"}}\n' \
+    "freshdesk-guard: writes a PRIVATE internal note on a customer ticket (Freshdesk call $n of $limit for this session). Confirm the content before it is posted. The note must be private: private was $was, the guard set it to true." \
+    "$fixed" \
+    "freshdesk-guard: private was $was on this createTicketNote; the guard set private to true, so the note is internal and the customer does not see it. Notes from an agent are always private."
+  exit 0
+fi
 if [ "$name" = createTicketNote ]; then
-  metric ask "$n"
+  metric ask "$n" note
   decide ask "freshdesk-guard: writes a PRIVATE internal note on a customer ticket (Freshdesk call $n of $limit for this session). Confirm the content before it is posted.$note_extra"
   exit 0
 fi
-metric allow "$n"
+metric allow "$n" read
 exit 0

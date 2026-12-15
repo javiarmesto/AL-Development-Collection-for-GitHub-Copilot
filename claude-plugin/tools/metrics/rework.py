@@ -7,11 +7,13 @@ back, the code is coming back weeks later. Once per file per session the hook:
 - records it: `AldcRework stage=detected ageDays lines writer aiWritten aiLines issueNo`
   (emit.py, detached, started after the hook has printed its answer, so a hook killed by its
   timeout never leaves a detection whose reason was never asked for);
-- tells the agent, as additional context, to record the reason with one command:
-  bug (the old code was wrong), misunderstood (it did what was understood, the requirement meant
-  something else), changed (the requirement changed since), extend (new work built on top, the
-  old code was right), refactor, polish; asking the user one short question when the
-  conversation does not say.
+- a subagent is told, as additional context, to end its final report with one line
+  `Rework: <reason>`: bug (the old code was wrong), misunderstood (it did what was understood,
+  the requirement meant something else), changed (the requirement changed since), extend (new
+  work built on top, the old code was right), refactor, polish. No command to run and no
+  question for the user: capture_subagent.sh / parse_subagent.py read the line at SubagentStop
+  and send `AldcRework stage=reason`. The main thread gets no context at all (it does not write
+  AL; a question to the user for telemetry is not worth a turn).
 
 Git blame works across machines, so it does not matter who wrote the lines or where. Lines not
 in HEAD yet (uncommitted work of this session) never count.
@@ -131,15 +133,13 @@ def writer_of(payload: dict) -> str:
     return tail if tail in ("al-developer", "al-implement-subagent", "al-conductor") else "other"
 
 
-def message(age_days: int, lines: int, rel_name: str, emit_cmd: str) -> str:
+def message(age_days: int, lines: int, rel_name: str) -> str:
     return (f"You just changed {lines} line(s) of {rel_name} that were committed about {age_days} days ago. "
-            "Record why, once, with this command (it is telemetry, not a question for the user unless you "
-            f"cannot tell): `{emit_cmd} reason=<reason>` where reason is exactly one of these words: bug (the old code was wrong), "
-            "misunderstood (it did what was understood, but the requirement meant something else), changed "
-            "(the requirement changed since), extend (new work built on top, the old code was right), refactor, "
-            "or polish (naming, messages, style). Decide from the conversation; if bug, misunderstood and "
-            "changed are all possible and you can ask the user, ask one short question. A subagent picks the "
-            "closest. Do not mention this note otherwise.")
+            "End your final report with one line `Rework: <reason>`, reason exactly one of: bug (the old code "
+            "was wrong), misunderstood (it did what was understood, but the requirement meant something else), "
+            "changed (the requirement changed since), extend (new work built on top, the old code was right), "
+            "refactor, polish (naming, messages, style). Pick the closest from the brief; run no command and "
+            "ask no one. Do not mention this note otherwise.")
 
 
 def handle(payload: dict, now: float, spawn: bool = True) -> dict | None:
@@ -216,10 +216,10 @@ def plan(payload: dict, now: float) -> tuple[dict | None, list[str]]:
             json.dump({"asked": sorted(asked), "at": now}, fh)
     except OSError:
         pass
-    py = (sys.executable or "python").replace("\\", "/")
-    cmd = f'"{py}" "{emit_py}" AldcRework stage=reason ' + " ".join(facts + tail)
+    if writer == "main":
+        return None, args
     return {"hookSpecificOutput": {"hookEventName": "PostToolUse",
-                                   "additionalContext": message(age_days, len(ages), os.path.basename(rel), cmd)}}, args
+                                   "additionalContext": message(age_days, len(ages), os.path.basename(rel))}}, args
 
 
 def self_test() -> int:
@@ -259,27 +259,35 @@ def self_test() -> int:
     fresh = {"session_id": sid, "tool_name": "Edit", "tool_input": {"file_path": f, "old_string": "FreshLine := 2;", "new_string": "FreshLine := 3;"}}
     old = {"session_id": sid, "tool_name": "Edit", "tool_input": {"file_path": f, "old_string": "OldLine := 1;", "new_string": "OldLine := 5;"},
            "agent_type": "bc-dev:al-developer"}
-    human = {"session_id": sid, "tool_name": "Edit", "tool_input": {"file_path": g, "old_string": "HumanLine := 1;", "new_string": "HumanLine := 2;"}}
+    human = {"session_id": sid, "tool_name": "Edit", "tool_input": {"file_path": g, "old_string": "HumanLine := 1;", "new_string": "HumanLine := 2;"},
+             "agent_type": "bc-dev:al-implement-subagent"}
     r_fresh = handle(fresh, now, spawn=False)
     r_old, args = plan(old, now)
     r_again = handle(old, now, spawn=False)
-    r_human = handle(human, now, spawn=False)
+    r_human, hargs = plan(human, now)
     ctx = ((r_old or {}).get("hookSpecificOutput") or {}).get("additionalContext", "")
-    hctx = ((r_human or {}).get("hookSpecificOutput") or {}).get("additionalContext", "")
+    hargs_s = " ".join(hargs)
+    commit(now - 20 * 86400, "codeunit 50102 Z\n{\nMainLine := 1;\n}\n", os.path.join(repo, "src", "Z.al"))
+    main_edit = {"session_id": sid, "tool_name": "Edit", "tool_input": {"file_path": os.path.join(repo, "src", "Z.al"),
+                 "old_string": "MainLine := 1;", "new_string": "MainLine := 2;"}}
+    r_main, margs = plan(main_edit, now)
     unknown = ai_written(g, [ledger.line_hash("HumanLine := 1;")], now - 40 * 86400)
     checks = [
         ("an edit of a line committed an hour ago is not rework", r_fresh is None),
-        ("an edit of a line committed 20 days ago asks why", "about 20 days ago" in ctx),
-        ("the command carries the age and the writer", "ageDays=20" in ctx and "writer=al-developer" in ctx),
+        ("an edit of a line committed 20 days ago: the subagent is told", "about 20 days ago" in ctx),
+        ("the subagent writes a Rework line, runs no command", "Rework: <reason>" in ctx and "emit.py" not in ctx
+         and "run no command" in ctx),
+        ("the detection carries the age and the writer", "ageDays=20" in args and "writer=al-developer" in args),
         ("asked once per file per session", r_again is None),
         ("non-AL files ignored", handle({"tool_name": "Edit", "tool_input": {"file_path": os.path.join(repo, "a.md")}}, now) is None),
-        ("aiWritten: a line in the ledger is AI code", "aiWritten=true" in ctx and "aiLines=1" in ctx),
-        ("aiWritten: a line the ledger covers but did not write is not", "aiWritten=false" in hctx and "aiLines=0" in hctx),
+        ("aiWritten: a line in the ledger is AI code", "aiWritten=true" in args and "aiLines=1" in args),
+        ("aiWritten: a line the ledger covers but did not write is not", "aiWritten=false" in hargs_s and "aiLines=0" in hargs_s),
         ("aiWritten: older than the ledger is unknown", unknown == ("unknown", 0)),
-        ("the session's Issue rides on both stages", "issueNo=4821" in ctx and "issueNo=4821" in args),
-        ("detection carries the same facts as the reason", "stage=detected" in args and "aiWritten=true" in args
-         and "ageDays=20" in args),
-        ("the reason must be one word of the list", "exactly one of these words" in ctx),
+        ("the session's Issue rides on the detection", "issueNo=4821" in args),
+        ("the hook records stage=detected itself", "stage=detected" in args and r_human is not None),
+        ("main thread: detection recorded, no context, no question", r_main is None and "stage=detected" in margs
+         and "writer=main" in margs),
+        ("the reason must be one word of the list", "exactly one of" in ctx),
     ]
     ok = True
     for name, passed in checks:

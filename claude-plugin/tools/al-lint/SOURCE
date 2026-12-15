@@ -1,8 +1,9 @@
 tool=dsc-al-lint
 version=0.1.0
 repository=DSC-Group-Srl/dsc-code-reader
-commit=37f2b31e938b675ffe927351d8fca67c8405f151
-built=2026-12-11
+commit=37f2b31e938b675ffe927351d8fca67c8405f151-dirty
+built=2026-12-15
 bcquality_repository=microsoft/BCQuality
 bcquality_ref=v1.11
 bcquality_pin=39daa488c3eb2bb5ecf90df519a3768d8abe69ec
+note=built from the uncommitted working tree of dsc-code-reader on top of commit 37f2b31e938b675ffe927351d8fca67c8405f151 (TryFunction rollback rule follows called procedures, workspace pre-pass for TableType = Temporary tables; TryFunction rules stable); rebuild after that change is committed

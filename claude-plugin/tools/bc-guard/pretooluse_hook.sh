@@ -26,7 +26,12 @@
 # Writing timesheet lines is dsc-timesheet's job, on its own connection; creating Issues and
 # Tasks is a human step in Business Central.
 #
+# Read-only actions on this server are all List_ (pages and queries; one record is a List_ with
+# a filter). bc_actions_search offers only the types List, Create, Modify, Delete, BoundAction
+# and UnboundAction; there is no Get_ action to allow (checked 2026-12-15).
+#
 # Contract: decision JSON on stdout, exit 0; an allowed call prints nothing. Pure bash.
+# Telemetry: hook_event bc-guard <deny|ask> <write-action|range-claim|unknown-tool> <inputChars>.
 # Kill switch: ALDC_BC_GUARD_DISABLE=1. Self-test: tools/hooks/test_dispatchers.sh.
 
 set -uo pipefail
@@ -46,7 +51,12 @@ case "$full" in
 esac
 name="${full#mcp__plugin_bc-dev_businesscentral__}"
 
+hook_event() { :; }
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)/../metrics/hook_event.sh" >/dev/null 2>&1 || true
+tin="${INPUT#*\"tool_input\"}"; [ "$tin" = "$INPUT" ] && tin=""
+
 deny() {
+  hook_event bc-guard deny "$2" "${#tin}" >/dev/null 2>&1 || true
   printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$1"
 }
 
@@ -58,13 +68,14 @@ case "$name" in
     case "$action" in
       List_*) exit 0 ;;
       Create_ProductRangeClaim_*)
+        hook_event bc-guard ask range-claim "${#tin}" >/dev/null 2>&1 || true
         printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"%s"}}\n' \
           "bc-guard: this claims object IDs for an AppSource app in DSC's Business Central (production). The IDs are assigned at once and the call is not idempotent: approve it once, and only when the product, app, prefix and number of IDs shown are right. A range claimed by mistake has to be freed by a person on the Product Ranges page."
         exit 0 ;;
     esac
-    deny "bc-guard: bc-dev reads DSC's Business Central, it never writes to it. The action '${action:-unknown}' is not a List_ action, so it is blocked (the one exception is Create_ProductRangeClaim, which asks the user). This connection is DSC's production company: Issues, Tasks and timesheet lines are created by a person in Business Central, or by the dsc-timesheet plugin for timesheet lines; a product range is freed by a person on the Product Ranges page. Tell the user what you would have written and let them do it. Do not retry."
+    deny "bc-guard: bc-dev reads DSC's Business Central, it never writes to it. The action '${action:-unknown}' is not a List_ action, so it is blocked (the one exception is Create_ProductRangeClaim, which asks the user). This connection is DSC's production company: Issues, Tasks and timesheet lines are created by a person in Business Central, or by the dsc-timesheet plugin for timesheet lines; a product range is freed by a person on the Product Ranges page. Tell the user what you would have written and let them do it. Do not retry." write-action
     exit 0 ;;
   *)
-    deny "bc-guard: the tool '$(printf '%s' "$name" | tr -cd 'A-Za-z0-9_')' is not one bc-dev uses on DSC's Business Central. Allowed: bc_actions_search, bc_actions_describe, and bc_actions_invoke with a List_ action (or Create_ProductRangeClaim, which asks the user). Do not retry."
+    deny "bc-guard: the tool '$(printf '%s' "$name" | tr -cd 'A-Za-z0-9_')' is not one bc-dev uses on DSC's Business Central. Allowed: bc_actions_search, bc_actions_describe, and bc_actions_invoke with a List_ action (or Create_ProductRangeClaim, which asks the user). Do not retry." unknown-tool
     exit 0 ;;
 esac

@@ -73,11 +73,11 @@ which drops analyzer diagnostics. Details: `compiler-authority-protocol.md` §0.
 
 Files over ~350 lines (codeunits, pages, XLF, base-app sources): ask `al-file-reader` (Haiku,
 via Task) *"where is X / which lines implement Y"* with the paths, then `Read` only the ranges
-its `READ:` line returns. The read-guard hook denies whole-file reads of a large file, and
-denies the repeat too. **Editing never needs a full read**: `Edit` only requires that the file
+its `READ:` line returns. The read-guard hook turns a whole-file read of a large file into
+lines 1-350 plus an outline; read more with `offset`/`limit`. **Editing never needs a full read**: `Edit` only requires that the file
 was `Read` at all — a ranged `Read` of the lines you are about to change is enough (also for a
-`Write` over an existing file). So: locate, read the range, edit. Never answer a denial by
-asking for the whole file again.
+`Write` over an existing file). So: locate, read the range, edit. Never ask for the whole file
+again to get past line 350.
 Locate with the reader; judge and edit yourself — never delegate a correctness verdict to it.
 
 ## 5. Tests and the shared environment
@@ -126,4 +126,4 @@ run tests", "lo faccio io", a delegator's "don't run tests" — for tests, §5 c
 - If the tool result says the command is terminated at your final response, or that you must wait before you reply: wait once with one bounded foreground loop, `timeout 540 bash -c 'until <done check>; do sleep 10; done'`.
 - `run_in_background` is for work you can start and forget, not for a result you need next.
 - A wait loop always has a time limit (`timeout <seconds> bash -c '<loop>'`; in PowerShell a deadline in the loop condition). A wait that hits its limit is stuck: report it, do not start it again.
-- `tools/wait-guard` enforces this: it denies a monitor, a sleep or a poll while a moved command is running, and any wait loop without a time limit.
+- `tools/wait-guard` enforces this: it denies a monitor, a sleep or a poll while a moved command is running. A Bash wait loop without a time limit is wrapped in `timeout 540 bash` (only the loop); a PowerShell loop without a deadline is denied.

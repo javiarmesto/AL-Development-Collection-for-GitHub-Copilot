@@ -66,6 +66,9 @@ rollback (data migration, idempotency, uninstall behaviour).}
 
 ## 7. Spec Decomposition *(omit if one spec suffices)*
 
+The sub-specs together cover the **whole** requirement: every part of the Source sits in one of
+them. A part outside every sub-spec needs the user's answer ref (`A-<n>`) — ask, never cut it here.
+
 | Spec ID | Scope | Depends on |
 |---------|-------|------------|
 
@@ -75,6 +78,8 @@ rollback (data migration, idempotency, uninstall behaviour).}
 
 - HIGH only. MEDIUM features record their decisions in the spec's §Decisions instead.
 - No AL code, no object/ID tables, no procedure signatures, no phase or test lists.
+- No deferral: the spec template's forbidden wording (`phase 2`, `out of scope`, `follow-up`,
+  `later`, `fase 2` …) never appears here. A part you cannot design is a question for the user.
 - Every decision, risk and diagram must be load-bearing; counts are minimums for
   auditability, not targets.
 - Keep **Status** current: `Proposed` → `Approved` → `Implemented` → `Superseded`.

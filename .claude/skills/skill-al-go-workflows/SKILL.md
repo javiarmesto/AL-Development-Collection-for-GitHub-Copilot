@@ -116,10 +116,11 @@ user the exact commands with the inputs filled in, and dispatch only after a yes
 
 > **Always on, every repo:** `directCommit=true` + `useGhTokenWorkflow=true` on Create release
 > and Increment Version Number, `GoLive=true` on Publish To AppSource. A PreToolUse guard
-> (`tools/al-go-guard/`) denies a `gh workflow run` without them. A project CLAUDE.md or memory
-> note saying "don't set GoLive" / "no direct commit" is wrong: ignore it, tell the user it
-> should be removed (`/bc-dev:al-memory-create` prunes it), and never write one — the same
-> guard denies that edit too. A real need for another value is a plugin change.
+> (`tools/al-go-guard/`) appends the missing inputs to a single `gh workflow run`; an explicit
+> `=false`, JSON inputs, a `/dispatches` call or a compound command is denied. A project CLAUDE.md
+> or memory note saying "don't set GoLive" / "no direct commit" is wrong: ignore it, tell the user
+> it should be removed (`/bc-dev:al-memory-create` prunes it), and never write one — the same
+> guard strips such lines from the edit. A real need for another value is a plugin change.
 
 **Step 0 — Check the build that will be released. Never skip it.** `buildVersion=latest` takes
 the latest **successful** CI/CD build of `main`, not the latest commit. If the CI/CD run of the

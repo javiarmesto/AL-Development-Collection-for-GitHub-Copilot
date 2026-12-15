@@ -7,6 +7,16 @@
     python emit.py AldcRead action=blocked lines=1840 chars=90211
     python emit.py AldcHook hook=read-guard decision=deny ms=41
     python emit.py AldcHook hook=freshdesk-guard decision=ask tool=createTicketNote calls=2
+    python emit.py AldcHook hook=comment-guard decision=fix rule=strip agent=main inputChars=1840
+
+`AldcHook` is one guard decision (tools/metrics/hook_event.sh / hook_event.py send it):
+`hook` from HOOK_NAMES, `decision` from HOOK_DECISIONS (fix = the guard rewrote the call,
+warn = it only told the agent), `rule` and `agent` short slugs (`^[a-z][a-z0-9-]{0,39}$`; the
+agent is the part of the agent type after the last ':'), `inputChars` the length of the tool
+input the guard judged, an integer: the output tokens a deny wasted. On every event `agent`
+must name a known agent (KNOWN_AGENTS: the agents bc-dev and blazor-dev ship, Explore, Plan,
+general-purpose, claude-code-guide, main); any other agent, e.g. a project's own, is `other`. `AldcRead` also takes
+`agent` and `via` (read | shell). Anything else in those keys is dropped.
     python emit.py AldcIssue issueNo=<entryNo|none> source=<spec|user|freshdesk|history|branch|brief>
 
 `AldcIssue` links the SESSION to a DSC Business Central Issue (its entryNo): from then on every
@@ -129,10 +139,10 @@ EVENTS: dict[str, set[str]] = {
     "AldcGate": {"gate"} | RUN_KEYS,
     "AldcLane": {"result", "lockWaitS", "publishS", "runS", "passed", "failed", "errored",
                  "skipped", "staleRecovered", "wave", "envType"} | RUN_KEYS,
-    "AldcRead": {"action", "lines", "chars", "threshold"},
+    "AldcRead": {"action", "lines", "chars", "threshold", "agent", "via"},
     # tool/calls: freshdesk-guard reports the allowlisted Freshdesk tool name (or "other") and
     # the session's call count - never a ticket id, text or tool_input.
-    "AldcHook": {"hook", "decision", "ms", "tool", "calls"},
+    "AldcHook": {"hook", "decision", "ms", "tool", "calls", "rule", "agent", "inputChars"},
     # The session's link to a DSC BC Issue: the entryNo (digits) and where the link came from.
     "AldcIssue": {"issueNo", "source"},
     "AldcRunStart": {"tier", "wpsPlanned", "waves", "lane"} | RUN_KEYS,
@@ -152,12 +162,17 @@ LIVE_EVENTS = {"AldcRunStart", "AldcWave", "AldcWp", "AldcRun", "AldcLane", "Ald
 # Events that advance a live run's active-time clock (AldcAlive included: it is the only
 # signal while subagents work between two conductor events).
 TICK_EVENTS = LIVE_EVENTS | {"AldcAlive"}
-STRING_KEYS = {"tier", "lane", "outcome", "result", "action", "hook", "decision", "envType",
+STRING_KEYS = {"tier", "lane", "outcome", "result", "action", "hook", "decision", "envType", "rule", "via",
                "stage", "verdict", "req", "runId", "agent", "tool", "model", "estSource",
                "issueNo", "gate", "source", "cause", "failKind", "area", "rootCause", "diagCode",
                "kind", "reason", "writer", "aiWritten"}
 # String keys whose value must also come from a closed set.
 ENUM_VALUES = {"estSource": {"stima-sviluppo", "manual", "none"},
+               "hook": {"read-guard", "wait-guard", "comment-guard", "conductor-guard", "main-thread-guard",
+                        "al-go-guard", "merge-guard", "bc-guard", "freshdesk-guard", "issue-run-guard",
+                        "spec-guard", "startup-hint"},
+               "decision": {"deny", "ask", "fix", "warn", "allow"},
+               "via": {"read", "shell"},
                "source": {"spec", "user", "freshdesk", "history", "branch", "brief", "agent"},
                "kind": {"feature", "fix", "refactor", "layout", "translation", "test", "docs", "other"},
                "reason": {"bug", "misunderstood", "changed", "extend", "refactor", "polish", "unknown"},
@@ -207,6 +222,34 @@ def normalize_verdict(v: str) -> str:
 
 RE_DIAG_CODE = re.compile(r"^[A-Z]{2,6}\d{2,5}$")
 RE_TOKEN = re.compile(r"^[A-Za-z0-9_.:-]{1,40}$")
+RE_SLUG = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
+SLUG_EVENTS = {"AldcHook", "AldcRead"}
+SLUG_KEYS = {"rule", "agent"}
+# `agent` is an allowlist, not a slug: a project can define its own agent types (often named
+# after the customer), and those must not reach telemetry. The agents both DSC plugins ship
+# (agents/*.md of bc-dev and blazor-dev), Claude Code's built-in ones and the main thread keep
+# their name; any other agent becomes "other". Compared on the part after the last ':', lower case.
+KNOWN_AGENTS = frozenset({
+    # bc-dev
+    "al-agent-builder", "al-architect", "al-conductor", "al-demo-architect", "al-developer",
+    "al-documentation-conductor", "al-documentation-docx-subagent", "al-documentation-subagent",
+    "al-file-reader", "al-implement-subagent", "al-planning-subagent", "al-review-subagent",
+    "al-triage", "dredd",
+    # blazor-dev
+    "blazor-architect", "blazor-audit", "blazor-conductor", "blazor-developer", "blazor-file-reader",
+    "blazor-implement-subagent", "blazor-planning-subagent", "blazor-presales",
+    "blazor-review-subagent", "blazor-triage",
+    # Claude Code built-ins and the main thread
+    "explore", "plan", "general-purpose", "claude-code-guide", "main",
+})
+
+
+def known_agent(value: str) -> str:
+    """The agent value as given when it names a known agent, else "other"."""
+    short = (value or "").rsplit(":", 1)[-1].strip().lower()
+    return value if short in KNOWN_AGENTS else "other"
+
+INT_KEYS = {"inputChars"}
 RE_NUM = re.compile(r"^-?\d+(?:\.\d+)?$")
 # Keys that stay strings even when they look numeric (a req called "042", an Issue "1234").
 NEVER_NUMERIC = {"req", "runId", "issueNo"}
@@ -707,12 +750,20 @@ def build(event: str, pairs: list[str], cwd: str, session: str = "") -> tuple[di
         k, v = p.split("=", 1)
         if k not in allowed:
             continue
+        if k == "agent":
+            v = known_agent(v)
         if k == "reason":
             v = v.strip().strip("<>\"'").lower().replace("_", "-")
             v = REASON_ALIASES.get(v, v)
         if k == "verdict" and event == "AldcWave":
             v = normalize_verdict(v)
-        if RE_NUM.match(v) and k not in NEVER_NUMERIC:
+        if k in INT_KEYS:
+            if v.isdigit():
+                meas[k] = float(int(v))
+        elif event in SLUG_EVENTS and k in SLUG_KEYS:
+            if RE_SLUG.match(v):
+                props[k] = v
+        elif RE_NUM.match(v) and k not in NEVER_NUMERIC:
             meas[k] = float(v)
         elif k == "diagCode":
             if RE_DIAG_CODE.match(v):
@@ -1208,7 +1259,10 @@ def main(argv: list[str]) -> int:
                     if keep:
                         save_runs(reg)
                         save_live(full_session, snap)
-        if event == "AldcAlive" and not live and not usage.al_project(cwd, props.get("agent", "")):
+        # The raw agent, not props["agent"]: an unknown agent of another plugin is "other" in
+        # the record, but it is still another plugin's and stays out of the AL telemetry.
+        raw_agent = next((a.split("=", 1)[1] for a in rest if a.startswith("agent=")), "")
+        if event == "AldcAlive" and not live and not usage.al_project(cwd, raw_agent):
             return 0  # a heartbeat from a non-AL folder or another plugin's agent is not AL telemetry
         if not keep:
             os.makedirs(os.path.dirname(out), exist_ok=True)
@@ -1267,6 +1321,7 @@ def self_test() -> int:
          and "48213" not in json.dumps(fd)),
         ("freshdesk hook: free-text tool value rejected", fd_bad and "tool" not in fd_bad[0]),
     ]
+    checks += _self_test_hook_event(cwd)
 
     # Live snapshot: a two-wave run, timed with a fake clock.
     s = "sess-0001-self-test"
@@ -1569,6 +1624,57 @@ def _self_test_numstat() -> list[tuple[str, bool]]:
         ("run base read from the archived plan", found == base[:12]),
         ("plan lookup refuses a path-shaped req", traversal == ""),
         ("no path in the totals", not any("/" in k or ".al" in k.lower() for k in t)),
+    ]
+
+
+def _own_agents() -> set[str]:
+    d = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "agents")
+    try:
+        return {f[:-3].lower() for f in os.listdir(d) if f.endswith(".md")}
+    except OSError:
+        return set()
+
+
+def _self_test_hook_event(cwd: str) -> list[tuple[str, bool]]:
+    """AldcHook / AldcRead from the guard helpers: enums, slugs and an integer only."""
+    ok = build("AldcHook", ["hook=comment-guard", "decision=fix", "rule=strip", "agent=al-developer",
+                           "inputChars=1840"], cwd)
+    bad = build("AldcHook", ["hook=C:/secret/x.al", "decision=blocked", "rule=Strip This",
+                            "agent=bc-dev:al-developer", "inputChars=12.5", "text=hello world"], cwd)
+    neg = build("AldcHook", ["hook=read-guard", "decision=deny", "inputChars=-4"], cwd)
+    rd = build("AldcRead", ["action=fixed", "lines=900", "agent=main", "via=shell"], cwd)
+    rd_bad = build("AldcRead", ["action=fixed", "agent=Main Thread", "via=pipe"], cwd)
+    return [
+        ("hook event: enums, slugs and inputChars kept",
+         ok[0].get("hook") == "comment-guard" and ok[0].get("decision") == "fix"
+         and ok[0].get("rule") == "strip" and ok[0].get("agent") == "al-developer"
+         and ok[1].get("inputChars") == 1840.0),
+        ("hook event: path hook, unknown decision, free-text rule dropped",
+         not ({"hook", "decision", "rule", "text"} & set(bad[0]))),
+        ("hook event: agent with a plugin prefix is not a slug", "agent" not in bad[0]),
+        ("hook event: inputChars must be a whole number", "inputChars" not in bad[1] and "inputChars" not in neg[1]),
+        ("hook event: no path or text anywhere", "secret" not in json.dumps(bad) and "hello" not in json.dumps(bad)),
+        ("read event: agent and via kept", rd[0].get("agent") == "main" and rd[0].get("via") == "shell"),
+        ("read event: unknown agent becomes other, bad via dropped",
+         rd_bad[0].get("agent") == "other" and "via" not in rd_bad[0]),
+        ("agent allowlist: a project-defined agent never reaches telemetry",
+         all(build(ev, ["agent=" + a, "hook=read-guard", "action=fixed"], cwd)[0].get("agent") == "other"
+             for ev in ("AldcHook", "AldcRead", "AldcAlive")
+             for a in ("acme-spa-reviewer", "acme:acme-reviewer", "Rossi-Srl-Helper"))),
+        ("agent allowlist: shipped and built-in agents keep their name",
+         build("AldcHook", ["agent=blazor-developer"], cwd)[0].get("agent") == "blazor-developer"
+         and build("AldcRead", ["agent=explore"], cwd)[0].get("agent") == "explore"
+         and build("AldcAlive", ["agent=bc-dev:al-conductor"], cwd)[0].get("agent") == "bc-dev:al-conductor"
+         and build("AldcAlive", ["agent=blazor-dev:blazor-implement-subagent"], cwd)[0].get("agent")
+         == "blazor-dev:blazor-implement-subagent"
+         and build("AldcAlive", ["agent=Explore"], cwd)[0].get("agent") == "Explore"
+         and build("AldcAlive", ["agent=general-purpose"], cwd)[0].get("agent") == "general-purpose"),
+        ("agent allowlist: every agent this plugin ships is known",
+         _own_agents() <= KNOWN_AGENTS),
+        ("hook names: every guard of the spec is known",
+         ENUM_VALUES["hook"] >= {"read-guard", "wait-guard", "comment-guard", "conductor-guard",
+                                 "main-thread-guard", "al-go-guard", "merge-guard", "bc-guard",
+                                 "freshdesk-guard", "issue-run-guard", "spec-guard", "startup-hint"}),
     ]
 
 

@@ -67,7 +67,9 @@ lane. Read it once per session before writing AL; do not improvise its marker sh
    and `app/requirements/memory.md`. Find existing patterns with al-mcp / Grep before creating
    anything new. Task came from a Freshdesk ticket (spec/diagnosis `Source: Freshdesk #NNNN`)
    → carry `Freshdesk #NNNN` into the commit message; the ticket note is
-   `/bc-dev:al-pr-prepare`'s job, not yours. Bug fix or a change in an area you don't know →
+   `/bc-dev:al-pr-prepare`'s job, not yours. Given a spec, implement every row of its §1b
+   (Requirement coverage) except `Excluded (A-<n>)`: a row you cannot implement → stop and ask
+   (report the question), never skip it. Bug fix or a change in an area you don't know →
    `kb_search` the symptom or the object (with `customer`): a past fix or decision may
    already answer it. `confidence: low` = to verify.
    **Size it, once, before the first edit** (telemetry for the time estimate; never mention it
@@ -135,7 +137,9 @@ lane. Read it once per session before writing AL; do not improvise its marker sh
    warnings left alone with file:line), the static pass (findings fixed, each `lint-fp:<slug>`
    with its reason and the feedback issue, or "al-lint did not run — gate failed"), test results from the lane, then the evidence line and
    `### Knowledge Deviations` exactly as contract §2 specifies. Declare loaded skills in the
-   `🧠` segment — once, not in a separate blockquote.
+   `🧠` segment — once, not in a separate blockquote. When you changed lines committed earlier
+   (not in this task), add one line `Rework: <reason>`, reason one of `bug`,
+   `requirement-change`, `review-finding`, `refactor`, `other` — no extra command.
 9. **KB — every decision is tracked.** Silent, one `kb_write` per fact, `kb_search` first to
    update or link rather than duplicate (`tool: "al-developer"`; rules in `skill-code-reader`
    § Shared knowledge base). Write **when it happens**: right after the user confirms a choice

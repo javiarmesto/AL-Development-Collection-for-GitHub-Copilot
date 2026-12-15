@@ -34,6 +34,11 @@ Route user requests to the appropriate agent:
 | MEDIUM | 2-3 areas, internal integrations | `/bc-dev:al-spec-create` (with §Decisions) -> `bc-dev:al-conductor` — 1-3 WPs, ≤2 waves |
 | HIGH | 4+ areas or external integrations | `bc-dev:al-architect` -> `/bc-dev:al-spec-create` -> `bc-dev:al-conductor` — ≤6 WPs, ≤3 waves |
 
+The WP and wave caps never trim scope: when the requirement does not fit, ask (more waves, a
+bigger tier, or an exclusion the user decides). Everything connected to the requirement is in
+the spec; a part the agent cannot specify is an open question for the user, never "phase 2" or
+"a follow-up" (spec-template §1b Requirement coverage, §12 Open Questions).
+
 Present the complexity assessment and wait for user confirmation before proceeding. For
 **HIGH** complexity, also ask the user whether they want to switch the session to Opus
 before work begins — HIGH-complexity work (4+ areas, external integrations, architecture
@@ -82,6 +87,14 @@ once, in prose. They need to understand what is being decided, not decode the pl
 - **Answer what you can first.** Drop questions the spec, the code or an earlier answer
   already settles.
 - **Hand the answers back** to the agent (SendMessage, or a new Task carrying them).
+- **Spec questions before the conductor.** A spec's Open Questions (§12) are asked in the main thread
+  before al-conductor launches. `tools/spec-guard/answers_hook.sh` records each answer as
+  `A-<n>` in `.dsc/answers.jsonl` (git-ignored, shared with blazor-dev; an agent write to it is
+  denied); that ref is written back into Open Questions (§12), the *Excluded by the user* table
+  and Requirement coverage (§1b). The launch is denied while a row is open, an exclusion cites
+  no recorded answer that says to exclude, or a coverage cell is empty. A spec in the old
+  template (no Requirement coverage) is not blocked: it gets a one-time migrate note. Several
+  candidate specs with none named, or a check that fails to run, make the hook ask.
 
 This is wired into the routing SessionStart hook (`tools/routing/precondition_hook.sh`), which
 is what actually reaches the main thread in a consuming project.
@@ -170,9 +183,9 @@ guards included (issue #77). So `hooks/hooks.json` has **one bash entry per even
   with its own timeout, and merges their `additionalContext` into one JSON payload (pure bash,
   no python). `tools/environment/git-bash-check.ps1` stays a separate PowerShell hook.
 - **PreToolUse** (no matcher) → `tools/hooks/pretooluse.sh`: starts `metrics/alive.sh` in the
-  background, then routes by `tool_name` — Read to the read-guard, Bash/PowerShell to al-go-guard
-  then the read-guard and wait-guard, Write/Edit to conductor-guard, al-go-guard, then main-thread-guard (first
-  deny wins), `mcp__plugin_bc-dev_freshdesk__*`
+  background, then routes by `tool_name` — Read to the read-guard, Bash/PowerShell to al-go-guard,
+  merge guard, read-guard and wait-guard, Write/Edit to conductor-guard, comment-guard, spec-guard
+  `write_check.sh`, al-go-guard, then main-thread-guard, `mcp__plugin_bc-dev_freshdesk__*`
   to `freshdesk-guard` (allowlist, per-session cap, `createTicketNote` → human ask, private
   only; kill switch `ALDC_FRESHDESK_GUARD_DISABLE=1`), `mcp__plugin_bc-dev_businesscentral__*`
   to `bc-guard` (only `List_` actions run on DSC's Business Central; `Create_ProductRangeClaim`
@@ -181,14 +194,46 @@ guards included (issue #77). So `hooks/hooks.json` has **one bash entry per even
   only once the Business Central Issue was asked; kill switch
   `ALDC_ISSUE_RUN_GUARD_DISABLE=1`), Monitor to `wait-guard`, and other tools to `wait-guard`
   only while a wait is armed (`tools/wait-guard/`; kill switch `DSC_WAIT_GUARD_DISABLE=1`).
-  Otherwise silent.
-- **PostToolUse** (matcher `Bash|PowerShell`) → `tools/wait-guard/posttooluse_hook.sh`: when a
-  command is moved to the background, it arms the agent for 30 minutes so the agent ends its
-  turn instead of polling. Kill switch `DSC_WAIT_GUARD_DISABLE=1`.
+  Otherwise silent. **Guards fix before they deny**: a guard that can correct the call returns
+  `updatedInput` plus `additionalContext` and no permission decision, and the dispatcher hands
+  the rewritten call to the next guard (`tools/hooks/chain.py` merges the answers: one
+  `updatedInput`, contexts in order, ask if any guard asked). The first deny still wins. Guards
+  get `HOOK_AGENT`, `HOOK_SESSION` and `PLUGIN_TOOLS` from the dispatcher. If `chain.py` cannot run, the dispatcher
+  keeps the first deny, else the first ask exactly as its guard wrote it, else the last rewrite.
+  Bash/PowerShell also go to `spec-guard/shell_check.sh` (denies writing to `answers.jsonl`).
+  Telemetry `agent` values come from a fixed list of known agents; anything else is `other`. A deny is kept only
+  where no correct rewrite exists or the user must decide.
+- **UserPromptSubmit** → `tools/prompt-reminder/prompt_hook.sh`: in AL workspaces, one line per
+  prompt: code edits go to al-developer, describe the change instead of pasting code. A denied
+  Write has already cost its output tokens, so the reminder comes before the model writes.
+  Kill switch `ALDC_PROMPT_REMINDER_DISABLE=1`.
+- **PostToolUse**, one entry per matcher, so one bash process per call:
+  `Bash|PowerShell` → `tools/hooks/posttooluse_shell.sh` (runs the wait-guard post hook, which
+  arms the agent for 30 minutes when a command is moved to the background, and the AL-Go
+  `startup_failure_hint.sh`, and merges their contexts); `Edit|MultiEdit|Write` →
+  `tools/metrics/rework_hook.sh`; `AskUserQuestion` → `tools/spec-guard/answers_hook.sh`
+  (records each answer as `A-<n>` in `.dsc/answers.jsonl`, shared with blazor-dev; only the hook may write it, an agent write is denied).
 - **SessionEnd**, **SubagentStop**: one script each, unchanged.
 
-A new hook script goes into the matching dispatcher, never as a second `hooks.json` entry for an event that has a dispatcher; `PostToolUse` has exactly one entry (the wait guard), so nothing starts in parallel there.
-Self-test: `bash tools/hooks/test_dispatchers.sh`.
+A new hook script goes into the matching dispatcher, never as a second entry under the same
+event and matcher. Self-test: `bash tools/hooks/test_dispatchers.sh`.
+
+## Guards that fix the call
+
+| Guard | Fixes | Still denies or asks |
+|---|---|---|
+| read-guard | whole Read of a repo source file over 350 lines → lines 1-350 + tree-sitter outline; bare `cat`/`type`/`Get-Content` → first 350 lines | never |
+| wait-guard | Bash wait loop without a limit → only the loop wrapped in `timeout 540 bash -c '…'` (whole command when it cannot be isolated), tool timeout 600000; background commands untouched | PowerShell loop without a deadline; Monitor/sleep/poll while armed |
+| comment-guard | strips added comments (file line numbers in the notice); AL `Commit()` comment allowed on, above, or above blank/attribute lines before the call | an edit that only added comments; a comment line of its own in the C/AL property area (`//` inside a property value is text). Handles Write, Edit and MultiEdit, CRLF and CP850 files |
+| al-go-guard | appends missing fixed inputs to one `gh workflow run`; strips added CLAUDE.md/memory lines that turn them off | explicit `=false`, JSON inputs, `/dispatches`, compound commands |
+| freshdesk-guard | public note → private, then asks | allowlist, budget |
+| merge guard | — (parses variables, loops, `cd`, heredocs; login cached 24 h) | asks only for a PR someone else opened, or one it cannot identify |
+| main-thread / conductor guard | — (one-line deny; conductor matches `bc-dev:al-conductor`) | code edits from the main thread or the conductor |
+| spec-guard | — (warns on deferral wording, never denies a write) | conductor or developer-with-spec launch while a new-template spec has open questions, an exclusion without a recorded exclude answer, or an empty coverage cell (old template: migrate note only; errors or several candidate specs: ask); an agent write to `.dsc/answers.jsonl` |
+| bc-guard | — | every write to DSC's Business Central (no read-only `Get_*` actions exist) |
+
+Every decision is an `AldcHook` event (`hook`, `decision` fix/deny/ask/warn/allow, `rule`,
+`agent`, `inputChars`) through `tools/metrics/hook_event.sh` / `hook_event.py`; KQL H1–H4.
 
 ## Git branches and AL-Go release inputs
 
@@ -203,11 +248,22 @@ Self-test: `bash tools/hooks/test_dispatchers.sh`.
   drifted it prints one plain `Proposed fix: …` sentence; Claude always offers it (also at
   session start, from the last fetch) and on yes reruns with `--fix` (merge the missing commits,
   push both; a conflict aborts and lists the files). Never force-pushes or resets. Subagents never create branches.
-- **AL-Go release inputs are always on** (`tools/al-go-guard/`, PreToolUse): a `gh workflow run`
+- **AL-Go release inputs are always on** (`tools/al-go-guard/`, PreToolUse): a single `gh workflow run`
   of Create release / Increment Version Number without `directCommit=true` +
-  `useGhTokenWorkflow=true`, or of Publish To AppSource without `GoLive=true`, is denied; so is
-  writing those inputs into a CLAUDE.md or memory file (removing them stays allowed). Kill
-  switch `ALDC_ALGO_GUARD_DISABLE=1`.
+  `useGhTokenWorkflow=true`, or of Publish To AppSource without `GoLive=true`, gets the missing
+  inputs appended; an explicit `=false`, JSON inputs, a `/dispatches` call or a compound command
+  is denied. Lines a CLAUDE.md or memory edit adds that turn them off are stripped. The
+  `startup_failure` hint fires only on `gh run` / `gh api …/actions/runs` output and reads
+  `branch-protection-enabled` itself. Kill switch `ALDC_ALGO_GUARD_DISABLE=1`.
+  Self-tests: `tools/al-go-guard/test_algo.sh`, `tools/freshdesk-guard/test_freshdesk.sh`,
+  `tools/bc-guard/test_hook.sh`, `tools/conductor-guard/test_hook.sh`,
+  `tools/spec-guard/test_spec_guard.py`.
+- **Merge guard** (`tools/git/merge_guard.sh`): asks before merging a PR someone else opened. It
+  expands variables, loop values and `set --`, follows `cd` / `git -C`, ignores heredoc bodies,
+  and lists a repo's open PRs when the selector cannot be resolved. `gh api user` runs only
+  after a merge is parsed; the login is cached 24 h. Test overrides `ALDC_MERGE_GUARD_ME`,
+  `ALDC_HOOK_EVENT_LIB`; the replay fixture `merge_guard_replay.jsonl` holds 56 real commands
+  that used to ask about the user's own PRs.
 - **CLAUDE.md pruning**: `tools/claudemd/staleness_hook.sh` (SessionStart, AL workspaces) suggests
   `/bc-dev:al-memory-create` — now *prune and recreate* — when the project CLAUDE.md has no
   `<!-- aldc-refreshed: … -->` stamp, was edited 30+ days after it, or exceeds 150 lines.
@@ -333,7 +389,9 @@ wall-clock, tools by name, al-mcp verbs, builds, whole vs ranged reads, skills, 
 bc-dev agent plus `other`. A `SessionEnd` hook (`session_end.py`) emits `AldcSession` — the whole
 session incl. subagents, and tokens per changed AL line when a conductor run finished.
 `emit.py` is the script-side door: `AldcRun` (conductor), `AldcLane` (test lane), `AldcRead`
-(read-guard), `AldcHook`. `/bc-dev:al-metrics` prints an EFFICIENCY section with a USD estimate
+(read-guard: `action=fixed`, `via`, `agent`), `AldcHook` (every guard decision). A subagent that
+changed lines committed earlier ends its report with `Rework: <reason>`; SubagentStop parses it
+into `AldcRework`, so the rework hook no longer asks for an extra command. `/bc-dev:al-metrics` prints an EFFICIENCY section with a USD estimate
 from `prices.json`; KQL E1–E5 in `tools/metrics/azure/queries.kql`.
 
 The `SessionStart` dispatcher also runs a heartbeat (`tools/metrics/heartbeat.sh` →
@@ -386,10 +444,15 @@ four files only when the project has not been initialized.
 ## Targeted reads
 
 `agents/al-file-reader.md` (Haiku) returns exact line ranges for a question over large files;
-`tools/read-guard/` (PreToolUse on Read/Bash/PowerShell, routed by `tools/hooks/pretooluse.sh`) denies a whole-file read of a
-source file over `ALDC_READ_MIN_LINES` (350) in an AL workspace — the first two attempts; a third
-identical one is the escape. Modeled on Spotify's "shunt" bulk-reader. Kill switch
-`ALDC_READ_GUARD_DISABLE=1`.
+`tools/read-guard/` (PreToolUse on Read/Bash/PowerShell, routed by `tools/hooks/pretooluse.sh`)
+rewrites a whole-file read of a source file inside the session's repo (`.al`, or a C/AL `.txt`
+export starting with `OBJECT`; never logs, JSON/YAML/XML, XLF or files outside the repo) over
+`ALDC_READ_MIN_LINES` (350) in an AL workspace into `offset 1, limit 350` and adds the line
+count and a tree-sitter outline (object, procedure, trigger, field, action → start-end lines;
+`tools/read-guard/outline.mjs` reuses the al-lint grammar, Node ≥ 20, cached per file version;
+regex fallback without Node, `ALDC_READ_GUARD_NODE=none` forces it); a bare `cat`/`type`/`Get-Content` of such a file becomes `head -n 350` /
+`Get-Content -TotalCount 350`. It never denies and skips the session scratchpad. Modeled on
+Spotify's "shunt" bulk-reader. Kill switch `ALDC_READ_GUARD_DISABLE=1`.
 
 **Editing does not need a full read.** Claude Code's `Edit` (and `Write` over an existing file)
 only requires that the file was `Read` at all: a 5-line ranged read is enough, also for an edit

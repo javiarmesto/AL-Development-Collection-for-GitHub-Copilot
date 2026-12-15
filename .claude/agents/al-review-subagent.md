@@ -97,6 +97,7 @@ the cheat sheet, cite `file:line`:
 | Tests | tests only in the test project; Given/When/Then as step lines, one per step, tag in square brackets then a short text (`// [GIVEN] ...`, `// [WHEN] ...`, `// [THEN] ...`, plus `// [SCENARIO]`/`// [FEATURE]`) — allowed, never a comment finding; `Library Assert`; Library-* setup; happy + error + edge cases for each acceptance criterion |
 | Parallel hygiene | no WP edited outside its owned globs; no shared-file edits except the conductor's applied requests; no stray `*.g.xlf` churn |
 | Docs | XML doc comments on documented procedures |
+| Coverage | every row of the spec's §1b (Requirement coverage) whose WPs have merged maps to merged code or tests (`file:line`); on the last wave, every row. `Excluded (A-<n>)` rows are skipped. A row with no code → MAJOR `native:coverage` (blocking), naming the row |
 | Comments (hard rule) | run `python "${CLAUDE_PLUGIN_ROOT}/tools/comment-guard/comment_guard.py" scan <changed files>`: every hit (a `//` or `/* */` that is not a `///` doc comment, a test step line in a `Subtype = Test` codeunit (`// [FEATURE|SCENARIO|GIVEN|WHEN|THEN] ...`) or the comment beside a `Commit()` — explanations, section headers, TODOs, change markers, commented-out code) → MAJOR. A `Commit()` with no comment beside it → MINOR (analyzer warning). A comment that defends a choice → also judge the choice itself |
 
 In `light` depth, write only the areas with something to flag; in `full`, one line per area.
@@ -142,7 +143,8 @@ work back.** Exactly one, the first that fits:
 2. a compiler or analyzer code, for a diagnostic finding: `AL0432`, `AA0137`, `LC0012`;
 3. `native:<area>`, area from this closed list: `extension-model`, `object-economy`, `naming`,
    `performance`, `errors`, `events`, `tests` (a missing or weak test), `hygiene`, `docs`,
-   `comments`, `diagnostics` (digest mismatch, analyzers off), `permissions`, `behavior` (the
+   `comments`, `diagnostics` (digest mismatch, analyzers off), `permissions`, `coverage` (a §1b
+   requirement row with no merged code or tests), `behavior` (the
    code does not do what the spec or an acceptance criterion says), `plan` (the plan itself
    is wrong: globs, WP split).
 Never invent another area and never put customer names in the tag. Agent findings keep their

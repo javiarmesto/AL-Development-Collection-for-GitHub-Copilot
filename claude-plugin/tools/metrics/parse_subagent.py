@@ -211,6 +211,40 @@ def live_run(session_id: str, agent: str = "") -> dict:
     return out
 
 
+RE_REWORK = re.compile(r"^[ \t>*_`-]*Rework[*_`]*[ \t]*:[ \t*_`<\"']*([A-Za-z][A-Za-z_-]{1,30})", re.M | re.I)
+
+
+def rework_reason(msg: str) -> str | None:
+    """The last `Rework: <reason>` line of a subagent's final report (rework.py asks for it
+    after an edit changed lines committed days ago), normalized by emit.py's aliases; a word
+    outside the list is sent as unknown by emit.py. None when the report has no such line."""
+    found = RE_REWORK.findall(msg or "")
+    if not found:
+        return None
+    v = found[-1].strip().lower().replace("_", "-")
+    try:
+        import emit
+
+        v = emit.REASON_ALIASES.get(v, v)
+    except Exception:
+        pass
+    return v
+
+
+def rework_event(payload: dict, msg: str) -> list[str] | None:
+    """emit.py arguments of the AldcRework stage=reason event for this stop, or None."""
+    reason = rework_reason(msg)
+    if not reason:
+        return None
+    tail = str(payload.get("agent_type") or "").split(":")[-1]
+    writer = tail if tail in ("al-developer", "al-implement-subagent", "al-conductor") else "other"
+    args = ["AldcRework", "stage=reason", f"reason={reason}", f"writer={writer}"]
+    sid = str(payload.get("session_id") or "")
+    if sid:
+        args += ["--session", sid]
+    return args
+
+
 def build_record(payload: dict) -> dict | None:
     raw_agent = str(payload.get("agent_type", ""))
     agent = short_agent(raw_agent)
@@ -408,6 +442,19 @@ def main() -> int:
     if not isinstance(payload, dict):
         return 0
 
+    msg = payload.get("last_assistant_message") or ""
+    tp = transcript_path(payload)
+    if tp and short_agent(str(payload.get("agent_type", ""))):
+        msg = handback_message(tp) or msg
+    rw = rework_event(payload, msg if isinstance(msg, str) else "")
+    if rw and usage_mod.al_project(str(payload.get("cwd", "")), str(payload.get("agent_type", ""))):
+        try:
+            import emit
+
+            emit.main(rw)
+        except Exception as exc:
+            log(f"rework reason failed: {type(exc).__name__}")
+
     rec = build_record(payload)
     if rec is None:
         return 0
@@ -602,6 +649,18 @@ def self_test() -> int:
                        "last_assistant_message": impl}) is None),
     ]
 
+    rw = rework_event({"agent_type": "bc-dev:al-developer", "session_id": "s-1"},
+                      "## Done\n\nChanged the posting.\n\n**Rework:** misunderstanding\n")
+    checks += [
+        ("rework line parsed, alias folded, writer and session kept",
+         rw == ["AldcRework", "stage=reason", "reason=misunderstood", "writer=al-developer", "--session", "s-1"]),
+        ("rework line from another agent is writer=other",
+         (rework_event({"agent_type": "Explore"}, "Rework: bug") or [])[3:4] == ["writer=other"]),
+        ("no rework line, no event", rework_event({"agent_type": "al-developer"}, "all done") is None),
+        ("the last rework line wins", rework_reason("Rework: bug\nRework: changed") == "changed"),
+        ("rework reason is one word, never the sentence after it",
+         rework_reason("Rework: extend (the old code was right, Acme asked for more)") == "extend"),
+    ]
     checks.append(("untracked agent ignored",
                    build_record({"agent_type": "Explore", "last_assistant_message": review}) is None))
     checks.append(("noise record dropped",

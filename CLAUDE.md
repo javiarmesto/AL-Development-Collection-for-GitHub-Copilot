@@ -47,7 +47,7 @@ claude-plugin/              # THE PRODUCT — everything below ships to the mark
                             #   conductor-guard, freshdesk-guard, bc-guard, al-go-guard, git (branch
                             #   policy, merge guard: asks before merging a PR someone else opened, post-merge cleanup,
                             #   main/test sync), voice (plain-talk rule for the main session), comment-guard (no comments in code except
-                            #   doc comments: denies the edit, injects the rule at session start, scans for cleanup), claudemd, vscode (workspace folders
+                            #   doc comments: strips added comments, injects the rule at session start, scans for cleanup), claudemd, vscode (workspace folders
                             #   nudge), issue (links a session to its BC Issue from the spec), automode (merges DSC auto-mode
                             #   rules into ~/.claude/settings.json), metrics; testlane/ (shared test env + lock)
   docs/templates/           #   report/plan templates the agents fill in

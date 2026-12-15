@@ -4,7 +4,7 @@ description: >
   blueprint for Business Central features. Use when you need to create a spec, write
   a specification, or detail a requirement. Reads architecture.md if exists.
   Outputs to app/requirements/in-progress/{req_name}/.
-allowed-tools: Read, Grep, Glob, Write, Edit, Bash, WebSearch, Skill, mcp__plugin_bc-dev_al-mcp__al_symbolsearch, mcp__plugin_bc-dev_al-mcp__al_symbolrelations, mcp__plugin_bc-dev_al-mcp__al_downloadsymbols, mcp__plugin_bc-dev_freshdesk__fetchTicket, mcp__plugin_bc-dev_freshdesk__fetchTicketConversations
+allowed-tools: Read, Grep, Glob, Write, Edit, Bash, WebSearch, Skill, AskUserQuestion, mcp__plugin_bc-dev_al-mcp__al_symbolsearch, mcp__plugin_bc-dev_al-mcp__al_symbolrelations, mcp__plugin_bc-dev_al-mcp__al_downloadsymbols, mcp__plugin_bc-dev_freshdesk__fetchTicket, mcp__plugin_bc-dev_freshdesk__fetchTicketConversations
 argument-hint: "<req_name> <Complexity>"
 ---
 
@@ -21,6 +21,13 @@ symbol-verified events, and the test plan. At MEDIUM it also carries the design 
 
 ## Guardrails
 
+- **The Source is the requirement, all of it.** The spec covers every part connected to the
+  requirement, hard parts included. A part you cannot specify becomes a §12 open question,
+  asked in the *Ask* step; only the user can exclude a part, and the spec records the answer
+  with its ref. Size or tier never cuts scope: if it does not fit, say so and ask. Never write
+  the template's forbidden wording (`phase 2`, `out of scope`, `follow-up`, `later`, `fase 2`,
+  `fuori perimetro`, `in seguito`, `da definire` … — the full list is in the template `## Rules`)
+  outside the Excluded table and §12 question text.
 - **Never** create or modify real AL objects during this phase.
 - **Name the folder the way it will sit in the archive**: `{req_name}` = `NNNN-kebab-name`,
   where `NNNN` is the next free 4-digit number across `app/requirements/in-progress/` **and**
@@ -44,7 +51,8 @@ symbol-verified events, and the test plan. At MEDIUM it also carries the design 
   has Markdown notes or attached documents, read the notes and list the files (the skill's
   §4) before writing: the analysis is often there. Name them as sources in the spec.
   No Issue exists, or the `businesscentral` connection is not signed in and the user has no
-  number → write `**BC Issue:** none` and move on; never block the spec on it, never create an
+  number → write `**BC Issue:** none` and move on (the line is always written: a conductor
+  launch is denied without it); never block the spec on it, never create an
   Issue. Many Issues carry no estimate, and that is fine. When the Issue carries `estimatedHours`, quote it in the spec's effort section; when
   its notes carry the estimator's agent wall-clock (P50 / P80 minutes), write the header line
   `**Agent estimate:** P50 <n> min · P80 <n> min (stima-sviluppo)` exactly in that shape. Both
@@ -68,7 +76,7 @@ symbol-verified events, and the test plan. At MEDIUM it also carries the design 
 - If the spec already exists, confirm with the user before overwriting.
 - **Freshdesk ticket as the requirement source.** Given a ticket number or a
   `dsc-group.freshdesk.com` link, load `Skill(skill: "bc-dev:skill-freshdesk")` and read that
-  ticket **once**; the spec header records `Source: Freshdesk #NNNN`. Restate the request in
+  ticket **once**; the spec header records `**Source:** Freshdesk #NNNN`. Restate the request in
   your own words — no customer names, emails, phone numbers or other personal data copied in.
   `freshdesk` tools not connected → ask the user to paste the ticket text.
 - There is **no separate test-plan file**: §7 of the spec is the test plan.
@@ -94,7 +102,8 @@ symbol-verified events, and the test plan. At MEDIUM it also carries the design 
 `DataClassification`, extension-only). Invoke a domain skill only for a domain the spec
 actually designs: §5 → `bc-dev:skill-events`, §6 → `bc-dev:skill-pages`, §8 →
 `bc-dev:skill-permissions`, §9 → `bc-dev:skill-api`, AI → `bc-dev:skill-copilot`, hot paths →
-`bc-dev:skill-performance`, §7 → `bc-dev:skill-testing`. LOW: keep it minimal.
+`bc-dev:skill-performance`, §7 → `bc-dev:skill-testing`. LOW: load fewer skills and write
+fewer words — never fewer parts of the requirement.
 
 ## Step 2 — Write the spec
 
@@ -103,9 +112,15 @@ Create `app/requirements/in-progress/{req_name}/{req_name}.spec.md` from
 truth for the structure. Fill every placeholder with real values and apply its `## Rules`:
 
 - `**Branch:**` in the header is the branch settled in the Guardrails, never left as a placeholder.
-- `Source: Freshdesk #NNNN` in the header when the request came from a ticket.
+- `**Source:**` in the header names the requirement: Issue notes, ticket (`Freshdesk #NNNN`),
+  or the user's request (file or quote).
+- §1 **In scope** is the whole Source; **Excluded by the user** stays empty unless the user
+  excluded a part (row with its `A-<n>` ref). §1b maps every sentence or bullet of the Source to
+  a spec section, a `Q-<nn>`, or `Excluded (A-<n>)` — no empty cell.
+- §12 is required at every tier: every part you could not specify, as `Q-01`, `Q-02` … with an
+  empty Answer until the *Ask* step fills it.
 - Omit §3/§5/§6/§8/§9 entirely for object types the feature does not touch — the largest
-  lever on this document's size.
+  lever on this document's size. Short means fewer words, never fewer parts of the requirement.
 - `{Complexity}` controls depth inside applicable sections. MEDIUM fills §Decisions (the
   architecture replacement); LOW may skip it.
 - §2 must list every object **including test codeunits** with real free IDs — al-conductor
@@ -141,6 +156,20 @@ End the file with:
   then `agent al-conductor` plans work packages, runs them, and tests them on the lane.
 ```
 
+## Ask — before Handoff
+
+The main thread asks every unanswered §12 row (empty Answer) with `AskUserQuestion`: at most 4
+per call, most blocking first, plain words per the relay rules (what the choice changes for the
+app or its users; no `Q-`/`§` codes as the subject). A hook records each answer as `A-<n>` and
+returns the ref in its context ("recorded as A-7"). Write the answer and its ref into §12, then
+update the spec: a specified part moves into its section and §1b; a part the user excluded gets
+an *Excluded by the user* row with the ref and `Excluded (A-<n>)` in §1b. Repeat until no §12 row
+is unanswered. Never fill an Answer or a ref yourself.
+
+The conductor launch (and `al-developer` given this spec) is **denied** while a §12 row is
+unanswered, an Excluded row lacks a valid answer ref, or a §1b cell is empty — so ask before
+writing the brief.
+
 ## Handoff
 
 Spec approval is the **one** human gate before implementation starts.
@@ -153,7 +182,11 @@ Spec approval is the **one** human gate before implementation starts.
 ## Success Criteria
 
 - Spec file created at `app/requirements/in-progress/{req_name}/{req_name}.spec.md`
-- Spec header names the requirement's own branch (`**Branch:**`), never `main` or `test`
+- Spec header names the requirement's own branch (`**Branch:**`), never `main` or `test`;
+  `**BC Issue:**` is present (number or `none`); `**Source:**` names the requirement
+- §1b complete: every part of the Source maps to a section, a `Q-<nn>` or `Excluded (A-<n>)`
+- §12 all answered, each answer with its `A-<n>` ref; every Excluded row cites a real ref
+- No forbidden wording outside the Excluded table and §12 question text
 - Object IDs (app and test) verified free within `idRanges`; §2 shows the ID budget and a Rule 9 reason on every `New` row
 - Architecture document consulted and referenced (HIGH)
 - §Decisions filled (MEDIUM)

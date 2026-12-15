@@ -134,6 +134,7 @@ when they clarify a decision.
 **Decomposition.** If one spec would be too large, add a `## Spec Decomposition` section: one
 entry per sub-spec (`{req}-core`, `{req}-ui`, …) with scope, dependencies, and whether it can
 run in parallel with the others. Spec-create is then run once per sub-spec in that order.
+Together the sub-specs cover the whole requirement: every part of it lands in one sub-spec.
 
 ## The architecture document (HIGH only)
 
@@ -183,6 +184,7 @@ as a one-line entry in `app/requirements/memory.md` — never appended to the pr
   critical information is missing, or requirements conflict — summarize the state.
 - **Pause** for a major decision with real alternatives, for trade-offs the user must own
   (performance vs features), for scope ambiguity, and for approval of the architecture.
+  A scope cut is a Pause: ask the user, never decide it alone and only record it.
 - **Continue** autonomously while exploring options, analyzing the codebase, and writing the
   document after approval.
 
@@ -193,7 +195,8 @@ option, one silent `kb_write` (`kb_search` first: update or link, never duplicat
 `type: "decision"`, `tool: "al-architect"`, body with the choice, the reason and the options
 turned down, `names` with the customer, app, objects and the Issue (`issueListRef` or
 `owner/repo#n`). Not only the expensive ones: data-model and integration choices, a
-convention agreed for the customer or app, a scope cut, a constraint the user stated, an
+convention agreed for the customer or app, a scope cut the user decided (after the Pause
+above, with its answer ref `A-<n>`), a constraint the user stated, an
 option ruled out after a check. On commit, `supersedes` when it replaces an older decision
 from the candidates, `related` when it builds on one. Options still open → nothing yet.
 

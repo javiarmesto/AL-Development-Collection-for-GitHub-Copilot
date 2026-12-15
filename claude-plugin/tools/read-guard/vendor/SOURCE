@@ -1,0 +1,19 @@
+Assets loaded by ../outline.mjs (tree-sitter outline for the read-guard). No npm install.
+
+web-tree-sitter.js
+  package    web-tree-sitter 0.27.0 (npm), copied unchanged from node_modules/web-tree-sitter
+             of DSC-Group-Srl/dsc-code-reader, where it is pinned exactly in package.json.
+             The same version as the runtime bundled inside ../../al-lint/dsc-al-lint.mjs.
+  license    MIT, LICENSE-web-tree-sitter (Copyright (c) 2018 Max Brunsfeld)
+  sha256     7c49e3c1d87e24e0bb4c2def909d17154dfde281f5f8280225450090bb4b8110
+
+Shared with al-lint, not copied (outline.mjs looks in ../al-lint/ after vendor/):
+  ../al-lint/web-tree-sitter.wasm   web-tree-sitter 0.27.0,
+             sha256 c03bccdc3b448a32848f5ae327e209c982bbb0840d43eec8bc2d5759544a1ed3
+  ../al-lint/tree-sitter-al.wasm.br SShadowS/tree-sitter-al 4.5.0, commit
+             91a5db623cff519487bb71eec9dfc77e5e1230e3, ABI 15 (dsc-code-reader/vendor/tree-sitter-al),
+             brotli, sha256 9b1b02e3ec95d88221fad8df5fa32ee748385148961841a8a0029151cba035df;
+             see ../al-lint/SOURCE (dsc-al-lint 0.1.0, dsc-code-reader commit 37f2b31e)
+
+Updating: when al-lint ships a new runtime, copy the matching web-tree-sitter.js here (same
+version as the wasm), update the hash, run `python ../read_guard.py --self-test`.

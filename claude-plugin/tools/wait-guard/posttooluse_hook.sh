@@ -12,7 +12,10 @@
 set -uo pipefail
 [ "${DSC_WAIT_GUARD_DISABLE:-}" = "1" ] && exit 0
 INPUT="$(cat 2>/dev/null || true)"
-case "$INPUT" in *timedOutAfterMs*) ;; *) exit 0 ;; esac
+wg_re='"timedOutAfterMs"[[:space:]]*:[[:space:]]*[0-9]'
+[[ $INPUT =~ $wg_re ]] || exit 0
+wg_re='"backgroundTaskId"[[:space:]]*:'
+[[ $INPUT =~ $wg_re ]] || exit 0
 dir="${DSC_WAIT_GUARD_DIR:-$HOME/.claude/aldc-plugin-data/wait-guard}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$here/../python/find-python.sh" 2>/dev/null || aldc_python() { echo python3 python py; }

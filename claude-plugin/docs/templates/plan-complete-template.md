@@ -22,7 +22,7 @@ holds the per-wave detail — reference it, don't copy it.
 - {… | none}
 
 ## Deferred
-- {… | none}
+- {… | none} *(backlog items only with the user's answer ref `A-<n>`)*
 
 ## Documentation
 - Internal guide: {pages added/changed in guides/functional | none}
@@ -41,5 +41,5 @@ holds the per-wave detail — reference it, don't copy it.
 🟢 BCQuality {sha} · 📚 {P} prescribed / {C} newly cited / {D} deviated
 
 ## Next
-- {PR, deployment, follow-ups}
+- {PR, deployment}
 ```

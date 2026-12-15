@@ -66,6 +66,9 @@ implemented without:
   touched feature** with their main procedures — candidates for new logic before any new
   object (`al-code-style.md` Rule 9). A `New` codeunit in the WP draft that an existing one
   could hold → say so in Open Questions;
+- **gaps against the Source** — every part of the requirement (spec `**Source:**`, §1b) that the
+  WP draft or the spec does not cover is an Open Question for the user, never a silent omission
+  and never "later";
 - performance hot spots (large tables, FlowFields) in the touched area;
 - **file:line anchors** for every existing procedure/trigger a WP will change — implementers
   use these to read ranges instead of whole files.
@@ -76,7 +79,7 @@ For files over ~350 lines, ask `al-file-reader` for locations and read only thos
 conceptual gaps.
 
 **Stop at 90% confidence** — when the Conductor can finalize every WP (objects, IDs, events,
-tests, owners) without guessing. Don't chase certainty; stop on circular research.
+tests, owners) without guessing. A gap you cannot close is an Open Question, not a cut. Don't chase certainty; stop on circular research.
 
 ## 2. Build the BCQuality knowledge worklist (both modes)
 

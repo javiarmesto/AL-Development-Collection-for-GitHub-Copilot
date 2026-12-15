@@ -23,6 +23,22 @@
         ]
       }
     ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cmd",
+            "args": [
+              "/c",
+              "${CLAUDE_PLUGIN_ROOT}/tools/environment/run-bash.cmd",
+              "${CLAUDE_PLUGIN_ROOT}/tools/prompt-reminder/prompt_hook.sh"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "hooks": [
@@ -49,19 +65,9 @@
             "args": [
               "/c",
               "${CLAUDE_PLUGIN_ROOT}/tools/environment/run-bash.cmd",
-              "${CLAUDE_PLUGIN_ROOT}/tools/wait-guard/posttooluse_hook.sh"
+              "${CLAUDE_PLUGIN_ROOT}/tools/hooks/posttooluse_shell.sh"
             ],
-            "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "cmd",
-            "args": [
-              "/c",
-              "${CLAUDE_PLUGIN_ROOT}/tools/environment/run-bash.cmd",
-              "${CLAUDE_PLUGIN_ROOT}/tools/al-go-guard/startup_failure_hint.sh"
-            ],
-            "timeout": 10
+            "timeout": 20
           }
         ]
       },
@@ -77,6 +83,21 @@
               "${CLAUDE_PLUGIN_ROOT}/tools/metrics/rework_hook.sh"
             ],
             "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cmd",
+            "args": [
+              "/c",
+              "${CLAUDE_PLUGIN_ROOT}/tools/environment/run-bash.cmd",
+              "${CLAUDE_PLUGIN_ROOT}/tools/spec-guard/answers_hook.sh"
+            ],
+            "timeout": 10
           }
         ]
       }

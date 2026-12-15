@@ -8,9 +8,11 @@
 # the call comes from the main thread -- i.e. neither .agent_type nor
 # .agent_id is present in the hook input (both are set only for subagents).
 #
-# The deny reason tells the model exactly what to do instead. If the user has
-# explicitly asked for the main thread to write AL itself, set
+# The deny reason is one short line: the model has already spent the tokens of
+# the denied input, and a brief that repeats the code would spend them again.
+# If the user has explicitly asked for the main thread to write AL itself, set
 # ALDC_MAIN_THREAD_GUARD_DISABLE=1 (per machine / per session).
+# Telemetry: hook_event main-thread-guard deny code-edit <inputChars>.
 #
 # Fast path (8.6): a *truly* trivial main-thread edit is let through so a typo
 # fix does not need a subagent round trip. ALL of these must hold, otherwise
@@ -113,6 +115,9 @@ if fast_path_ok; then
   exit 0
 fi
 
-JSON_SAFE_PATH="$(printf '%s' "$FILE_PATH" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+hook_event() { :; }
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)/../metrics/hook_event.sh" >/dev/null 2>&1 || true
+tin="${INPUT#*\"tool_input\"}"; [ "$tin" = "$INPUT" ] && tin=""
+hook_event main-thread-guard deny code-edit "${#tin}" >/dev/null 2>&1 || true
 
-printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"ALDC routing: the main thread must not write or edit AL source itself (path: %s). Do not retry this Write/Edit. Instead: (1) tell the user which agent you are delegating to; (2) LOW complexity -> launch bc-dev:al-developer via the Task tool; MEDIUM/HIGH -> /bc-dev:al-spec-create then bc-dev:al-conductor; (3) the requirement doc goes in app/requirements/in-progress/{req}/{req}.spec.md (bc-dev spec template), never an external artifact; (4) the delegated agent must return the BCQuality evidence line and a Knowledge Deviations section, and you must include them in your reply. (5) fast path: only a single-line Edit of a Caption/ToolTip/Description-style text property, or a Label declaration is allowed in the main thread (max 3 per session); this edit did not qualify. If the user explicitly told you to write AL directly in the main thread, ask them to set ALDC_MAIN_THREAD_GUARD_DISABLE=1."}}\n' "$JSON_SAFE_PATH"
+printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Denied: the main thread does not write .al files. Delegate with Task to al-developer; describe the change, do not paste the code into the brief."}}'

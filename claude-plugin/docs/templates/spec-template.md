@@ -6,7 +6,8 @@
 
 **Version:** 1.0 · **Date:** YYYY-MM-DD · **Complexity:** [LOW / MEDIUM / HIGH] · **Status:** [Draft / Approved / Implemented]
 **Branch:** `{branch}` *(the one branch this requirement is built on; its PR archives this folder)*
-**BC Issue:** {entryNo} ({issueListRef}) *(the DSC Business Central Issue this work is planned and billed on — `skill-bc-issue`; `none` when there is none)*
+**BC Issue:** {entryNo} ({issueListRef}) *(the DSC Business Central Issue this work is planned and billed on — `skill-bc-issue`; `none` when there is none. Always present: a conductor launch is denied without it)*
+**Source:** {Issue notes / ticket / user request, with link or file} *(the requirement this spec must cover in full — §1b maps every part of it)*
 **Agent estimate:** P50 {n} min · P80 {n} min ({stima-sviluppo|manual}) *(agent wall-clock from the Issue's estimate, when it has one — otherwise delete this line; the telemetry script reads it, so keep the shape)*
 
 ---
@@ -15,9 +16,28 @@
 
 **Business context:** {1-3 sentences — what this feature does and why.}
 
-**Scope:** {Included. Explicitly excluded.}
+**In scope:** {Everything in the Source — every part connected to the requirement, hard parts included.}
 
 **Architecture:** {HIGH: "Implements `{req_name}.architecture.md`". MEDIUM/LOW: "Decisions in §Decisions below."}
+
+### Excluded by the user
+
+*(Empty is the norm. Only the user can exclude a part: a row is valid only with the answer ref
+`A-<n>` the hook recorded when the user answered. No other place in the spec excludes anything.)*
+
+| Part | Reason | Answer ref |
+|------|--------|------------|
+
+---
+
+## 1b. Requirement coverage
+
+One row per sentence or bullet of the Source. **Covered by** = the spec section(s) that implement
+it, a `Q-<nn>` row of §12, or `Excluded (A-<n>)`. No empty cell.
+
+| Requirement (from Source) | Covered by |
+|---------------------------|------------|
+| {Requirement sentence, in the Source's words} | {§4, §7 T1 \| Q-01 \| Excluded (A-3)} |
 
 ---
 
@@ -138,7 +158,7 @@ each assigned to the test codeunit it will live in (IDs from §2).
 
 | Guide | Page | Add/Change | What it must cover | Tutorial |
 |-------|------|------------|--------------------|----------|
-| internal | `guides/functional/<lang>/{workflow}.md` | {Add\|Change} | {fields, actions, messages, rules, limits of the version, diagram} | {Tutorial: come … \| none} |
+| internal | `guides/functional/<lang>/{workflow}.md` | {Add\|Change} | {fields, actions, messages, rules, known limits the user accepted (with answer ref), diagram} | {Tutorial: come … \| none} |
 | customer | `guides/customer/<lang>/{task}.md` | {Add\|Change} | {what the user can now do; the requirement it adds, if any} | {Tutorial: come … \| none} |
 | partner | `guides/developer/en-US/articles/{events\|public-api\|flows}.md` | {Add\|Change} | {new or changed event, public procedure, flow} | — |
 
@@ -164,18 +184,36 @@ guide). partner: only when the surface another extension can reach changes (Glob
 
 ## 12. Open Questions
 
-| # | Question | Owner | Status |
-|--:|----------|-------|--------|
-| 1 | {Question requiring human decision} | Human | Open |
+Required at every tier. Every part the agent cannot specify is a row here, asked to the user
+before approval. A row with an empty **Answer** is unanswered: status `Approved` is impossible,
+and a conductor launch is denied, while one exists. **Answer ref** = the `A-<n>` recorded when
+the user answered.
+
+| ID | Question | Why it matters | Answer | Answer ref |
+|----|----------|----------------|--------|------------|
+| Q-01 | {Question requiring human decision} | {What changes in the spec with each answer} | | |
 
 ---
 
 ## Rules
 
+- **Everything connected to the requirement is in the spec.** A part the agent cannot specify is
+  an open question for the human (§12), asked before the spec is approved. Only the human can
+  exclude a part, and the spec records the human's answer (Excluded by the user, with answer ref).
+  Size limits (WP/wave caps, LOW/MEDIUM/HIGH) never justify cutting scope: if the requirement
+  does not fit, say so and ask (more waves, a bigger tier, or an exclusion the user decides).
+- **Forbidden wording** (case-insensitive, whole words) — never outside the Excluded table and §12
+  question text: `phase 2`, `phase two`, `v2`, `version 2`, `future version`, `later version`,
+  `next version`, `follow-up`, `follow up`, `out of scope`, `not in scope`, `MVP`, `nice to have`,
+  `future enhancement`, `backlog`, `TBD`, `to be decided`, `later`, `fase 2`, `fase due`,
+  `fuori scope`, `fuori perimetro`, `non in perimetro`, `in seguito`, `successivamente`,
+  `versione successiva`, `prossima versione`, `sviluppi futuri`, `da definire`. The
+  `ObsoleteState` Pending → Removed retirement of an object is the requirement itself, not a deferral.
 - **Omit a conditional section entirely** (§3, §5, §6, §8, §9) when the feature does not touch
-  that object type — at every complexity tier. Most features touch 2-4 of the 5.
+  that object type — at every complexity tier. Most features touch 2-4 of the 5. Omitting a
+  section is about object types, never about parts of the requirement.
 - Complexity controls depth **within** applicable sections: LOW may condense §§4-8 to bullets
-  and omit §Decisions and §12.
+  and omit §Decisions. §1b and §12 are never omitted.
 - **Documentation** is never omitted: it is one line when nothing user-facing changes and
   nothing a partner can reach changes. A user-facing change always has its internal row. It is
   what al-conductor's docs work package writes from; a recording listed here is an input the

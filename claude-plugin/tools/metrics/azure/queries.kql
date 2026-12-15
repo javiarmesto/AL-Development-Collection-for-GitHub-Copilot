@@ -246,20 +246,23 @@ customEvents
 | order by timestamp desc;
 
 // L1. Live: sessions seen in the last 10 minutes and where their conductor run is.
+// where and project are KQL keywords: read them with ['...'] and name the columns otherwise.
 customEvents
 | where timestamp > ago(10m) and name in ("AldcAlive", "AldcRunStart", "AldcWave", "AldcWp", "AldcLane")
+| extend userName = tostring(customDimensions.user), sessionId = tostring(customDimensions.session),
+         projectName = tostring(customDimensions['project']), runsOn = tostring(customDimensions['where'])
 | summarize lastSeen = max(timestamp), agent = take_anyif(tostring(customDimensions.agent), name == "AldcAlive"),
             req = take_any(tostring(customDimensions.req)),
             wave = max(todouble(customMeasurements.wave)), waves = max(todouble(customMeasurements.waves))
-  by user = tostring(customDimensions.user), session = tostring(customDimensions.session),
-     ['project'] = tostring(customDimensions['project']), ['where'] = tostring(customDimensions['where'])
+  by userName, sessionId, projectName, runsOn
 | order by lastSeen desc;
 
-// L2. Median wave and WP duration per tier — what the panel's ETA is built from.
+// L2. Median wave and WP duration per project — what the panel's ETA is built from.
 customEvents
-| where timestamp > ago(90d) and name in ("AldcWave", "AldcWp") and customDimensions.stage == "end"
-| extend tier = tostring(customDimensions.tier), d = todouble(customMeasurements.durationS)
-| summarize n = count(), p50 = percentile(d, 50), p80 = percentile(d, 80) by name, ['project'] = tostring(customDimensions['project']);
+| where timestamp > ago(90d) and name in ("AldcWave", "AldcWp") and tostring(customDimensions.stage) == "end"
+| extend d = todouble(customMeasurements.durationS), projectName = tostring(customDimensions['project'])
+| summarize n = count(), p50 = percentile(d, 50), p80 = percentile(d, 80) by name, projectName
+| order by name asc, n desc;
 
 // ===========================================================================
 // ESTIMATION (record schema 3) — duration ~ planned scope.
@@ -732,3 +735,56 @@ tasks
 | project session, who, issueNo, taskKind, W, T, objNew, objExt, modelP50Min, modelP80Min,
           activeMin = round(activeMin, 1), wallH = round(wallH, 1), aiLines, corrections, workSessions
 | order by taskKind asc, W asc;
+
+// ===========================================================================
+// GUARDS (bc-dev 11.3+, spec "fix instead of deny" B4/B5). One AldcHook per guard decision:
+// hook, decision (deny | ask | fix | warn | allow), rule, agent (short agent type, "main" for
+// the main thread), inputChars (length of the tool input the guard judged). AldcRead also
+// carries agent and via (read | shell). blazor-dev sends the same as BlzHook / BlzRead to its
+// own resource: replace the event names to run these there.
+// ===========================================================================
+
+// H1. Decisions per hook, rule and agent, last 30 days.
+customEvents
+| where timestamp > ago(30d) and name == "AldcHook"
+| where tostring(customDimensions.exclude) != "true"
+| summarize decisions = count(), sessions = dcount(tostring(customDimensions.session))
+  by hook = tostring(customDimensions.hook), decision = tostring(customDimensions.decision),
+     rule = tostring(customDimensions.rule), agent = tostring(customDimensions.agent)
+| order by hook asc, decisions desc;
+
+// H2. Output spent on denied calls (B5): the tool input a deny threw away, per hook, per
+// 30 days. ~4 characters per output token. Target after 11.3: main-thread-guard and the
+// launch gate down at least 80% against the first 30 days.
+customEvents
+| where timestamp > ago(90d) and name == "AldcHook" and tostring(customDimensions.decision) == "deny"
+| where tostring(customDimensions.exclude) != "true"
+| extend chars = todouble(customMeasurements.inputChars)
+| summarize denies = count(), inputChars = sum(chars), estOutputTokens = round(sum(chars) / 4, 0)
+  by hook = tostring(customDimensions.hook), period = bin(timestamp, 30d)
+| order by period desc, inputChars desc;
+
+// H3. Deny -> same-call retry: the same agent of the same session hits the same hook and rule
+// again within 2 minutes of a deny. After 11.3 every guard should show (close to) none.
+customEvents
+| where timestamp > ago(30d) and name == "AldcHook"
+| where tostring(customDimensions.exclude) != "true"
+| extend sessionId = tostring(customDimensions.session), hook = tostring(customDimensions.hook),
+         rule = tostring(customDimensions.rule), agent = tostring(customDimensions.agent),
+         decision = tostring(customDimensions.decision)
+| order by sessionId asc, agent asc, hook asc, rule asc, timestamp asc
+| extend prevDecision = prev(decision), prevTs = prev(timestamp), sameCall = sessionId == prev(sessionId)
+         and agent == prev(agent) and hook == prev(hook) and rule == prev(rule)
+| where sameCall and prevDecision == "deny" and timestamp - prevTs < 2m
+| summarize retries = count(), sessions = dcount(sessionId), retriedThenAllowed = countif(decision != "deny")
+  by hook, rule, agent
+| order by retries desc;
+
+// H4. Read-guard before/after: whole-file reads denied (up to 11.2) vs fixed (11.3+), by agent
+// and by how the file was read.
+customEvents
+| where timestamp > ago(90d) and name == "AldcRead"
+| summarize events = count(), chars = sum(todouble(customMeasurements.chars))
+  by action = tostring(customDimensions.action), agent = tostring(customDimensions.agent),
+     via = tostring(customDimensions.via), version = tostring(customDimensions.pluginVersion)
+| order by version desc, events desc;

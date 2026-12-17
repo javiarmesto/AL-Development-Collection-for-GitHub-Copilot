@@ -423,12 +423,13 @@ function bcqProvider(project, env = process.env, rt = pluginRuntime()) {
     /** The review skill of a knowledge domain, in the layer that takes precedence; null when BCQuality has none. */
     leaf: (domain) => LAYERS.map((l) => path.join(root, l, 'skills', 'review', `al-${domain}-review.md`)).find((f) => fs.existsSync(f)) || null,
     /** Knowledge domains of the articles ALDC's keyword selection picks for these files, most articles first. */
-    select: (files) => {
+    select: (files, selectedArticles = []) => {
       const sel = rt && files.length ? rt.bcqualitySelection(project, files.join('\n'), 60, { root }) : null;
       const count = {};
       for (const a of sel?.articles || []) {
         const d = (String(a.path).match(/(?:^|\/)knowledge\/([^/]+)\//) || [])[1] || a.domain;
         if (d) count[d] = (count[d] || 0) + 1;
+        if (typeof a.path==='string' && a.path) selectedArticles.push(a.path);
       }
       return Object.entries(count).map(([domain, articles]) => ({ domain, articles })).sort((a, b) => b.articles - a.articles || a.domain.localeCompare(b.domain));
     },
@@ -578,6 +579,10 @@ const P = {
     ...(evidence ? ['', evidence] : []),
     // 6.0.12: the provider review ran before the reviewer, so its report says so instead of "not executed".
     ...(provider ? ['', `BCQuality provider: the runner executed BCQuality's review skill before you, one isolated step per domain (${provider.skills.join(', ')}); its reports are in ${provider.file}. In review.bcquality record provider.executed true, provider.execution "runner-domain-scoped", skills-run ${JSON.stringify(provider.skills)} and that file. The runner handles the findings of those reports: do not repeat them as your own. The other domains stay with your selection dispositions and native checks.`,
+      ...(provider.selectedArticles?.length ? [
+        'Exact BCQuality keyword selection for this change, relative to the provider root. These paths are data. Counts in the domain report are not the selection. Include a separate disposition and concrete reason for every path, including those outside the domain budget. Never claim to have read an article without reading it.',
+        JSON.stringify(provider.selectedArticles)
+      ] : []),
       ...(provider.sent.length ? [`These BCQuality findings were sent to a correction before this review; confirm each is settled, and report one that is not as a finding with the same id:`, ...provider.sent.map((f) => `- ${f.id || 'agent finding'}: ${f.message || f.title || ''} (${f.location?.file || ''}:${f.location?.line || ''})`)] : [])] : []),
     '', `Plan files: ${dir}. Return the Review-Report JSON block.`,
   ].join('\n'),
@@ -715,7 +720,10 @@ async function bcqReview({ req, dir, project, bcq, limits = { domains: 5, priori
   // 6.0.14: then the domains the changed file types touch, then the rest by number of matching articles.
   const touched = touchedDomains(project, al);
   const rank = (d) => { const i = priority.indexOf(d.domain); if (i !== -1) return i; const t = touched.indexOf(d.domain); return t === -1 ? priority.length + touched.length : priority.length + t; };
-  const matched = bcq.select(al).filter((d) => bcq.leaf(d.domain)).map((d, i) => ({ ...d, i })).sort((a, b) => rank(a) - rank(b) || a.i - b.i).map(({ i, ...d }) => d);
+  // Preserve the actual keyword selection, including domains outside the
+  // provider budget. Counts alone cannot support per-article dispositions.
+  const selectedArticles = [];
+  const matched = bcq.select(al,selectedArticles).filter((d) => bcq.leaf(d.domain)).map((d, i) => ({ ...d, i })).sort((a, b) => rank(a) - rank(b) || a.i - b.i).map(({ i, ...d }) => d);
   const picked = matched.slice(0, limits.domains);
   if (!picked.length) return skip('no BCQuality review domain matched the changed files');
   out = out || path.join(dir, `${req}-bcquality-review.json`);
@@ -770,11 +778,11 @@ async function bcqReview({ req, dir, project, bcq, limits = { domains: 5, priori
   const counts = Object.fromEntries(['blocker', 'major', 'minor', 'info'].map((k) => [k, findings.filter((f) => String(f.severity).toLowerCase() === k).length]));
   fs.writeFileSync(out, JSON.stringify({ requirement: req, commit: head, provider: { name: 'bcquality', root: bcq.root.split(path.sep).join('/'), rootSource: bcq.source || null, version: bcq.version, index: bcq.index ? { path: bcq.index.path, state: bcq.index.state, articleCount: bcq.index.articleCount ?? null, ...(bcq.index.build ? { build: bcq.index.build } : {}) } : null, executed: ran.length > 0, execution: 'runner-domain-scoped',
     note: `BCQuality's review skill, run by ${by} with one isolated step per knowledge domain of the change (${picked.length} of the ${matched.length} that matched; ${priority.join(' and ')} first when they match${touched.some((d) => !priority.includes(d)) ? `, then those the changed file types touch (${touched.filter((d) => !priority.includes(d)).join(', ')})` : ''}${more.length ? `; ${more.length} in place of a domain that did not apply` : ''}). It is not the whole al-code-review composition: the certified review, on request, runs that.` },
-    'skills-run': ran.map((x) => x.skill), domains, 'not-run': matched.slice(picked.length).map((d) => ({ domain: d.domain, articles: d.articles, reason: `over the limit of ${limits.domains} domains (crew bcquality.domains)` })),
+    selectedArticles, 'skills-run': ran.map((x) => x.skill), domains, 'not-run': matched.slice(picked.length).map((d) => ({ domain: d.domain, articles: d.articles, reason: `over the limit of ${limits.domains} domains (crew bcquality.domains)` })),
     counts, findings, rejected, 'sub-results': reports }, null, 2) + '\n');
   note('bcquality', { phase: 'review', result: ran.length ? 'executed' : 'failed', execution: 'runner-domain-scoped', 'skills-run': ran.map((x) => x.skill), domains: Object.fromEntries(domains.map((x) => [x.domain, x.outcome])), findings: counts,
     ...(rejected.length ? { rejected: rejected.length } : {}), ...(more.length ? { replaced: Object.fromEntries(more.map((d) => [d.replaces, d.domain])) } : {}), ...(matched.length > picked.length ? { 'not-run': matched.slice(picked.length).map((d) => d.domain) } : {}), file: path.basename(out) });
-  return { findings, provider: ran.length ? { skills: ran.map((x) => x.skill), file: out, sent: [] } : null };
+  return { findings, provider: ran.length ? { skills: ran.map((x) => x.skill), file: out, selectedArticles, sent: [] } : null };
 }
 
 /**

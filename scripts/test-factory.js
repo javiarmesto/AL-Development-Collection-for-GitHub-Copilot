@@ -1303,6 +1303,8 @@ test('6.0.12: the runner consults al-knowledge before the cut and runs the revie
   assert.match(std[0].prompt, /Diff against the base /);
   assert.deepStrictEqual(run.steps.filter((x) => x.kind === 'role' && x.role === 'standards').map((x) => x.domain).sort(), ['style', 'ui']);
   const file = JSON.parse(fs.readFileSync(path.join(dir, 'demo-bcquality-review.json'), 'utf8'));
+  assert.deepStrictEqual(file.selectedArticles,runtimeStub().bcqualitySelection().articles.map(a=>a.path));
+  assert.ok(calls.filter(c=>c.role==='spec-reviewer').every(c=>c.prompt.includes(JSON.stringify(file.selectedArticles))));
   assert.deepStrictEqual([file.provider.executed, file.provider.execution, file.provider.version, file['skills-run']], [true, 'runner-domain-scoped', '1.10.0', ['al-ui-review', 'al-style-review']]);
   assert.deepStrictEqual(file.domains.map((d) => [d.domain, d.articles, d.skill, d.outcome, d.findings]), [['ui', 3, 'al-ui-review', 'completed', 3], ['style', 1, 'al-style-review', 'no-knowledge', 0]]);
   assert.deepStrictEqual(file.counts, { blocker: 0, major: 1, minor: 2, info: 0 });

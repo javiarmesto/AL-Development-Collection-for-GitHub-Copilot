@@ -1,5 +1,7 @@
 # Aprende ALDC 6.1
 
+[▶ Explora la factoría con dos usuarios y cuatro tickets](../factory-demo-es.md)
+
 [English](index.md)
 
 Un modelo de IA escribe AL más rápido que cualquiera de nosotros. Ese nunca fue el problema. Lo

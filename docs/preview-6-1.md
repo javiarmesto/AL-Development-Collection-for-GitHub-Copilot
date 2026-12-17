@@ -8,6 +8,8 @@
 
 ![Check the spec, approve scope, build in parallel and review the code.](assets/images/aldc-editions.svg)
 
+[**▶ Try the demo**](https://javiarmesto.github.io/ALDC-AL-Development-Collection/factory-demo/) · Follow a request through six stages, from the first draft to delivery review, with simulated data.
+
 ## Verify the download
 
 Use Git, Node.js 20 or later, your chosen CLI and a test copy of an AL project. These steps were tested on Windows. Open PowerShell in the folder containing the two downloaded files.

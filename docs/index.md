@@ -16,6 +16,7 @@ hide:
 <h2 class="hero-title">One AL factory, three clients</h2>
 <p class="hero-tagline"><strong>“Show me <span class="aldc-owner">my</span> open tickets.”</strong> Two users should each see only their own open tickets. ALDC checks that the spec covers this before you approve it. Agents build in parallel. You review the code and test results.</p>
 <div class="hero-actions">
+  <a class="md-button" href="factory-demo/">▶ Try the demo</a>
   <a class="md-button md-button--primary" href="https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.0-preview.1/aldc-6.1.0-public-preview.zip">Download 6.1.0 (ZIP)</a>
   <a class="md-button" href="preview-6-1/">Installation guide</a>
   <a class="md-button" href="https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.0-preview.1/aldc-6.1.0-public-preview.zip.sha256">SHA-256</a>

@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="330" viewBox="0 0 1200 330" role="img" aria-labelledby="title description">
+  <title id="title">ALDC factory demo · Why the ownership test matters</title>
+  <desc id="description">Ana expects only ticket 101. Filtering by open status alone also returns Leo’s ticket 103. After the fix, Ana sees 101 and Leo sees 103.</desc>
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#fff" opacity=".06"/>
+    </pattern>
+    <style>
+      text {font-family:"Segoe UI",Arial,sans-serif;fill:white;font-weight:600}
+      .eyebrow {font-size:18px;font-weight:700;letter-spacing:2px;fill:#62e8ed}
+      .sub {font-size:22px;fill:#d7dcff}
+      .ticket {font-size:24px;fill:#1e2160;text-anchor:middle;font-weight:700}
+      @media (prefers-reduced-motion:no-preference) {
+        .flow {animation: signal 3s linear infinite}
+        @keyframes signal {to {stroke-dashoffset:-60}}
+      }
+    </style>
+  </defs>
+  <rect width="1200" height="330" rx="18" fill="#1e2160"/>
+  <rect width="1200" height="330" rx="18" fill="url(#grid)"/>
+  <g transform="translate(42 46)">
+    <text class="eyebrow">ALDC 6.1.0 / SIMULATION</text>
+    <text y="66" font-size="42">The build passes.</text>
+    <text y="117" font-size="42">The test fails.</text>
+    <rect y="162" width="282" height="62" rx="31" fill="#61e9ef"/>
+    <path d="M29 181v24l19-12Z" fill="#1e2160"/>
+    <text x="64" y="201" style="fill:#1e2160;font-size:23px;font-weight:700">Play the demo</text>
+  </g>
+  <path d="M465 46V284" stroke="#515589" stroke-width="2"/>
+  <g transform="translate(508 46)">
+    <text class="eyebrow">BEFORE</text>
+    <text class="sub" y="41">Open tickets</text>
+    <text y="111" font-size="24">Ana</text>
+    <text y="194" font-size="24">Leo</text>
+    <g fill="#e1fff9">
+      <rect x="64" y="73" width="90" height="58" rx="9"/>
+      <rect x="163" y="156" width="90" height="58" rx="9"/>
+    </g>
+    <g fill="#ffd7eb">
+      <rect x="163" y="73" width="90" height="58" rx="9"/>
+      <rect x="64" y="156" width="90" height="58" rx="9"/>
+    </g>
+    <text class="ticket" x="109" y="111">#101</text>
+    <text class="ticket" x="208" y="111" style="fill:#8c1651">#103</text>
+    <text class="ticket" x="109" y="194" style="fill:#8c1651">#101</text>
+    <text class="ticket" x="208" y="194">#103</text>
+    <path class="flow" d="M275 142H351" stroke="#61e9ef" stroke-width="4" stroke-dasharray="9 6"/>
+    <path d="m344 132 11 10-11 10" stroke="#61e9ef" fill="none" stroke-width="4"/>
+    <g transform="translate(385)">
+      <text class="eyebrow">AFTER</text>
+      <text class="sub" y="41">Open + assigned to me</text>
+      <text y="111" font-size="24">Ana</text>
+      <text y="194" font-size="24">Leo</text>
+      <rect x="64" y="73" width="90" height="58" rx="9" fill="#e1fff9"/>
+      <rect x="64" y="156" width="90" height="58" rx="9" fill="#e1fff9"/>
+      <text class="ticket" x="109" y="111">#101</text>
+      <text class="ticket" x="109" y="194">#103</text>
+      <path d="m179 100 9 10 20-21m-29 94 9 10 20-21" fill="none" stroke="#61e9ef" stroke-width="5" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>

@@ -16,6 +16,7 @@ hide:
 <h2 class="hero-title">Una factoría de AL, tres clientes</h2>
 <p class="hero-tagline"><strong>«Muéstrame <span class="aldc-owner">mis</span> tickets abiertos».</strong> Dos usuarios, cada uno con sus propios tickets. ALDC comprueba que la especificación recoja esa condición antes de que la apruebes. Los agentes trabajan en paralelo. Tú revisas el código y las pruebas.</p>
 <div class="hero-actions">
+  <a class="md-button" href="../factory-demo-es/">▶ Probar la demo</a>
   <a class="md-button md-button--primary" href="https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.0-preview.1/aldc-6.1.0-public-preview.zip">Descargar 6.1.0 (ZIP)</a>
   <a class="md-button" href="../preview-6-1-es/">Guía de instalación</a>
   <a class="md-button" href="https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.0-preview.1/aldc-6.1.0-public-preview.zip.sha256">SHA-256</a>

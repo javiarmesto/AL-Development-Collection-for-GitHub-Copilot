@@ -2,15 +2,23 @@
 
 **Build AL extensions for Microsoft Dynamics 365 Business Central with Claude Code, GitHub Copilot CLI or Codex CLI.**
 
-[**Download 6.1.0 Public Preview (ZIP)**](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.0-preview.1/aldc-6.1.0-public-preview.zip) · [SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.0-preview.1/aldc-6.1.0-public-preview.zip.sha256) · [Release notes](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.1.0-preview.1) · [Quick start](#quick-start) · [English](https://javiarmesto.github.io/ALDC-AL-Development-Collection/) / [Español](https://javiarmesto.github.io/ALDC-AL-Development-Collection/index-es/)
+[**Download 6.1.0 Public Preview (ZIP)**](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.0-preview.1/aldc-6.1.0-public-preview.zip) · [SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.0-preview.1/aldc-6.1.0-public-preview.zip.sha256) · [Release notes](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.1.0-preview.1) · [Interactive demo](#factory-demo) · [Quick start](#quick-start) · [English](https://javiarmesto.github.io/ALDC-AL-Development-Collection/) / [Español](https://javiarmesto.github.io/ALDC-AL-Development-Collection/index-es/)
 
 [![One AL factory, three clients. Check the spec, approve scope, build in parallel and review the code.](docs/assets/images/aldc-editions.svg)](docs/preview-6-1.md)
+
+## Factory demo
+
+[**▶ Play in English**](https://javiarmesto.github.io/ALDC-AL-Development-Collection/factory-demo/) · [**▶ Ver en español**](https://javiarmesto.github.io/ALDC-AL-Development-Collection/factory-demo-es/)
 
 > “Show me **my** open tickets.”
 
 An extension that shows everyone's tickets can compile successfully. How would you catch the missing filter? Write an acceptance test with two users. Give each user an open ticket and a closed one. Each user should see only their own open ticket.
 
-ALDC checks the draft specification against the original request before you approve it. Agents then work on separate tickets in parallel Git worktrees. You review the code, the test results and any unresolved questions before deciding whether to merge.
+In this six-stage simulation, catch the missing rule, approve the revised spec and follow two agents working in parallel. Switch between Ana and Leo, inspect the AL fix and decide whether to accept the branch. The demo uses sample data and never calls a model.
+
+[![Simulated delivery review. Ana sees both open tickets before the fix and only her own afterwards. Open the interactive factory demo.](docs/assets/images/factory-demo.svg)](https://javiarmesto.github.io/ALDC-AL-Development-Collection/factory-demo/)
+
+[Read the walkthrough](docs/factory-demo.md) · [Guía en español](docs/factory-demo-es.md)
 
 ## Choose your edition
 

@@ -1,5 +1,7 @@
 # Learn ALDC 6.1
 
+[▶ Explore the factory with two users and four tickets](../factory-demo.md)
+
 [Español](index-es.md)
 
 An AI model can write AL faster than any of us. That was never the hard part. The hard part is

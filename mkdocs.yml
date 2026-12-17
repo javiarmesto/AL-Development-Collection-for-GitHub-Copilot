@@ -61,9 +61,11 @@ extra:
 
 extra_javascript:
   - javascripts/install-guide.js
+  - javascripts/factory-demo.js
 
 extra_css:
   - stylesheets/extra.css
+  - stylesheets/factory-demo.css
 
 markdown_extensions:
   # Python Markdown
@@ -123,6 +125,7 @@ plugins:
 
 nav:
   - Home: index.md
+  - Factory demo: factory-demo.md
   - ALDC 6.1.0 Public Preview: preview-6-1.md
   - Codex CLI: codex-6.md
   - Factory checks:
@@ -189,6 +192,7 @@ nav:
   - Events: events.md
   - Español:
     - Inicio: index-es.md
+    - Demo de la factoría: factory-demo-es.md
     - Instalar ALDC: start-es.md
     - Guía de la versión 6.1: preview-6-1-es.md
     - Codex CLI: codex-6-es.md

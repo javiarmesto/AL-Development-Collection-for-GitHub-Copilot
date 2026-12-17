@@ -18,6 +18,8 @@ El plugin `aldc` ofrece una factoría multirrol para desarrollar extensiones AL 
 
 3. **Antes de entregar**. La revisión contrasta los artículos seleccionados con el código. Un validador independiente comprueba el requisito, la especificación y la entrega cuando la revisión lo permite. Si falla un control, consulta `blocked.md`. La persona responsable decide si acepta la rama. No hay publicación automática en Business Central.
 
+[**▶ Probar la demo**](https://javiarmesto.github.io/ALDC-AL-Development-Collection/factory-demo-es/) · Del requisito a la revisión de la entrega en seis etapas, con datos simulados.
+
 ## Prueba local desde el ZIP
 
 Descarga [el ZIP de la versión 6.1.0](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.0-preview.1/aldc-6.1.0-public-preview.zip) y [su archivo SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.0-preview.1/aldc-6.1.0-public-preview.zip.sha256).

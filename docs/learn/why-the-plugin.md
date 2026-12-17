@@ -1,6 +1,6 @@
 # Why the plugin
 
-[Español](why-the-plugin-es.md) · [Learn ALDC 6.0](index.md)
+[Español](why-the-plugin-es.md) · [Learn ALDC 6.1](index.md)
 
 Every tool rests on the ground it stands on. For ALDC 5.x, that ground was VS Code Copilot Chat,
 and it started to move.
@@ -13,8 +13,7 @@ VS Code deprecated in version 1.146 and plans to remove in February 2027. We cou
 the same flow on top of whatever comes next, and then rebuilt it again.
 
 Instead, new work went where the method could stand on its own feet: a plugin that the host loads
-as it is. Today two hosts load it, Claude Code and GitHub Copilot CLI, and both read the same
-plans in your repository. The 5.3.0 collection stays, receives fixes, and remains the edition for
+as it is. Claude Code, GitHub Copilot CLI and Codex CLI share the plans in your repository. The 5.3.0 collection stays, receives fixes, and remains the edition for
 VS Code Copilot Chat.
 
 ## From good intentions to things that hold
@@ -51,7 +50,7 @@ The planning subagent was renamed `al-researcher`, because research is what it d
 and agent building, which do not take part in building a requirement, moved to `aldc-extras`, so
 the core stays focused.
 
-| Collection 5.3.0 | Group | Plugin 6.0 |
+| Collection 5.3.0 | Group | Plugin 6.1 |
 | --- | --- | --- |
 | `al-architect` | Core | `al-architect` |
 | `al-spec-agent` | Core | `al-spec-agent` |

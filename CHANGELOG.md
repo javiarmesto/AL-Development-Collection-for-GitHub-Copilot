@@ -32,7 +32,7 @@ Nuevo recorrido en `docs/learn/`, en inglés y en castellano, para quien llega n
 
 ## [Docs: VS Code extension 5.4.x] - 2026-12-14
 
-The VS Code extension is 5.4.x on the Marketplace (5.4.1 at the time of writing; [aldc-vscode-extension](https://github.com/javiarmesto/aldc-vscode-extension), tag `v5.4.1`). It installs the same 5.3.0 toolkit, file for file. Since 5.4.0 its Visor reads the plans and tickets of plugin projects and its Project Manager previews a move to the plugin. No change to the collection or to the plugin.
+The VS Code extension is 5.4.x on the Marketplace (5.4.1 at the time of writing; [aldc-vscode-extension](https://marketplace.visualstudio.com/items?itemName=JavierArmestoGonzalez.al-development-collection), tag `v5.4.1`). It installs the same 5.3.0 toolkit, file for file. Since 5.4.0 its Visor reads the plans and tickets of plugin projects and its Project Manager previews a move to the plugin. No change to the collection or to the plugin.
 
 - README, `docs/migrate-from-5.3.md`, `docs/index.md`, `docs/index-es.md`, `docs/start.md` and `docs/start-es.md` describe extension 5.4.x and link to the live Marketplace version (PR #183).
 - `docs/two-hosts.md`: the extension shows plugin projects in Visor.

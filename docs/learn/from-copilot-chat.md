@@ -1,6 +1,6 @@
 # Moving from Copilot Chat
 
-[Español](from-copilot-chat-es.md) · [Learn ALDC 6.0](index.md)
+[Español](from-copilot-chat-es.md) · [Learn ALDC 6.1](index.md)
 
 If you use ALDC 5.3.0 in VS Code, you already work the ALDC way: the architect before the code, a
 specification you approve, reviews that cite their sources. Moving to the plugin does not ask you
@@ -16,8 +16,8 @@ plugin work from VS Code without moving anything.
 
 Move when you want what only the plugin offers: requirements cut into tickets and built in
 parallel, Business Central guidance consulted at each phase, the unattended factory, and the same
-agents on Claude Code and Copilot CLI. If part of your team will stay in Copilot Chat for a while,
-read [Using both hosts in one repository](../two-hosts.md) before you start.
+agents on Claude Code, GitHub Copilot CLI and Codex CLI. If part of your team will stay in Copilot Chat for a while,
+read [Using three clients in one repository](../two-hosts.md) before you start.
 
 ## What travels with you
 

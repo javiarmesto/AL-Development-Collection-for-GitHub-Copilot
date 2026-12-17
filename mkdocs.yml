@@ -1,4 +1,4 @@
-site_name: ALDC — AL Agentic Engineering System
+site_name: ALDC — The AL Development Factory
 site_description: From business requirements to AL development — specialist AI agents and human review for Microsoft Dynamics 365 Business Central
 site_author: Javier Armesto González
 site_url: https://javiarmesto.github.io/ALDC-AL-Development-Collection/
@@ -52,7 +52,7 @@ extra:
       link: https://github.com/javiarmesto
       name: GitHub
     - icon: fontawesome/brands/linkedin
-      link: https://www.linkedin.com/in/javiarmesto
+      link: https://www.linkedin.com/in/jarmesto/
       name: LinkedIn
   
   #analytics:
@@ -123,36 +123,28 @@ plugins:
 
 nav:
   - Home: index.md
-  - Inicio (ES): index-es.md
-  - Events: events.md
   - ALDC 6.1.0 Public Preview: preview-6-1.md
   - Codex CLI: codex-6.md
-  - CRONUS-042 · Evaluación: cronus-042-regenerado.md
+  - Factory checks:
+    - Before approval: control-previo-especificacion.md
+    - Before delivery: control-coherencia.md
+    - CRONUS-042 evaluation: cronus-042-regenerado.md
   - Install ALDC: start.md
-  - Instalar ALDC (ES): start-es.md
   - Getting Started:
     - Overview: getting-started.md
-    - Quick Start (EN): quick-start-en.md
-    - Inicio Rápido (ES): quick-start-es.md
+    - Copilot Chat quick start: quick-start-en.md
     - Reproducible Example: reproducible-example.md
   - Collection Guide: al-development.md
   - BCQuality (reviews/audits): bcquality.md
   - Three hosts in one repository: two-hosts.md
   - Move from 5.3.0 to the plugin: migrate-from-5.3.md
-  - Learn ALDC 6.0:
+  - Learn ALDC 6.1:
     - Overview: learn/index.md
     - Your first requirement: learn/first-steps.md
     - Moving from Copilot Chat: learn/from-copilot-chat.md
     - Why the plugin: learn/why-the-plugin.md
     - Why the factory: learn/why-the-factory.md
-  - Aprende ALDC 6.0 (ES):
-    - Resumen: learn/index-es.md
-    - Tu primer requisito: learn/first-steps-es.md
-    - Pasar desde Copilot Chat: learn/from-copilot-chat-es.md
-    - Por qué el plugin: learn/why-the-plugin-es.md
-    - Por qué la fábrica: learn/why-the-factory-es.md
   - Doctor (diagnostics): doctor.md
-  - Doctor (diagnóstico, ES): doctor-es.md
   - Instructions:
     - Overview: instructions/index.md
     - Guidelines: instructions/al-guidelines.instructions.md
@@ -194,8 +186,31 @@ nav:
     - Complete Development Flow: workflows/complete-development-flow.md
   - Contributing: CONTRIBUTING.md
   - Changelog: CHANGELOG.md
+  - Events: events.md
+  - Español:
+    - Inicio: index-es.md
+    - Instalar ALDC: start-es.md
+    - Guía de la versión 6.1: preview-6-1-es.md
+    - Codex CLI: codex-6-es.md
+    - Antes de aprobar: control-previo-especificacion-es.md
+    - Antes de entregar: control-coherencia-es.md
+    - Evaluación de CRONUS-042: cronus-042-regenerado-es.md
+    - Aprende ALDC: learn/index-es.md
+    - Tu primer requisito: learn/first-steps-es.md
+    - Pasar desde Copilot Chat: learn/from-copilot-chat-es.md
+    - Por qué el plugin: learn/why-the-plugin-es.md
+    - Por qué la fábrica: learn/why-the-factory-es.md
+    - Inicio rápido de Copilot Chat: quick-start-es.md
+    - Diagnóstico: doctor-es.md
 
 # Product documentation only.
 exclude_docs: |
   worklogs/
   TEST-VSIX.md
+
+  # Publish only the source templates linked from public guides.
+  !/templates/architecture-template.md
+  !/templates/bcquality-design-guidance.md
+  !/templates/bcquality-provider-contract.md
+  !/templates/bcquality-task-context.md
+  !/templates/spec-template.md

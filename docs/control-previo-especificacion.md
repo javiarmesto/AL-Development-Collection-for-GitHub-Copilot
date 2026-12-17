@@ -1,41 +1,37 @@
-# P2 · Coherencia antes de aprobar la especificación
+# Check the specification before approval
 
-ALDC contrasta el encargo original con el borrador antes de presentarlo para aprobación. Si la fábrica recibe una especificación con requisitos trazables sin informe previo, ejecuta el mismo control antes de compilar, investigar o cortar tickets. Si encuentra un informe fallido, alterado o desactualizado, exige repetir el control explícitamente. Un resultado favorable permite pedir aprobación. La aprobación sigue correspondiendo al flujo humano o a su autorización previa.
+**English** · [Español](control-previo-especificacion-es.md)
 
-## Ejecutar desde la raíz del proyecto
+ALDC checks the draft against the original request in Claude Code, GitHub Copilot CLI and Codex CLI. If a traceable specification arrives without a report, the factory runs this check (P2) before compilation, research or ticket planning. Failed, stale or altered reports require an explicit rerun. A pass lets you request approval. It does not grant it.
 
-Conserva el original en `request.md` junto a `<req>.spec.md` o indica la ruta independiente del ticket en ambos comandos. El ejemplo utiliza la distribución multianfitrión de ALDC 6. Sustituye `$aldc` por su directorio raíz y selecciona `claude`, `copilot` o `codex`. Las llamadas al modelo generan consumo y envían el requisito y la especificación al anfitrión elegido.
+## Run from the project root
+
+Use the shared 6.1 plugin directory for `$aldc`. Keep the original in `.claude/plans/demo/request.md` beside `demo.spec.md` or supply its external path to both commands. The first command sends the request and draft to your chosen model and can incur charges. Use `codex` only if you accept unmetered costs.
 
 ```powershell
-$aldc = 'C:\ruta\ALDC\claude-plugin'
-$cliente = 'codex'
-$plan = 'cronus-042'
-$original = 'Requerimientos/TICKET-CRONUS-2026-042.md'
-$opciones = @()
-if ($cliente -eq 'codex') { $opciones = @('--budget', 'unmetered') }
-node "$aldc/tools/factory/factory.js" $plan --step preflight --host $cliente --project . --request $original @opciones
-if ($LASTEXITCODE -ne 0) { throw 'Revisar el bloqueo antes de aprobar' }
+$aldc = 'C:\work\ALDC\claude-plugin'
+$client = 'claude' # claude, copilot or codex
+$plan = 'demo'
+$original = '.claude/plans/demo/request.md'
+$options = @()
+if ($client -eq 'codex') { $options = @('--budget', 'unmetered') }
+node "$aldc/tools/factory/factory.js" $plan --step preflight --host $client --project . --request $original @options
+if ($LASTEXITCODE -ne 0) { throw 'Review the blocker before approval' }
 node "$aldc/tools/tickets/trace.js" gate $plan --project . --request $original --json
-if ($LASTEXITCODE -ne 0) { throw 'La especificación no está lista' }
+if ($LASTEXITCODE -ne 0) { throw 'The draft needs revision' }
 ```
 
-La distribución multianfitrión usa `.claude/plans` de forma predeterminada. El paquete nativo de Codex utiliza `.agents/plans` salvo que `plans.root` indique otra ubicación.
+The factory reports `ready-for-approval` or `blocked`. The second command rechecks local evidence without calling a model.
 
-El segundo comando comprueba la evidencia local sin consumir otra llamada. Los resultados del primer comando son `ready-for-approval` o `blocked`. Una ejecución completa se sigue lanzando sin `--step` tras la aprobación. La versión nativa de Copilot CLI utiliza `tools/` y el paquete nativo de Codex guarda las herramientas bajo `skills/aldc/scripts/`. Para la fábrica completa de Codex utiliza la distribución multianfitrión con `.claude/plans`.
+## What the check covers
 
-## Qué exige el control
+1. Keep the original and the draft independent. Each `REQ-NN` row identifies the request, its source and acceptance criteria. Give each criterion an observable outcome on a line such as `- AC-01: Each user sees only their own open tickets`.
+2. When available, BCQuality supplies design guidance via `al-knowledge`. The default limit is three questions, set by `bcquality.questions` in `crew.json`. ALDC stores responses under `preflight-knowledge-*`. Choosing `--bcquality off` keeps the coverage check enabled.
+3. An independent read-only reviewer classifies every line containing letters or numbers. It separates observations from obligations and checks conditions, exclusions, defaults, visible outcomes and documentation.
+4. ALDC validates quotes, links and criterion text. A misplaced line number can be recovered only from a unique normalized quotation of at least 20 characters. `reportedLine` retains the original number. A structural error can trigger a targeted retry. A valid functional gap blocks approval.
+5. The `<req>-preflight.json` report records findings, structural errors, SHA-256 digests and attempts. Draft changes require review again, except for line endings and `**Status:**` or `**Approval:**` headers in the first ten lines. Delivery checks retain full hashes.
+6. Resolve `missing`, `partial` and `conflict` findings with the owner, revise the draft and rerun. Preserve the request. ALDC retains the earlier report.
 
-1. El encargo y la especificación deben ser independientes. Cada fila `REQ-NN` debe identificar petición, fuente y criterios de aceptación. Los criterios se escriben en líneas `- AC-NN: texto observable`. Un identificador sin texto impide evaluar la revisión.
-2. Una decisión humana pendiente sin valor predeterminado bloquea el proceso. Con BCQuality disponible, ALDC consulta `al-knowledge` sobre los primeros requisitos, hasta el límite `bcquality.questions` de `crew.json`. El valor predeterminado es tres. Las consultas se guardan en una carpeta `preflight-knowledge-*`, separadas de la investigación posterior. Las respuestas son orientación y su evidencia de lectura es declarada. Desactivar el proveedor con `--bcquality off` mantiene la comprobación de cobertura.
-3. Un rol independiente de solo lectura clasifica todas las líneas con letras o números del ticket. Puede separar varias obligaciones en la misma línea. Debe distinguir las observaciones de las peticiones y contrastar las condiciones, los valores implícitos, los efectos observables, las exclusiones y la entrega documental.
-4. ALDC valida las citas literales, el enlace entre REQ y AC y el texto del criterio. Comprueba que cada línea tenga clasificación y que cada requisito tenga origen. Si el número de línea es erróneo, solo se permite localizar una cita de al menos 20 caracteres con una única coincidencia literal al normalizar espacios. `reportedLine` conserva el número original. Un error estructural admite un reintento limitado a las líneas afectadas cuando pueden identificarse. Una carencia funcional válida bloquea sin reintentar para buscar una aprobación.
-5. `<req>-preflight.json` contiene las observaciones, las lagunas, los errores de estructura, las huellas SHA-256 y los intentos. El control local recalcula las referencias y la decisión. Una modificación sustantiva exige una nueva revisión. Solo se ignoran los campos de cabecera `**Status:**` y `**Approval:**` en las diez primeras líneas y las diferencias CRLF/LF de la especificación al pasar de borrador a aprobado. Una vez iniciado el desarrollo, la comprobación final conserva las huellas completas.
-6. Si hay observaciones `missing`, `partial` o `conflict`, devuelve el borrador a especificación. Resuelve con el responsable las exclusiones, decisiones o ambigüedades. No cambies la petición para eludir un bloqueo. Vuelve a ejecutar el control tras revisar el borrador. El informe anterior se conserva.
+The model can miss multiple obligations in a sentence. Local reports are not signatures. Prompts above the estimated 27,000-character portability limit stop before submission. Legacy plans without a request, requirement rows or an earlier report retain the old workflow. New work requires the original.
 
-## Límites
-
-El modelo evalúa el significado. El código puede comprobar los enlaces y la evidencia textual, pero no demostrar que el modelo separó todas las obligaciones de una misma frase. Los informes locales no son firmas digitales. Las peticiones que excedan el límite portátil de 27 000 caracteres estimados, incluido el contrato y las comillas adicionales, se detienen antes de enviar una revisión truncada. Los planes históricos sin petición ni filas REQ ni informe previo conservan el flujo anterior. Para un encargo nuevo se requiere el original.
-
-P2 no ejecuta AL ni exige resultados de pruebas todavía. El [control de cierre](control-coherencia.md) sigue contrastando el encargo, la versión aprobada, los tickets, las pruebas y el código entregado.
-
-[Resultados de CRONUS-042](cronus-042-p2.md)
+P2 does not run AL. The [delivery check](control-coherencia.md) remains in force. [See the evaluation](cronus-042-regenerado.md).

@@ -1,8 +1,18 @@
 # ALDC plugins and recoverable installation
 
-ALDC distributes the same role and workflow contracts through host-specific adapters.
+**For the 6.1.0 Public Preview**, [install the shared factory](preview-6-1.md) on Claude Code, GitHub Copilot CLI or Codex CLI. All three use `aldc@aldc-marketplace`. Keep your extracted folder while its local catalog is active.
 
-## Consumer commands
+## Update the shared factory
+
+- **From a ZIP**, extract the verified update into its own folder. Check the catalog source in your client. If the catalog is pinned to the old folder, use a separate profile to test the new one before changing the registration. Keep the old folder for recovery.
+- **From a Git marketplace**, refresh the marketplace and the `aldc` plugin. On Claude Code use `claude plugin marketplace update aldc-marketplace` followed by `claude plugin update aldc@aldc-marketplace`. On GitHub Copilot CLI use `copilot plugin update aldc` and check the two dependencies separately. On Codex CLI follow the [profile and recovery instructions](codex-6.md).
+- Start a fresh session. Verify the installed version and [run the local probe](preview-6-1.md#check-the-installation) before project initialization.
+
+## Earlier distributions
+
+The separate `aldc-cli` and `aldc-codex` distributions below belong to the 5.x line. Their paths and commands differ from the shared factory.
+
+### Consumer commands
 
 Use Node 20+ from a checkout or local npm archive. Commands write only to the
 chosen project; use separate disposable projects for host acceptance.

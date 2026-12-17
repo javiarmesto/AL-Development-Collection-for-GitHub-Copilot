@@ -827,7 +827,7 @@ Añade a `.vscode/settings.json`:
 - [VS Code Custom Agents Documentation](https://code.visualstudio.com/docs/copilot/customization/custom-agents)
 - [GitHub Copilot Customization](https://code.visualstudio.com/docs/copilot/customization/overview)
 - [MCP Developer Guide](https://code.visualstudio.com/docs/copilot/guides/mcp-developer-guide)
-- [Chat Tools Documentation](https://code.visualstudio.com/docs/copilot/chat/chat-tools)
+- [Chat Tools Documentation](https://code.visualstudio.com/docs/agents/run/tools)
 
 ---
 

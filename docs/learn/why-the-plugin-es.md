@@ -1,6 +1,6 @@
 # Por qué el plugin
 
-[English](why-the-plugin.md) · [Aprende ALDC 6.0](index-es.md)
+[English](why-the-plugin.md) · [Aprende ALDC 6.1](index-es.md)
 
 Toda herramienta se apoya en el terreno que pisa. Para ALDC 5.x ese terreno era VS Code Copilot
 Chat, y empezó a moverse.
@@ -14,8 +14,7 @@ febrero de 2027. Podríamos haber reconstruido el mismo flujo sobre lo que venga
 reconstruirlo más tarde.
 
 En lugar de eso, el trabajo nuevo fue a un sitio donde el método se sostiene por sí mismo: un plugin
-que el anfitrión carga tal cual. Hoy lo cargan dos anfitriones, Claude Code y GitHub Copilot CLI, y
-los dos leen los mismos planes de tu repositorio. La colección 5.3.0 sigue ahí, recibe correcciones
+que el anfitrión carga tal cual. Claude Code, GitHub Copilot CLI y Codex CLI comparten los planes de tu repositorio. La colección 5.3.0 sigue ahí, recibe correcciones
 y continúa siendo la edición para VS Code Copilot Chat.
 
 ## De las buenas intenciones a lo que se cumple
@@ -55,7 +54,7 @@ El subagente de planificación pasó a llamarse `al-researcher`, porque lo que h
 preventa y la construcción de agentes, que no intervienen en la construcción de un requisito, se
 trasladaron a `aldc-extras`, y el núcleo se mantiene centrado.
 
-| Colección 5.3.0 | Grupo | Plugin 6.0 |
+| Colección 5.3.0 | Grupo | Plugin 6.1 |
 | --- | --- | --- |
 | `al-architect` | Principal | `al-architect` |
 | `al-spec-agent` | Principal | `al-spec-agent` |

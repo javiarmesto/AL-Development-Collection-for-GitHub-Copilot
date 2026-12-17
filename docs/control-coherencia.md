@@ -1,50 +1,44 @@
-# Control de coherencia del requisito
+# Check the delivery against the request
 
-ALDC 6.0.16 · Claude Code, Copilot CLI y Codex
+**English** · [Español](control-coherencia-es.md)
 
-[Resultados de la prueba con CRONUS-042](coherencia-cronus-042.md)
+Run the [pre-approval check](control-previo-especificacion.md) before approving the specification. At delivery, ALDC checks both implementation against the approved spec and coverage of the original request.
 
-La fábrica comprueba por separado la conformidad con la especificación y la cobertura del encargo. Una compilación correcta, una revisión aprobada o un ticket integrado no acreditan por sí solos que el solicitante vaya a obtener el comportamiento pedido.
+## Inputs and resumption
 
-## Entrada y reanudación
+A request file, `--request` or requirement rows activate this check. ALDC stops before a model call if the original is missing, empty or identical to the spec, or if traceable rows are absent. Legacy plans without either source record `not-run`.
 
-El control se activa en la fábrica cuando hay filas REQ en la especificación, se proporciona `--request` o existe `request.md` dentro del plan. Para esos casos se necesitan las dos fuentes. Si falta el original, está vacío, coincide con la especificación o faltan filas trazables, la fábrica se detiene antes de gastar una llamada a modelo. Los planes antiguos sin filas REQ ni original conservan su ejecución anterior y registran el control como `not-run`.
-
-Conserva el documento del solicitante. Pasa su ruta con `--request` o guarda una copia en `<plans.root>/<req>/request.md`. El comando siguiente consume cuota y crea commits locales. Usa una aplicación de prueba con la especificación aprobada y el anfitrión elegido.
+Use a clean test project, an approved spec and the shared plugin directory for `$aldc`. The factory can spend model credits and create local commits. Choose one client. With Codex CLI, proceed only if you accept unmetered costs.
 
 ```powershell
-$req = 'cronus-042'
-$original = 'Requerimientos/TICKET-CRONUS-2026-042.md'
+$req = 'demo'
+$original = ".claude/plans/$req/request.md"
 $factory = Join-Path $aldc 'tools/factory/factory.js'
 $control = Join-Path $aldc 'tools/factory/coherence.js'
-# Ejecutar solo la variante deseada en cada copia del proyecto
-node $factory $req --project . --host claude --request $original
-node $factory $req --project . --host copilot --request $original
-node $factory $req --project . --host codex --request $original --budget unmetered
+$client = 'claude' # claude, copilot or codex
+$options = @()
+if ($client -eq 'codex') { $options = @('--budget', 'unmetered') }
+node $factory $req --project . --host $client --request $original @options
 ```
 
-El ejecutor registra la ruta y las huellas SHA-256 del encargo y la especificación en `factory-run.json`. Al crear los tickets compara los criterios de una línea con formato `- AC-NN: texto` de la especificación y su copia, permitiendo añadir referencias REQ al final. Para otros formatos compara los identificadores y delega la comparación semántica en el validador. Tras validar los tickets fija también la huella de `tickets/criteria.md`. Una reanudación reutiliza esas referencias. Si se detecta una edición, conserva el cambio para inspección, detiene el flujo y deja el motivo en `blocked.md`. Para continuar, recupera los documentos aprobados. Si hay una decisión de negocio nueva, crea una nueva revisión aprobada del plan con su propio identificador y documentos.
+The runner records paths and SHA-256 digests in `factory-run.json`. It compares single-line `- AC-NN: text` criteria with ticket copies, allowing trailing requirement references. Other formats rely on matching IDs and semantic validation. After ticket validation it also records the digest of `tickets/criteria.md`. Changes stop resumption and leave a reason in `blocked.md`. Restore the approved sources or obtain a new approval under a new plan ID if the business decision changed.
 
-## Qué hace cada comprobación
+## What can block acceptance
 
-1. El revisor contrasta la implementación con los criterios. El ejecutor toma una instantánea del commit, los archivos AL y los manifiestos, incluidos archivos nuevos visibles para Git. La matriz enlaza requisitos, criterios, tickets, revisión y ejecución de pruebas.
-2. El validador parte del documento original. Divide los enunciados compuestos, revisa entradas, inicialización, límites, correspondencia de identidades, persistencia y resultado visible. Cita el texto original y el código y busca obligaciones sin fila REQ.
-3. El control determinista exige una fila por requisito, cobertura de los criterios, tickets terminados, evidencia concreta y coincidencia de las citas con sus archivos. Ignora los totales declarados al decidir el resultado. Una contradicción, una cobertura parcial, un requisito sin cubrir, una comprobación exclusivamente manual pendiente o una obligación sin asignar bloquean el cierre.
-4. Si el único problema es una contradicción de código que el validador identifica como corregible dentro de las rutas AL integradas, puede haber un intento de corrección. La fábrica vuelve a compilar según los comandos configurados y repite la revisión, la matriz y la validación. Un cambio de diseño, un dato de negocio desconocido o una modificación de los criterios no se resuelven cambiando el contrato durante la implementación.
-5. Antes de cerrar vuelve a comprobar las huellas. Un bloqueo de coherencia deja el detalle por requisito en `<req>-coherence.json` y, si el rol de informes tiene presupuesto y devuelve texto, una explicación en `<req>-blocked-report.md`. Este informe nunca equivale a `<req>-complete.md`.
+1. The reviewer checks the implementation against the criteria. A snapshot of the commit, AL files and manifests includes new files visible to Git. The traceability matrix links requests, criteria, tickets, reviews and tests.
+2. The independent validator starts from the original, separates obligations and checks inputs, initialization, limits, identities, persistence and visible results. It cites the request and code and looks for missing requirements.
+3. ALDC checks individual rows, completed tickets, coverage and citations. Contradictions, partial coverage, missing assignments or pending manual evidence block delivery.
+4. A single correctable code contradiction within integrated AL paths may trigger one repair attempt followed by the configured build, review, matrix and validation again. Business decisions require approval.
+5. ALDC rechecks hashes. See `<req>-coherence.json` for findings and `<req>-blocked-report.md` for an explanation when available. A blocked report is never a completion report.
 
-## Verificación independiente
+## Independent verification
 
-En la misma copia de trabajo y con los mismos documentos, se puede comprobar la entrega otra vez sin invocar un modelo.
+Use the same checkout and inputs to verify the evidence without calling a model.
 
 ```powershell
 node $control verify $req --project .
 ```
 
-El código de salida 0 significa que las evidencias del control siguen siendo válidas. El código 1 identifica un bloqueo, datos ausentes o una entrega que ha cambiado. Consulta la validación y el archivo de coherencia para distinguir los motivos.
+For interactive work, run `node $control snapshot $req --project . --request $original` after integration and before independent review. Save the review, generate the matrix and record validation following the [contract](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/claude-plugin/docs/templates/validation-contract.md). Run `node $control check $req --project .` and then `verify`. Refresh independent evidence after any fix.
 
-En una ejecución interactiva sin el ejecutor, usa `node $control snapshot $req --project . --request $original` después de integrar y antes de la revisión independiente. Guarda la revisión, genera la matriz y guarda la validación según el [contrato](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/claude-plugin/docs/templates/validation-contract.md). Ejecuta `node $control check $req --project .` y finalmente `verify`. Tras cualquier corrección vuelve a obtener evidencia independiente contra el código corregido.
-
-## Límites
-
-El modelo juzga el significado de las cláusulas y del código. El control mecánico verifica enlaces, citas y vigencia. No garantiza que un modelo haya descubierto toda ambigüedad, ni sustituye la prueba funcional en Business Central. Las huellas detectan cambios con respecto al estado registrado localmente. No son una firma externa de aprobación. La ejecución de tests tiene su propio estado. El valor `not-run` nunca debe interpretarse como una prueba superada.
+The model interprets meaning. The local checks verify references and freshness. Test results are separate. A `not-run` result never counts as a pass. [Read the CRONUS-042 results](cronus-042-regenerado.md).

@@ -83,6 +83,8 @@ def build(output):
     copilot["plugins"] = [core]
     files[".github/plugin/marketplace.json"] = (json.dumps(copilot, indent=2, ensure_ascii=False) + "\n").encode()
     for rel in [".claude-plugin/marketplace.json", "LICENSE", "CHANGELOG.md", "docs/preview-6-1.md",
+                "docs/preview-6-1-es.md", "docs/codex-6-es.md", "docs/cronus-042-regenerado-es.md",
+                "docs/control-previo-especificacion-es.md", "docs/control-coherencia-es.md",
                 "docs/codex-6.md", "docs/two-hosts.md", "docs/migrate-from-5.3.md", "docs/cronus-042-regenerado.md",
                 "docs/cronus-042-p2.md", "docs/cronus-042-articulos.md", "docs/evidencia-articulos.md",
                 "docs/paridad-cronus-042.md", "docs/coherencia-cronus-042.md", "docs/doctor.md",
@@ -93,12 +95,10 @@ def build(output):
         add(rel)
     files["README.md"] = (
         "# ALDC 6.1.0 Public Preview\n\n"
-        "[Instalación y límites · Installation and limitations](docs/preview-6-1.md)\n\n"
+        "[English](docs/preview-6-1.md) · [Español](docs/preview-6-1-es.md)\n\n"
         "Claude Code · GitHub Copilot CLI · Codex CLI\n\n"
         "Extract the full archive, including hidden directories. Keep this folder in place. "
-        "Check the version in the selected client before running the factory.\n\n"
-        "Extrae también las carpetas ocultas y conserva la ruta de instalación. "
-        "Verifica la versión en el cliente elegido antes de ejecutar la factoría.\n"
+        "Check the version in the selected client before running the factory.\n"
     ).encode()
     output.mkdir(parents=True, exist_ok=True)
     target = output / (NAME + ".zip")

@@ -1,6 +1,6 @@
 # Pasar desde Copilot Chat
 
-[English](from-copilot-chat.md) · [Aprende ALDC 6.0](index-es.md)
+[English](from-copilot-chat.md) · [Aprende ALDC 6.1](index-es.md)
 
 Si usas ALDC 5.3.0 en VS Code, ya trabajas a la manera de ALDC: el arquitecto antes que el código,
 una especificación que apruebas, revisiones que citan sus fuentes. Pasar al plugin no te pide
@@ -16,8 +16,8 @@ que un equipo puede seguir desde VS Code el trabajo hecho con el plugin sin move
 
 Da el paso cuando quieras lo que solo ofrece el plugin: requisitos repartidos en tickets y
 construidos en paralelo, las buenas prácticas de Business Central consultadas en cada fase, la
-fábrica desatendida y los mismos agentes en Claude Code y en Copilot CLI. Si parte del equipo va a
-seguir un tiempo en Copilot Chat, lee [Using both hosts in one repository](../two-hosts.md) antes de
+fábrica desatendida y los mismos agentes en Claude Code, GitHub Copilot CLI y Codex CLI. Si parte del equipo va a
+seguir un tiempo en Copilot Chat, lee [Usar tres clientes en un repositorio (EN)](../two-hosts.md) antes de
 empezar.
 
 ## Lo que viaja contigo
@@ -75,7 +75,7 @@ audits:
 Después ejecuta `/aldc:al-initialize`. Mira el proyecto con ojos nuevos y te dice qué queda de la
 5.3.0 en `.github/`. Elimina esos ficheros con `git rm`, conserva lo que haya escrito tu equipo y
 haz commit del paso como un único cambio. La lista completa está en
-[Move a project from the 5.3.0 collection](../migrate-from-5.3.md).
+[Move a project from the 5.3.0 collection (EN)](../migrate-from-5.3.md).
 
 ## Los mismos papeles, nombres nuevos
 

@@ -1,4 +1,4 @@
-# Learn ALDC 6.0
+# Learn ALDC 6.1
 
 [Español](index-es.md)
 
@@ -15,8 +15,7 @@ research, specify, implement and review, each with a clear contract. Builds, rev
 specification and Business Central guidance, and a written trail of every step are what let you
 trust the result, instead of hoping.
 
-Version 6.0 brings that idea to the terminal, as the `aldc` plugin for **Claude Code** and
-**GitHub Copilot CLI**. This guide is written for two kinds of reader.
+The [6.1.0 Public Preview](../preview-6-1.md) brings the same AL factory to Claude Code, GitHub Copilot CLI and Codex CLI. This guide is written for two kinds of reader.
 
 ## If you are new to ALDC
 
@@ -45,8 +44,7 @@ between, within a budget and a time limit you set. You come back to an integrate
 branch and a record of everything that happened. [Why the factory](why-the-factory.md) explains
 when that pays off.
 
-Both work the same way on Claude Code and on Copilot CLI, and both read the same files in your
-repository. A specification approved in one host can be built in the other.
+All three clients share the same plans. Stop one runner before switching clients. [Codex CLI](../codex-6.md) requires explicit acceptance of unmetered costs.
 
 ## The path
 
@@ -59,5 +57,5 @@ repository. A specification approved in one host can be built in the other.
 
 When you need every flag and option, the reference pages are there:
 [installation](../start.md), [move from 5.3.0](../migrate-from-5.3.md),
-[both hosts in one repository](../two-hosts.md), [BCQuality](../bcquality.md) and the
-[plugin guide](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/claude-plugin/README.md).
+[three clients in one repository](../two-hosts.md), [BCQuality](../bcquality.md) and the
+[plugin guide](../preview-6-1.md).

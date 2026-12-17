@@ -1,5 +1,7 @@
 # ALDC Doctor — manual de campo
 
+[English](doctor.md) · **Español**
+
 Doctor responde a una sola pregunta: **qué hay configurado de verdad en este
 espacio de trabajo ahora mismo**. Lee ficheros y cuenta lo que encuentra. No
 compila, no ejecuta pruebas, no arranca ningún proveedor y no instala nada.

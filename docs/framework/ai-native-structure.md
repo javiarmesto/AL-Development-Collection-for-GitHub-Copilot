@@ -186,7 +186,7 @@ The final piece of your foundation addresses the gap between planning and implem
 These `.spec.md` templates are the foundation of **spec-driven team workflows**. When you scale this approach across a team, product owners can use these templates during sprint planning to create explicit, agent-executable specifications. [Spec-Kit](https://github.com/github/spec-kit) provides `/speckit.specify` commands that generate these files following the constitution → specify → plan → tasks → implement pattern, but understanding the underlying template structure gives you flexibility to customize for your team's needs.
 
 **✅ Quick Actions:**
-- Create standardized [`.spec.md` templates](https://docs.github.com/en/copilot/copilot-chat/copilot-chat-cookbook) for feature specifications
+- Create standardized [`.spec.md` templates](https://docs.github.com/en/copilot/tutorials/copilot-cookbook) for feature specifications
 - Build implementation-ready blueprints with validation criteria
 - Design for deterministic handoff between planning and execution phases
 

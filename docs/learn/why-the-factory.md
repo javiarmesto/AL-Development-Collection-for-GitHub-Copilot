@@ -1,6 +1,6 @@
 # Why the factory
 
-[Español](why-the-factory-es.md) · [Learn ALDC 6.0](index.md)
+[Español](why-the-factory-es.md) · [Learn ALDC 6.1](index.md)
 
 There is a moment in every requirement when the thinking is done. The design is approved, the
 specification says exactly what "done" means, and what is left is careful, repetitive work:
@@ -25,7 +25,7 @@ Letting AI work unattended only makes sense if something other than the model ke
 That is the core idea of the factory.
 
 **The order and the limits are not up to the model.** A small program decides which role runs next
-and stops the run when it reaches the budget, the time limit or the number of retries you set. A
+and stops the run when it reaches the applicable spending, time or retry limit. A
 model cannot talk its way past them.
 
 **Each role starts clean.** The researcher, the implementers, the reviewers and the others each run
@@ -61,9 +61,16 @@ Many teams will use both on the same requirement: the workshop for the architect
 the factory for the build. On Claude Code and on Copilot CLI the command is the same; only
 `--host` changes.
 
+In Bash, set `ALDC_ROOT` to the extracted `claude-plugin` folder. Choose one command in the test project.
+
 ```bash
-node <plugin folder>/tools/factory/factory.js <req> --project . --host claude
-node <plugin folder>/tools/factory/factory.js <req> --project . --host copilot
+node "$ALDC_ROOT/tools/factory/factory.js" demo --project . --host claude
 ```
+
+```bash
+node "$ALDC_ROOT/tools/factory/factory.js" demo --project . --host copilot
+```
+
+For [Codex CLI](../codex-6.md), use `--host codex --budget unmetered` only after accepting the unknown monetary cost. Time and retry limits do not cap spending.
 
 To see the whole journey on one example, go back to [Your first requirement](first-steps.md).

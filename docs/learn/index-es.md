@@ -1,4 +1,4 @@
-# Aprende ALDC 6.0
+# Aprende ALDC 6.1
 
 [English](index.md)
 
@@ -16,8 +16,7 @@ claro. Las compilaciones, las revisiones contra la especificación y contra las 
 Business Central, y el rastro escrito de cada paso, son lo que te permite confiar en el resultado
 en lugar de cruzar los dedos.
 
-La versión 6.0 lleva esa idea a la terminal, como el plugin `aldc` para **Claude Code** y
-**GitHub Copilot CLI**. Esta guía está pensada para dos tipos de lector.
+La [versión 6.1.0 Public Preview](../preview-6-1-es.md) comparte la factoría entre Claude Code, GitHub Copilot CLI y Codex CLI. Esta guía está pensada para dos tipos de lector.
 
 ## Si llegas nuevo a ALDC
 
@@ -48,8 +47,7 @@ medio, dentro del presupuesto y del límite de tiempo que tú fijes. Vuelves y t
 integrada y revisada, y el registro de todo lo que ha pasado. [Por qué la fábrica](why-the-factory-es.md)
 explica cuándo merece la pena.
 
-Las dos funcionan igual en Claude Code y en Copilot CLI, y las dos leen los mismos ficheros de tu
-repositorio. Una especificación aprobada en un anfitrión se puede construir en el otro.
+Los tres clientes comparten los planes. Detén la ejecución antes de cambiar de cliente. [Codex CLI](../codex-6-es.md) requiere aceptar un coste sin medición monetaria.
 
 ## El recorrido
 
@@ -61,6 +59,6 @@ repositorio. Una especificación aprobada en un anfitrión se puede construir en
 | [Por qué la fábrica](why-the-factory-es.md) | Qué cambia cuando el orden y los límites no dependen del modelo |
 
 Cuando necesites cada opción con detalle, están las páginas de referencia:
-[instalación](../start-es.md), [paso desde la 5.3.0](../migrate-from-5.3.md),
-[los dos anfitriones en un repositorio](../two-hosts.md), [BCQuality](../bcquality.md) y la
-[guía del plugin](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/claude-plugin/README.md).
+[instalación](../start-es.md), [paso desde la 5.3.0 (EN)](../migrate-from-5.3.md),
+[tres clientes en un repositorio (EN)](../two-hosts.md), [BCQuality (EN)](../bcquality.md) y la
+[guía del plugin](../preview-6-1-es.md).

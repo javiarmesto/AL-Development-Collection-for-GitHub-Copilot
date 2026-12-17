@@ -168,7 +168,7 @@ Integrated mode: @AL Architecture & Design Specialist + al-spec-create + @AL Dev
 
 - [AL Language Reference](https://learn.microsoft.com/en-us/dynamics365/business-central/dev-itpro/developer/devenv-reference-overview)
 - [Business Central Development](https://learn.microsoft.com/en-us/dynamics365/business-central/dev-itpro/developer/)
-- [VS Code Copilot Guide](https://code.visualstudio.com/docs/copilot)
+- [VS Code Copilot Guide](https://code.visualstudio.com/docs/agents/overview)
 
 ### This Project's Documentation
 

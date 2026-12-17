@@ -1,5 +1,7 @@
 # ALDC Doctor — field manual
 
+**English** · [Español](doctor-es.md)
+
 Doctor answers one question: **what is actually configured in this workspace right
 now?** It reads files and reports what it found. It never compiles, never runs
 tests, never starts a provider and never installs anything.

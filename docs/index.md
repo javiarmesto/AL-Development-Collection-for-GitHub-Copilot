@@ -9,24 +9,23 @@ hide:
 <div class="hero">
 <a class="hero-banner" href="preview-6-1/">
   <span class="hero-banner__badge">NEW</span>
-  <span class="hero-banner__text">ALDC 6.1.0 Public Preview · Three clients, one factory</span>
+  <span class="hero-banner__text">ALDC 6.1.0 Public Preview · Claude Code · GitHub Copilot CLI · Codex CLI</span>
   <span class="hero-banner__arrow">→</span>
 </a>
-<div class="hero-eyebrow">ALDC · AL Agentic Engineering System · Business Central · <a href="index-es/">Español</a></div>
-<h2 class="hero-title">From business requirements to AL development.</h2>
-<div class="hero-annotation">Engineering systems, visibly reasoned.</div>
-<p class="hero-tagline"><strong>Specialist AI agents. Human review.</strong> Design the architecture, define connected specifications, and coordinate implementation, testing and review for Business Central. You decide at key checkpoints.</p>
+<div class="hero-eyebrow">ALDC · The AL Development Factory · Business Central · <a href="index-es/">Español</a></div>
+<h2 class="hero-title">One AL factory, three clients</h2>
+<p class="hero-tagline"><strong>“Show me <span class="aldc-owner">my</span> open tickets.”</strong> Two users should each see only their own open tickets. ALDC checks that the spec covers this before you approve it. Agents build in parallel. You review the code and test results.</p>
 <div class="hero-actions">
-  <a class="md-button md-button--primary" href="start/">Install ALDC</a>
-  <a class="md-button" href="#whats-new">Explore what is new</a>
-  <a class="md-button" href="https://github.com/javiarmesto/ALDC-AL-Development-Collection">GitHub</a>
+  <a class="md-button md-button--primary" href="https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.0-preview.1/aldc-6.1.0-public-preview.zip">Download 6.1.0 (ZIP)</a>
+  <a class="md-button" href="preview-6-1/">Installation guide</a>
+  <a class="md-button" href="https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.0-preview.1/aldc-6.1.0-public-preview.zip.sha256">SHA-256</a>
 </div>
 <p class="hero-subnote">Claude Code, Copilot CLI and Codex CLI share the 6.1.0 factory. VS Code extension 5.4.x lets Copilot Chat users follow tickets and preview a move to Copilot CLI. The toolkit stays at 5.3.0.</p>
 <div class="hero-pills">
   <span class="pill">Architect → Spec → Conductor</span>
   <span class="pill pill--accent">Copilot Chat · CLI · Claude Code · Codex</span>
   <span class="pill pill--accent">AL18 · Tools · MCP</span>
-  <span class="pill pill--version"><b>Toolkit 5.3.0</b> · MIT</span>
+  <span class="pill pill--version"><b>6.1.0 Public Preview</b> · MIT</span>
 </div>
 </div>
 
@@ -34,11 +33,11 @@ hide:
 
 <div class="grid cards" markdown="1">
 
--   **Learn ALDC 6.0 · People decide, agents work, evidence proves it**
+-   **Learn ALDC 6.1 · People decide, agents work, evidence proves it**
 
     ---
 
-    A guided path for AL developers new to ALDC and for teams on 5.3.0. Follow [your first requirement](learn/first-steps.md) from a sentence to a reviewed branch, on Claude Code or Copilot CLI, in the workshop or in the factory. Then read [moving from Copilot Chat](learn/from-copilot-chat.md), [why the plugin](learn/why-the-plugin.md) and [why the factory](learn/why-the-factory.md). Start at [Learn ALDC 6.0](learn/index.md).
+    A guided path for AL developers new to ALDC and for teams on 5.3.0. Follow [your first requirement](learn/first-steps.md) from a sentence to a reviewed branch, with the shared factory. Then read [moving from Copilot Chat](learn/from-copilot-chat.md), [why the plugin](learn/why-the-plugin.md) and [why the factory](learn/why-the-factory.md). Start at [Learn ALDC 6.1](learn/index.md).
 
 -   **Extension 5.4.x · Follow plugin work in VS Code**
 
@@ -79,13 +78,13 @@ Architect determines how many specifications a solution needs, what they share a
 
 Spec develops technical contracts and acceptance criteria within the approved design. Joint review checks the current revisions before handoff to Conductor or Developer. Conductor coordinates planning, test-first implementation and review. Skills supply domain guidance when the task calls for it.
 
-[Explore Spec Agent](spec-agent/) · [BC28 / BC29-native profiles](native-bc29/)
+[Explore Spec Agent](spec-agent.md) · [BC28 / BC29-native profiles](native-bc29.md)
 
 ## Reviews with BCQuality { #bcquality .section-title }
 
 BCQuality is optional and installed separately. Choose plugin or external-workspace mode in `aldc.yaml`, with the exact provider identity. Review evidence distinguishes discovery, loading, execution and index generation; native coverage is retained when external results are insufficient.
 
-[Configure BCQuality](bcquality/)
+[Configure BCQuality](bcquality.md)
 
 ## Your environment. Your starting point. { #install .section-title }
 
@@ -251,7 +250,7 @@ Four ways to make ALDC better. No contribution is too small.
 
 ### Ready to ship BC features with confidence? { .footer-cta-title }
 
-[Install ALDC :material-download:](getting-started.md){ .md-button .md-button--primary }
+[Install ALDC :material-download:](start.md){ .md-button .md-button--primary }
 [Open the collection guide :material-book-open-page-variant:](al-development.md){ .md-button }
 [:material-star: &nbsp; Star the repo](https://github.com/javiarmesto/ALDC-AL-Development-Collection){ .md-button }
 
@@ -259,7 +258,7 @@ Four ways to make ALDC better. No contribution is too small.
 
 <div class="status-footer" markdown="1">
 
-`✓ ALDC Core v1.2 COMPLIANT` &nbsp;·&nbsp; `Toolkit 5.3.0` &nbsp;·&nbsp; `MIT` &nbsp;·&nbsp; Made by [Javier Armesto](https://www.linkedin.com/in/javiarmesto)
+`✓ ALDC Core v1.2 COMPLIANT` &nbsp;·&nbsp; `6.1.0 Public Preview` · `Toolkit 5.3.0` &nbsp;·&nbsp; `MIT` &nbsp;·&nbsp; Made by [Javier Armesto](https://www.linkedin.com/in/jarmesto/)
 Reference model: [AI Native-Instructions Architecture](https://danielmeppiel.github.io/awesome-ai-native/)
 
 </div>

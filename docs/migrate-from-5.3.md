@@ -39,7 +39,7 @@ The plan files keep their names: `<req>.architecture.md`, `<req>.spec.md`,
 Use this route **or** the manual steps below. Updating the extension alone keeps toolkit 5.3.0 in place.
 
 1. Commit your work and confirm that everyone can stop using the project's Copilot Chat
-   agents and skills. If the team needs both editions, [plan for two hosts](two-hosts.md) first.
+   agents and skills. If the team needs both editions, [plan how to share the repository](two-hosts.md) first.
 2. In a trusted workspace, run **AL Collection: Open Project Manager**. Select the solution
    and use **ALDC edition** to copy the install commands for Claude Code or GitHub Copilot CLI.
    Install the plugin in that host and check that it loads.
@@ -62,7 +62,7 @@ Use this manual route if you prefer Git or do not have extension 5.4.0.
    below shows up in `git status` and can be undone.
 2. **Decide who stays on 5.3.0.** If someone on the team still works in VS Code with the
    collection, keep the `.github/` files until they move too, and read
-   [Using both hosts in one repository](two-hosts.md).
+   [Using three clients in one repository](two-hosts.md).
 3. **Install the plugin** on your host. See
    [Installation](https://github.com/javiarmesto/ALDC-AL-Development-Collection#installation).
 4. **Move the plans and audits** before the plugin writes anything:

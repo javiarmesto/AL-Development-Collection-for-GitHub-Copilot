@@ -1,6 +1,6 @@
 # Your first requirement
 
-[Español](first-steps-es.md) · [Learn ALDC 6.0](index.md)
+[Español](first-steps-es.md) · [Learn ALDC 6.1](index.md)
 
 The best way to understand ALDC is to watch it work on something concrete. On this page we take
 one requirement from a sentence to a reviewed branch:
@@ -17,27 +17,7 @@ ALDC brings the method and the agents. Your project brings the rest: an AL proje
 and its symbols, a Business Central sandbox, Node.js 20+, Git and an AL compiler. Then install
 the plugin in the host you use.
 
-On **Claude Code**:
-
-```bash
-claude plugin marketplace add microsoft/BCQuality
-claude plugin marketplace add javiarmesto/ALDC-AL-Development-Collection
-claude plugin install aldc@aldc-marketplace
-```
-
-On **GitHub Copilot CLI**, which does not install dependencies by itself:
-
-```bash
-copilot plugin install javiarmesto/ALDC-AL-Development-Collection:claude-plugin
-copilot plugin install javiarmesto/aldc-verify-plugin
-copilot plugin marketplace add microsoft/BCQuality
-copilot plugin install bcquality@bcquality
-```
-
-Open the host in your project folder and run `/aldc:al-initialize`. It shows you what it will
-write before it writes it: the AL rules your agents will follow, a project memory and a short
-block in `CLAUDE.md`. It never deletes anything. From now on, every requirement lives in its own
-folder under `.claude/plans/`, so any session, on either host, can pick up where another left off.
+Follow the [6.1 setup guide](../preview-6-1.md) for your client. In Claude Code or GitHub Copilot CLI, review the changes proposed by `/aldc:al-initialize`. In [Codex CLI](../codex-6.md), review project initialization and permissions. The role commands below illustrate Claude Code and Copilot CLI. In Codex, ask the corresponding profile to perform the same task. All three share `.claude/plans/`.
 
 ## Step one: understand before you build
 
@@ -66,7 +46,7 @@ criteria you can check one by one: which error the user sees, who counts as a ma
 happens to orders already released. Each thing the requester asked for is traced to the criteria
 that prove it, so nothing the business asked for gets lost on the way.
 
-Approve the spec, and you have made a promise the rest of the process must keep.
+Save the original request alongside the draft. [Check coverage](../control-previo-especificacion.md) and resolve any gaps before approving the specification.
 
 ## Step three: cut the work
 
@@ -93,16 +73,15 @@ Central guidance. You see each result and approve the next step.
 
 **In the factory**, you hand the approved spec over and let it run:
 
+In Bash, set `ALDC_ROOT` to the extracted `claude-plugin` folder. Run this from your test project.
+
 ```bash
-node <plugin folder>/tools/factory/factory.js credit-check --project . --host claude
+node "$ALDC_ROOT/tools/factory/factory.js" credit-check --project . --host claude
 ```
 
-On Copilot CLI, use `--host copilot`. The factory runs the same roles, one after another, within
-a budget, a time limit and a number of retries. If something stops it, it writes down why in
-`blocked.md`; run the same command again and it continues from where it stopped.
+Use `--host copilot` in GitHub Copilot CLI. For [Codex CLI](../codex-6.md), review the cost warning before using `--host codex --budget unmetered`. Resolve any issue in `blocked.md` before resuming.
 
-Either way, you end with the branch `aldc/credit-check` and a final report. The report includes a
-short list of the areas a person should still check by hand. The last decision, merging, is yours.
+Before accepting the branch, [check the delivery](../control-coherencia.md) and review any manual tests that still need to run. You decide whether to merge.
 
 ## When the change is small
 
@@ -125,5 +104,5 @@ the whole story to anyone who asks later, including you in six months.
 
 Next: if your team already works with ALDC in VS Code, read
 [Moving from Copilot Chat](from-copilot-chat.md). If you want to know when to choose the factory,
-read [Why the factory](why-the-factory.md). If you work on both hosts, read
-[Using both hosts in one repository](../two-hosts.md).
+read [Why the factory](why-the-factory.md). If you work across clients, read
+[Using three clients in one repository](../two-hosts.md).

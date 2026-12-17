@@ -1,6 +1,6 @@
 # Tu primer requisito
 
-[English](first-steps.md) · [Aprende ALDC 6.0](index-es.md)
+[English](first-steps.md) · [Aprende ALDC 6.1](index-es.md)
 
 La mejor forma de entender ALDC es verlo trabajar sobre algo concreto. En esta página llevamos un
 requisito desde una frase hasta una rama revisada:
@@ -18,28 +18,7 @@ ALDC aporta el método y los agentes. Tu proyecto aporta el resto: un proyecto A
 sus símbolos, un sandbox de Business Central, Node.js 20+, Git y un compilador de AL. Después,
 instala el plugin en el anfitrión que uses.
 
-En **Claude Code**:
-
-```bash
-claude plugin marketplace add microsoft/BCQuality
-claude plugin marketplace add javiarmesto/ALDC-AL-Development-Collection
-claude plugin install aldc@aldc-marketplace
-```
-
-En **GitHub Copilot CLI**, que no instala las dependencias por su cuenta:
-
-```bash
-copilot plugin install javiarmesto/ALDC-AL-Development-Collection:claude-plugin
-copilot plugin install javiarmesto/aldc-verify-plugin
-copilot plugin marketplace add microsoft/BCQuality
-copilot plugin install bcquality@bcquality
-```
-
-Abre el anfitrión en la carpeta del proyecto y ejecuta `/aldc:al-initialize`. Antes de escribir
-nada te enseña lo que va a escribir: las reglas de AL que seguirán tus agentes, una memoria del
-proyecto y un pequeño bloque en `CLAUDE.md`. Nunca borra nada. A partir de aquí, cada requisito
-vive en su propia carpeta dentro de `.claude/plans/`, de modo que cualquier sesión, en cualquiera
-de los dos anfitriones, puede retomar lo que dejó otra.
+Sigue la [instalación de la versión 6.1](../preview-6-1-es.md) para tu cliente. En Claude Code o Copilot CLI, revisa los cambios de `/aldc:al-initialize`. En [Codex CLI](../codex-6-es.md), revisa la inicialización y los permisos. Los comandos de rol que aparecen a continuación son ejemplos de Claude Code y Copilot CLI. En Codex, solicita la misma tarea al perfil correspondiente. Los tres comparten `.claude/plans/`.
 
 ## Primer paso: entender antes de construir
 
@@ -69,7 +48,7 @@ cuenta como responsable, qué pasa con los pedidos ya lanzados. Cada cosa que pi
 queda enlazada con los criterios que la demuestran, para que nada de lo que pidió el negocio se
 pierda por el camino.
 
-Aprueba la especificación y habrás asumido un compromiso que el resto del proceso tiene que cumplir.
+Guarda el original junto al borrador. [Comprueba la cobertura](../control-previo-especificacion-es.md) y resuelve las omisiones antes de aprobar.
 
 ## Tercer paso: repartir el trabajo
 
@@ -98,17 +77,15 @@ contra las buenas prácticas de Business Central. Ves cada resultado y apruebas 
 
 **En la fábrica**, entregas la especificación aprobada y la dejas trabajar:
 
+En Bash, apunta `ALDC_ROOT` a la carpeta `claude-plugin` extraída y ejecuta el comando desde tu proyecto de prueba.
+
 ```bash
-node <carpeta del plugin>/tools/factory/factory.js credit-check --project . --host claude
+node "$ALDC_ROOT/tools/factory/factory.js" credit-check --project . --host claude
 ```
 
-En Copilot CLI, usa `--host copilot`. La fábrica ejecuta los mismos roles, uno tras otro, dentro de
-un presupuesto, un límite de tiempo y un número de reintentos. Si algo la detiene, deja escrito el
-motivo en `blocked.md`; vuelve a lanzar el mismo comando y seguirá desde donde se quedó.
+En Copilot CLI usa `--host copilot`. Para [Codex CLI](../codex-6-es.md), revisa el aviso de coste antes de usar `--host codex --budget unmetered`. Resuelve la causa del bloqueo en `blocked.md` antes de reanudar.
 
-En los dos casos terminas con la rama `aldc/credit-check` y un informe final. El informe incluye
-una lista breve de las áreas que una persona debería revisar a mano. La última decisión, fusionar,
-es tuya.
+Antes de aceptar la rama, [comprueba la entrega](../control-coherencia-es.md) y revisa las pruebas manuales pendientes. Tú decides si fusionas los cambios.
 
 ## Cuando el cambio es pequeño
 
@@ -132,5 +109,5 @@ seis meses.
 
 Lo siguiente: si tu equipo ya trabaja con ALDC en VS Code, lee
 [Pasar desde Copilot Chat](from-copilot-chat-es.md). Si quieres saber cuándo elegir la fábrica, lee
-[Por qué la fábrica](why-the-factory-es.md). Si trabajas con los dos anfitriones, lee
-[Using both hosts in one repository](../two-hosts.md).
+[Por qué la fábrica](why-the-factory-es.md). Si trabajas con varios clientes, lee
+[Usar tres clientes en un repositorio (EN)](../two-hosts.md).

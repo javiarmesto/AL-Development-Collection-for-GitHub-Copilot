@@ -1,6 +1,6 @@
 # Por qué la fábrica
 
-[English](why-the-factory.md) · [Aprende ALDC 6.0](index-es.md)
+[English](why-the-factory.md) · [Aprende ALDC 6.1](index-es.md)
 
 En todo requisito llega un momento en que ya está todo pensado. El diseño está aprobado, la
 especificación dice con exactitud qué significa «terminado», y lo que queda es trabajo cuidadoso y
@@ -25,8 +25,7 @@ Dejar que la IA trabaje sola solo tiene sentido si algo que no es el modelo la m
 sitio. Esa es la idea central de la fábrica.
 
 **El orden y los límites no dependen del modelo.** Un pequeño programa decide qué rol se ejecuta a
-continuación y detiene la ejecución cuando llega al presupuesto, al límite de tiempo o al número de
-reintentos que tú hayas fijado. Ningún modelo puede convencerlo de saltárselos.
+continuación y detiene la ejecución cuando llega a los límites aplicables de gasto, tiempo o reintentos. Ningún modelo puede convencerlo de saltárselos.
 
 **Cada rol empieza de cero.** El investigador, los implementadores, los revisores y los demás
 trabajan cada uno en su propia sesión. Ninguno hereda las suposiciones de otro; solo comparten los
@@ -63,9 +62,16 @@ Muchos equipos usarán los dos sobre el mismo requisito: el taller para la arqui
 especificación, la fábrica para la construcción. En Claude Code y en Copilot CLI el comando es el
 mismo; solo cambia `--host`.
 
+Por ejemplo, desde el proyecto en Bash, define `ALDC_ROOT` con la ruta de `claude-plugin` y elige una sola ejecución.
+
 ```bash
-node <carpeta del plugin>/tools/factory/factory.js <req> --project . --host claude
-node <carpeta del plugin>/tools/factory/factory.js <req> --project . --host copilot
+node "$ALDC_ROOT/tools/factory/factory.js" demo --project . --host claude
 ```
+
+```bash
+node "$ALDC_ROOT/tools/factory/factory.js" demo --project . --host copilot
+```
+
+En [Codex CLI](../codex-6-es.md), usa `--host codex --budget unmetered` solo si aceptas un coste monetario desconocido. Los límites de tiempo y reintentos no garantizan un gasto máximo.
 
 Para ver el viaje completo sobre un ejemplo, vuelve a [Tu primer requisito](first-steps-es.md).

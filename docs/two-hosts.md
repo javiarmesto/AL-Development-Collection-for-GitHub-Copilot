@@ -10,16 +10,16 @@ The comparison below covers the two clients measured in the original setup study
 
 ![What each host loads in one repository](assets/images/aldc-two-hosts.svg)
 
-## What both hosts share
+## What Claude Code and Copilot CLI share
 
 | Shared | Where |
 |---|---|
-| The plugin: agents, skills, hooks, factory | `aldc` from `aldc-marketplace` (Claude Code) or from `javiarmesto/ALDC-AL-Development-Collection:claude-plugin` (Copilot CLI) |
+| The plugin: agents, skills, hooks, factory | `aldc@aldc-marketplace` from the shared preview archive |
 | Requirements, specs, tickets, reviews, memory | `.claude/plans/` |
 | Path-scoped AL rules | `.claude/rules/`, copied by `/aldc:al-initialize` |
 | Project instructions | `CLAUDE.md`, with the block that `/aldc:al-initialize` manages |
 | Worktrees of the factory and of the Conductor | `.claude/worktrees/` |
-| Deterministic checks | `factory.js --step probe | knowledge | review | whitespace`, `aldc-verify` |
+| Deterministic checks | `factory.js --step` with `probe`, `knowledge`, `review` or `whitespace`, `aldc-verify` |
 
 A spec approved in one host can be built in the other: the factory and the Conductor read
 the same files.
@@ -41,7 +41,7 @@ by placing a marker in each file and checking which markers reached the model.
 Two things follow from the table.
 
 - **Copilot CLI's main session reads more than Claude Code does.** A file that only one
-  host reads, such as `AGENTS.md`, can make the two hosts behave differently on the same
+  host reads, such as `AGENTS.md`, can make these clients behave differently on the same
   request. If ALDC 5.3.0 is still installed in `.github/`, Copilot CLI's main session
   receives two versions of ALDC's rules.
 - **Copilot CLI's subagents read no instruction file.** The implementers, reviewers and
@@ -52,23 +52,11 @@ Two things follow from the table.
 
 ## Set up the repository
 
-1. **Install the same plugin version on both hosts.** On Claude Code:
-   `claude plugin marketplace update aldc-marketplace` and
-   `claude plugin update aldc@aldc-marketplace`. On Copilot CLI: `copilot plugin update aldc`
-   (and `aldc-verify`, `bcquality`). Open a new session on each host.
-2. **Run `/aldc:al-initialize` once.** Since 6.0.14 it lists the instruction files that
-   another host would also load, and never deletes them.
-3. **Keep the rules in one place.** Put project rules in `CLAUDE.md` and `.claude/rules/`.
-   Both hosts read them.
-4. **Remove what ALDC 5.3.0 left in `.github/`** when the project has moved to the plugin:
-   `copilot-instructions.md`, `instructions/al-*.instructions.md`, `agents/al-*.agent.md`
-   and `prompts/al-*.prompt.md`. If someone on the team still uses the 5.3.0 collection in
-   VS Code Copilot Chat, keep them and expect Copilot CLI to read both.
-5. **Avoid a second source of rules.** If the repository needs an `AGENTS.md` for another
-   tool, keep it short and point to `CLAUDE.md` instead of repeating the rules.
-6. **One requirement, one host at a time.** Both hosts write to `.claude/plans/<req>/` and
-   to the branch `aldc/<req>`. Do not run the factory or the Conductor for the same
-   requirement on both hosts at once.
+1. [Install the same preview](preview-6-1.md) in each client you use. Check `aldc` 6.1.0 in a fresh session.
+2. Run `/aldc:al-initialize` for Claude Code or GitHub Copilot CLI. For [Codex CLI](codex-6.md), preview the initializer, review collisions and inspect the resulting profiles.
+3. Keep shared rules in `CLAUDE.md` and `.claude/rules/`. Review any `AGENTS.md` or `AGENTS.override.md` before switching clients. Each client loads instructions differently.
+4. If anyone still uses Copilot Chat, preserve the toolkit files under `.github/`. [Plan the migration](migrate-from-5.3.md) before retiring them.
+5. Run one client at a time for each requirement. Preserve `.claude/plans/<req>/` and the `aldc/<req>` branch in the same checkout.
 
 ## What this page does not cover
 

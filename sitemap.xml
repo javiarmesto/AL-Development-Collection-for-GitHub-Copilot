@@ -33,6 +33,10 @@
          <lastmod>2026-12-17</lastmod>
     </url>
     <url>
+         <loc>https://javiarmesto.github.io/ALDC-AL-Development-Collection/codex-6-es/</loc>
+         <lastmod>2026-12-17</lastmod>
+    </url>
+    <url>
          <loc>https://javiarmesto.github.io/ALDC-AL-Development-Collection/codex-6/</loc>
          <lastmod>2026-12-17</lastmod>
     </url>
@@ -41,7 +45,15 @@
          <lastmod>2026-12-17</lastmod>
     </url>
     <url>
+         <loc>https://javiarmesto.github.io/ALDC-AL-Development-Collection/control-coherencia-es/</loc>
+         <lastmod>2026-12-17</lastmod>
+    </url>
+    <url>
          <loc>https://javiarmesto.github.io/ALDC-AL-Development-Collection/control-coherencia/</loc>
+         <lastmod>2026-12-17</lastmod>
+    </url>
+    <url>
+         <loc>https://javiarmesto.github.io/ALDC-AL-Development-Collection/control-previo-especificacion-es/</loc>
          <lastmod>2026-12-17</lastmod>
     </url>
     <url>
@@ -62,6 +74,10 @@
     </url>
     <url>
          <loc>https://javiarmesto.github.io/ALDC-AL-Development-Collection/cronus-042-p2/</loc>
+         <lastmod>2026-12-17</lastmod>
+    </url>
+    <url>
+         <loc>https://javiarmesto.github.io/ALDC-AL-Development-Collection/cronus-042-regenerado-es/</loc>
          <lastmod>2026-12-17</lastmod>
     </url>
     <url>
@@ -114,6 +130,10 @@
     </url>
     <url>
          <loc>https://javiarmesto.github.io/ALDC-AL-Development-Collection/plugin-packaging/</loc>
+         <lastmod>2026-12-17</lastmod>
+    </url>
+    <url>
+         <loc>https://javiarmesto.github.io/ALDC-AL-Development-Collection/preview-6-1-es/</loc>
          <lastmod>2026-12-17</lastmod>
     </url>
     <url>
@@ -442,6 +462,26 @@
     </url>
     <url>
          <loc>https://javiarmesto.github.io/ALDC-AL-Development-Collection/sessions/Github%20Copilot-A%20practical%20approach%20to%20AL%20in%2010%20plus1%20tips%20and%20tricks/</loc>
+         <lastmod>2026-12-17</lastmod>
+    </url>
+    <url>
+         <loc>https://javiarmesto.github.io/ALDC-AL-Development-Collection/templates/architecture-template/</loc>
+         <lastmod>2026-12-17</lastmod>
+    </url>
+    <url>
+         <loc>https://javiarmesto.github.io/ALDC-AL-Development-Collection/templates/bcquality-design-guidance/</loc>
+         <lastmod>2026-12-17</lastmod>
+    </url>
+    <url>
+         <loc>https://javiarmesto.github.io/ALDC-AL-Development-Collection/templates/bcquality-provider-contract/</loc>
+         <lastmod>2026-12-17</lastmod>
+    </url>
+    <url>
+         <loc>https://javiarmesto.github.io/ALDC-AL-Development-Collection/templates/bcquality-task-context/</loc>
+         <lastmod>2026-12-17</lastmod>
+    </url>
+    <url>
+         <loc>https://javiarmesto.github.io/ALDC-AL-Development-Collection/templates/spec-template/</loc>
          <lastmod>2026-12-17</lastmod>
     </url>
     <url>

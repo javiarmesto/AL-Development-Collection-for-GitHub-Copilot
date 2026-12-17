@@ -56,6 +56,52 @@ test('timeout stops an unresponsive Codex process',async t=>{
   assert.equal(result.ok,false);
   assert.match(result.error,/timeout/);
 });
+test('standalone Codex on Windows uses its own sandbox runtime without changing Desktop',()=>{
+  const packaged='C:\\WindowsApps\\Codex\\codex.exe';
+  const env={CODEX_APP_RUNTIME_CLI_PATH:packaged,CODEX_WINDOWS_REGISTERED_CORE:'1',
+    CODEX_POWERSHELL_PATH:'desktop.exe',CODEX_WINDOWS_SANDBOX_PACKAGE_FAMILY:'desktop',CODEX_THREAD_ID:'parent',
+    CODEX_HOME:'test',CODEX_PERMISSION_PROFILE:'keep'};
+  const child=codex.childEnv('C:\\npm\\codex.exe',env,'win32');
+  assert.equal(child.CODEX_WINDOWS_REGISTERED_CORE,undefined);
+  assert.equal(child.CODEX_POWERSHELL_PATH,undefined);
+  assert.equal(child.CODEX_THREAD_ID,undefined);
+  assert.equal(child.CODEX_HOME,'test');
+  assert.equal(child.CODEX_PERMISSION_PROFILE,'keep');
+  assert.equal(codex.childEnv(packaged,env,'win32').CODEX_WINDOWS_REGISTERED_CORE,'1');
+  assert.equal(env.CODEX_WINDOWS_REGISTERED_CORE,'1');
+});
+
+test('a completed turn cannot hide a sandbox launch failure or an unavailable model',()=>{
+  const command=(status,exit_code)=>({type:'item.completed',item:{type:'command_execution',status,exit_code,
+    aggregated_output:'Failed to create unified exec process: registered Core launch requires an installed app'}});
+  const raw=(...events)=>[{type:'thread.started',thread_id:'a'},...events,
+    {type:'item.completed',item:{type:'agent_message',text:'Summary'}},{type:'turn.completed'}].map(e=>JSON.stringify(e)).join('\n');
+  const failed=command('failed',-1);
+  assert.equal(codex.decode(raw(failed),0).ok,false);
+  assert.equal(codex.decode(raw(failed,command('completed',0)),0).ok,true);
+  assert.equal(codex.decode(raw(command('failed',1)),0).ok,true);
+  const model=codex.decode(raw({type:'turn.failed',error:{message:'model_not_found'}}),1,null,'MCP failed');
+  assert.equal(model.error,'model_not_found');
+});
+
+test('repair only mixed endings in clean tracked AL explicitly changed by Codex', t=>{
+  const {cwd,write,git}=fixture(t);
+  const crlf='\ufeff// café\r\ncodeunit 50120 Example\r\n';
+  const mixed=crlf+'{\n}\n';
+  for (const f of ['changed.al','dirty.al','other.al','staged.al','readme.md']) write(f,crlf);
+  write('old.al',mixed);
+  git('config','core.autocrlf','false');
+  git('add','.');git('-c','user.name=ALDC','-c','user.email=test@localhost','commit','-qm','Initial AL');
+  write('dirty.al',crlf+'// user\r\n');
+  write('staged.al',crlf+'// user\r\n');git('add','staged.al');
+  const before=codex.alEndings(cwd);
+  const edits=['changed.al','dirty.al','staged.al','new.al','old.al','readme.md'];
+  for (const f of [...edits,'other.al']) write(f,mixed);
+  const data={type:'item.completed',item:{type:'file_change',status:'completed',changes:edits.map(f=>({path:path.join(cwd,f),kind:'update'}))}};
+  const {updated}=codex.decode(JSON.stringify(data),0);
+  assert.deepEqual(codex.restoreEndings(cwd,before,updated),['changed.al']);
+  for (const f of [...edits,'other.al']) assert.equal(fs.readFileSync(path.join(cwd,f),'utf8'),f==='changed.al'?crlf+'{\r\n}\r\n':mixed);
+});
 test('caps, lock and independent checks fail closed',async t=>{
   const {cwd,write} = fixture(t);
   const opts = {project:cwd,req:'demo',host:codex.create()};

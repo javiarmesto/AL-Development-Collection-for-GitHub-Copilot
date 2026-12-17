@@ -1,0 +1,17 @@
+{
+    "id": "350f2c39-f4fe-42aa-9c20-981ab4858823",
+    "name": "ALDC Barista 043 Checks",
+    "publisher": "ALDC",
+    "version": "1.0.0.0",
+    "platform": "1.0.0.0",
+    "application": "28.0.0.0",
+    "runtime": "17.0",
+    "idRanges": [{"from": 50950, "to": 50959}],
+    "dependencies": [{
+        "id": "d15f4e34-e5c2-4b22-8556-52abb006958c",
+        "name": "Barista Incidents",
+        "publisher": "Circe Innovation",
+        "version": "1.0.0.0"
+    }],
+    "features": ["NoImplicitWith"]
+}

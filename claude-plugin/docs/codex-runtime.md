@@ -20,6 +20,10 @@ from the Claude frontmatter.
   plugin root, originals to inspect and external evidence. Wait for its result.
   Do not reuse a child for a new ticket or review. If unavailable, stop conduct.
   For review/audit expose any fallback as a non-independent reading in this session.
+- In an existing AL file, match the indentation of adjacent declarations and
+  preserve the original line endings and encoding. The two-space style default
+  applies to new files. Do not reformat surrounding code. If a UI action depends
+  on a field, check indirect changes to that field from other validations as well.
 - Use the native read, search and patch tools. Discover MCP tools and confirm
   actual permissions independently. Review, research, triage and knowledge are
   read-only. Report missing capabilities. Never grant permissions or trust hooks.

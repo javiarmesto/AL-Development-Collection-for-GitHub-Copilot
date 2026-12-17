@@ -28,7 +28,7 @@
 }
 .md-typeset .fd-note { margin: .55rem 0 .85rem; font-size: .73rem; color: #50516c; }
 .fd-note b { display: inline-block; color: var(--oe-navy); }
-.fd-player { border: 1px solid var(--fd-line); background: #fffefa; box-shadow: 5px 5px 0 #1e21600d; }
+.fd-player { scroll-margin-top: 5rem; border: 1px solid var(--fd-line); background: #fffefa; box-shadow: 5px 5px 0 #1e21600d; }
 .fd nav { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); }
 .fd button {
   min-height: 2.2rem;
@@ -128,13 +128,15 @@
 .fd-code small { color: #bdc3e4; }
 .md-typeset .fd-code pre {
   font: .64rem/1.5 "JetBrains Mono",monospace;
-  background: transparent;
+  background: transparent !important;
+  border: none;
+  box-shadow: none;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  color: white;
+  color: white !important;
   margin: .25rem 0 0;
 }
-.fd-code pre span { color: #61eef3; }
+.fd-code pre span { color: #61eef3; font-weight: 650; }
 .fd-graph { text-align: center; }
 .fd-node { background: white; color: #1e2160; font: bold .72rem monospace; padding: .5rem .7rem; display: inline-block; border-radius: .2rem; }
 .fd-split { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: .55rem; padding: 1.4rem 0; }
@@ -167,6 +169,8 @@
   @keyframes fd-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 }
 @media (max-width: 840px) {
+  /* The theme's floating button would sit over the stage selector. */
+  body:has(.fd:not([hidden])) .md-top { display: none; }
   .fd nav b { display: block; margin: 0; }
   .fd nav button { font-size: .61rem; }
   .fd section { grid-template-columns: 1fr; }
@@ -176,7 +180,10 @@
   .fd-board { min-height: 14rem; }
 }
 @media (max-width: 590px) {
-  .fd { scroll-margin-top: 3.2rem; }
+  .fd, .fd-player { scroll-margin-top: 3.2rem; }
+  .fd-text, .fd-board { padding: .65rem .85rem; }
+  .md-typeset .fd-text p { line-height: 1.42; }
+  .fd-row { padding: .25rem 0; }
   .fd nav { grid-template-columns: repeat(3, 1fr); }
   .fd nav button { padding: .3rem .1rem; }
   .fd nav b { display: inline; margin-right: .25rem; font-size: .56rem; }
@@ -185,6 +192,8 @@
   .fd-controls [data-next] { flex: 1 0 100%; }
   .fd-row, .fd-row strong { font-size: .74rem; }
   .fd-tickets > div { padding: .4rem .55rem; }
+  .fd-board { gap: .3rem; }
+  .fd-code { padding: .45rem; }
 }
 @media print {
   .fd-player, .fd-player + .fd-note { display: none; }

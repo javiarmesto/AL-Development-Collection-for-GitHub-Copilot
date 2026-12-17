@@ -18,7 +18,7 @@ In this six-stage simulation, catch the missing rule, approve the revised spec a
 
 [![Simulated delivery review. Ana sees both open tickets before the fix and only her own afterwards. Open the interactive factory demo.](docs/assets/images/factory-demo.svg)](https://javiarmesto.github.io/ALDC-AL-Development-Collection/factory-demo/)
 
-[Read the walkthrough](docs/factory-demo.md) · [Guía en español](docs/factory-demo-es.md)
+[Read the walkthrough](https://javiarmesto.github.io/ALDC-AL-Development-Collection/factory-demo/#step-by-step-guide) · [Guía en español](https://javiarmesto.github.io/ALDC-AL-Development-Collection/factory-demo-es/#guia-paso-a-paso)
 
 ## Choose your edition
 

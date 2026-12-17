@@ -76,7 +76,7 @@ title: Del requisito a la revisión de la entrega
 </div>
 <div class="fd-board"><div class="fd-users" role="group" aria-label="Usuario de la sesión"><span>Sesión de</span><button type="button" data-user="Ana">Ana</button><button type="button" data-user="Leo">Leo</button></div><div class="fd-code"><small>AL / Fragmento ilustrativo</small><pre>Ticket.SetRange(Status, Ticket.Status::Open);</pre></div><div class="fd-row "><span>Esperado</span><strong><span data-expected></span></strong></div><div class="fd-row fd-error"><span>Obtenido</span><strong><span data-result></span></strong></div><div class="fd-flag fd-bad">× Falla AC-02 · entrega bloqueada</div></div>
 </section>
-<section data-scene="5" data-action="Revisar la entrega"  hidden>
+<section data-scene="5" data-action="Revisar la entrega" hidden>
 <div class="fd-text">
 <span class="fd-kicker">Integrador y revisor</span>
 <h2>Cada persona ve un ticket.</h2>

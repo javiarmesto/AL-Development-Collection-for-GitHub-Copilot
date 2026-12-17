@@ -15,6 +15,7 @@
     const play = find('[data-play]');
     const previous = find('[data-back]');
     const status = find('[data-live]');
+    const player = find('.fd-player');
     const params = new URLSearchParams(location.search);
     const start = Number(params.get('frame')) - 1;
     let index = Number.isInteger(start) && frames[start] ? start : 0;
@@ -70,7 +71,9 @@
       });
       previous.disabled = index === 0;
       next.textContent = current.dataset.action;
+      const wasPlaying = document.activeElement === play;
       play.hidden = current.hasAttribute('data-decision');
+      if (wasPlaying && play.hidden) next.focus({ preventScroll: true });
       find('[data-count]').textContent = String(index + 1).padStart(2, '0') + ' / ' + frames.length;
       find('[data-progress]').value = index + 1;
       showResults();
@@ -81,6 +84,13 @@
     function advance() {
       index = (index + 1) % frames.length;
       render();
+    }
+
+    function keepPlayerVisible() {
+      const bounds = player.getBoundingClientRect();
+      if (bounds.top < 56 || bounds.bottom > window.innerHeight) {
+        player.scrollIntoView({ block: 'start' });
+      }
     }
 
     function autoplay() {
@@ -103,6 +113,7 @@
       if (button === play) {
         if (timer) { pause(); return; }
         if (index === frames.length - 1) { index = 0; render(); }
+        keepPlayerVisible();
         autoplay();
         return;
       }
@@ -123,7 +134,7 @@
         render();
         next.focus({ preventScroll: true });
       }
-      if (root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: 'start' });
+      keepPlayerVisible();
     }
 
     function onVisibilityChange() { if (document.hidden) pause(); }

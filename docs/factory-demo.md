@@ -76,7 +76,7 @@ title: From request to delivery review
 </div>
 <div class="fd-board"><div class="fd-users" role="group" aria-label="Signed-in user"><span>Signed in as</span><button type="button" data-user="Ana">Ana</button><button type="button" data-user="Leo">Leo</button></div><div class="fd-code"><small>AL / Illustrative excerpt</small><pre>Ticket.SetRange(Status, Ticket.Status::Open);</pre></div><div class="fd-row "><span>Expected</span><strong><span data-expected></span></strong></div><div class="fd-row fd-error"><span>Actual</span><strong><span data-result></span></strong></div><div class="fd-flag fd-bad">× AC-02 fails · delivery blocked</div></div>
 </section>
-<section data-scene="5" data-action="Review delivery"  hidden>
+<section data-scene="5" data-action="Review delivery" hidden>
 <div class="fd-text">
 <span class="fd-kicker">Integrator + reviewer</span>
 <h2>Each user sees one ticket.</h2>

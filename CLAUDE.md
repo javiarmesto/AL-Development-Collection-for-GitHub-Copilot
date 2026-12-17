@@ -5,7 +5,7 @@
 ## Overview
 
 AL (Application Language) workspace for Microsoft Dynamics 365 Business Central.
-Architecture: **ALDC Core v1.2** — 13 agents (5 core + 3 on-demand + 4 subagents + 1 extension) + 16 skills + 10 workflows + 9 instructions.
+Architecture: **ALDC Core v1.2** — 13 agents (5 core + 3 on-demand + 4 subagents + 1 extension) + 16 skills + 10 workflows + 10 instructions (9 scoped files and 1 workspace-wide Copilot file).
 
 ## Core Principles
 
@@ -144,7 +144,7 @@ No npm/yarn build steps. AL compilation is handled by the AL Language VS Code ex
 ## Project Structure
 
 ```
-instructions/          # Auto-applied instruction files (9)
+instructions/          # 9 scoped instruction files and the workspace-wide Copilot file
 agents/                # Agent definitions (5 core + 3 on-demand + 3 subagents + 1 extension)
 skills/                # 16 knowledge skills (skill-*) + 10 workflow skills (al-*)
 docs/framework/        # Normative spec (ALDC-Core-Spec-v1.2.md)
@@ -161,6 +161,6 @@ app.json               # Extension manifest
 - [BC Development Docs](https://learn.microsoft.com/en-us/dynamics365/business-central/dev-itpro/developer/)
 
 ---
-**Framework**: ALDC Core v1.2 | **Primitives**: 13 agents + 16 skills + 10 workflows + 9 instructions
+**Framework**: ALDC Core v1.2 | **Primitives**: 13 agents + 16 skills + 10 workflows + 10 instructions (9 scoped files and 1 workspace-wide Copilot file)
 
 For direct Developer increments, use AL Developer Reviewer in an independent context before human approval. Dredd remains the advisory auditor. Both load skill-al-review-pipeline; Conductor phases keep their own review subagent.

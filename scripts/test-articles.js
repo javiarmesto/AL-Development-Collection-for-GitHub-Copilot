@@ -60,6 +60,27 @@ test('batch delivery includes complete articles in isolated roles, binds the dec
   fs.appendFileSync(result.file,' ');
   assert.throws(()=>A.assertCurrent(x.project,result,x.bcq.root),/report changed/);
 });
+test('large evidence groups repeated paths without losing line anchors or changing small receipts',t=>{
+  const x=fixture(t,2),items=A.collect(x.bcq.root,x.selection);
+  const refs=Array.from({length:108},(_,i)=>({
+    id:'E'+(i+1),file:'src/Pages/Incident'+Math.floor(i/36)+'.Page.al',
+    line:i+1,snippet:'Incident.SetRange(Status, '+i+');'
+  }));
+  const first=refs[0];
+  assert.ok(A.prompt(items,[first]).includes('E1 '+first.file+':1 '+first.snippet+'\n'));
+  const message=A.prompt(items,refs);
+  const lines=message.split('AL evidence:\n')[1].split('\nFull articles:')[0].split('\n');
+  let file;
+  const decoded=[];
+  for(const line of lines){
+    if(line.startsWith('FILE ')){file=line.slice(5);continue;}
+    const [,id,num,snippet]=/^(E\d+) (\d+) (.+)$/.exec(line);
+    decoded.push({id,file,line:Number(num),snippet});
+  }
+  assert.deepEqual(decoded,refs);
+  for(const item of items)assert.ok(message.includes('\n'+item.text+'\nEND '+item.id));
+  assert.throws(()=>A.prompt(items,[{...first,snippet:'x'.repeat(5701)}]),/evidence exceeds/);
+});
 test('refuse title, path substitution, unread claims, invalid findings, missing rows, wrong AL IDs and generic excuses',t=>{
   const x=fixture(t,2),items=A.collect(x.bcq.root,x.selection);
   const refs=[{id:'E1',file:'Card.Page.al',line:1,snippet:'page 50913 Card'}];

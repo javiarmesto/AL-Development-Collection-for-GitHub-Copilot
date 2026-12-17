@@ -146,7 +146,7 @@
     "docs/templates/ticket-template.md": "cd9ea1ab1457c757ea04cbef9dbf73bb79a9f82a29269e4e1e99e2171bc0380f",
     "docs/templates/validation-contract.md": "b4bff37cd7c9303cd44436b8ed6d8d9eeb196c8dd2e5315e6973c1fcd3ed51ec",
     "hooks/agent-brief.js": "b78db1d96a2d1d099f27638eb30b58068ad74e11656adbc11634d60ba85ba6b0",
-    "hooks/aldc-runtime.js": "9914c67f50bb9a163865755b3e6dd09f793bb03e88bb3364cd965c63daeb839b",
+    "hooks/aldc-runtime.js": "11df1f0221c28a18f25328b65deb090b321937ce27611ba020b7e5d7c95ec25e",
     "hooks/artifact-gate.js": "26b9a896251d182913131521ed0448a57683b0208d6b7d510d6398a373f68bb9",
     "hooks/bcquality-notice.js": "a9b3650edf70b43dbf16439d95e8c9ae0b30392527a166ee25d6c598858fe7fa",
     "hooks/codex.js": "afa91a95d193ba5a8f62aa41bc143af418002de9adfcfa431f2f2d41ef8d64b5",

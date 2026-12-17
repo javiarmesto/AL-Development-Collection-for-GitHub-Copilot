@@ -39,6 +39,15 @@ claude plugin install aldc@aldc-marketplace
 claude plugin list
 ```
 
+Si Claude devuelve `EPERM` al renombrar la caché del catálogo de BCQuality en Windows, puedes registrar una copia local. En un perfil de prueba limpio sustituye el primer comando por los siguientes y continúa con `claude plugin marketplace add "$repo"`. Elige una carpeta nueva, fuera del ZIP, y mantenla en su sitio.
+
+```powershell
+$bq = Join-Path (Split-Path -Parent $repo) 'BCQuality'
+git clone --depth 1 https://github.com/microsoft/BCQuality.git "$bq"
+if ($LASTEXITCODE -ne 0) { throw "No se pudo obtener BCQuality" }
+claude plugin marketplace add "$bq"
+```
+
 Claude resuelve las dependencias `aldc-verify` y `bcquality`. Reinicia la sesión y verifica `aldc` 6.1.0.
 
 ### GitHub Copilot CLI
@@ -52,7 +61,7 @@ copilot plugin install bcquality@bcquality
 copilot plugin list
 ```
 
-Instala las dependencias por separado. Comprueba que `aldc` 6.1.0 está activo y que `aldc-verify` es 0.4.3 o posterior. En Windows, la versión 0.4.2 puede bloquear los comandos de Copilot CLI antes de compilar. Mantén `aldc-cli` 5.3.0 desactivado para evitar instrucciones y agentes duplicados. Si ya hay un proyecto de Copilot Chat, consulta la guía de migración antes de inicializar.
+Instala las dependencias por separado. Comprueba que `aldc` 6.1.0 está activo y que `aldc-verify` es 0.4.3 o posterior. En Windows, la versión 0.4.2 puede bloquear los comandos de Copilot CLI antes de compilar. La CLI probada admite la instalación directa de `aldc-verify` con un aviso de retirada futura. El plugin principal se instala desde el catálogo. Mantén `aldc-cli` 5.3.0 desactivado para evitar instrucciones y agentes duplicados. Si ya hay un proyecto de Copilot Chat, consulta la guía de migración antes de inicializar.
 
 ### Codex CLI
 
@@ -99,7 +108,7 @@ Abre `AL Collection: Open Project Manager` y consulta la edición del proyecto. 
 
 ## English
 
-Extract the archive into a stable directory. Open PowerShell at its root, set `$repo` and `$aldc` as shown above and use the command block for your client. Verify `aldc` 6.1.0 in the plugin list. Claude resolves its declared dependencies. In Copilot CLI and Codex, install BCQuality separately using the commands above. For Copilot CLI, verify that `aldc-verify` is at least 0.4.3. Use `--step probe` to check BCQuality discovery without calling a model. Review the project setup, permissions and costs before a live run. Codex requires explicit acceptance of unmetered model costs.
+Extract the archive into a stable directory. Open PowerShell at its root, set `$repo` and `$aldc` as shown above and use the command block for your client. Verify `aldc` 6.1.0 in the plugin list. Claude resolves its declared dependencies. If Windows reports `EPERM` while renaming the BCQuality cache, use the local checkout commands under Claude Code above in a clean profile. In Copilot CLI and Codex, install BCQuality separately using the commands above. For Copilot CLI, verify that `aldc-verify` is at least 0.4.3. Use `--step probe` to check BCQuality discovery without calling a model. Review the project setup, permissions and costs before a live run. Codex requires explicit acceptance of unmetered model costs.
 
 Review the original request against the draft before approval. After approval, the shared factory runs ticket implementation, integration and review. An unresolved compiler error recorded by ALDC Verify blocks the ticket merge, including retries with missing evidence. A failed gate stops delivery. No automatic deployment is included. The earlier real-model benchmark compiled on all three clients but none of the deliveries reached final acceptance. Live Business Central testing remains outstanding.
 

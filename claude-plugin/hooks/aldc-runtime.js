@@ -133,6 +133,21 @@ function isBcqualityRoot(dir) {
   return !manifest?.name || manifest.name === 'bcquality';
 }
 
+// Local marketplace installs can run ALDC directly from an extracted ZIP while
+// Copilot installs BCQuality under its own profile, far from the ALDC folder.
+function copilotQuality(env) {
+  const home = env.COPILOT_HOME || path.join(os.homedir(), '.copilot');
+  const settings = readJson(path.join(home, 'settings.json'));
+  const enabled = settings?.enabledPlugins?.['bcquality@bcquality'];
+  if (enabled === false) return null;
+  if (enabled === true) {
+    const source = settings.extraKnownMarketplaces?.bcquality?.source;
+    const root = source?.source === 'directory' ? source.path : path.join(home, 'installed-plugins', 'bcquality', 'bcquality');
+    return typeof root === 'string' && path.isAbsolute(root) && isBcqualityRoot(root) ? root : null;
+  }
+  return bcqualityBeside(PLUGIN_ROOT);
+}
+
 /** The BCQuality copy Claude Code loads: a directory-sourced marketplace (the host loads skills from that folder,
  *  not from the cache), else the installed cache path; {root, source} or null. Claude Code's files only. */
 function bcqualityClaudeInstall() {
@@ -153,19 +168,20 @@ function bcqualityClaudeInstall() {
  *   BCQuality plugin gives root null and a problem, never a silent switch to another copy: in the 12 Dec 2026
  *   Copilot CLI rehearsal the session loaded BCQuality 1.11.0 from --plugin-dir while the hook briefed the
  *   architect from Claude Code's 1.9.0 cache.
- * - Under Copilot CLI, only Copilot's own plugin folders (beside this plugin): Claude Code's installed_plugins.json
+ * - Under Copilot CLI, only Copilot's profile or plugin folders: Claude Code's installed_plugins.json
  *   describes the other host.
  * - Under Claude Code, the copy Claude Code loads, else a folder beside this plugin.
  * A launcher that knows the path passes the same one to --plugin-dir and BCQUALITY_HOME.
  */
 function bcqualityResolve(env = process.env) {
+  const copilot = env.ALDC_FACTORY_HOST ? env.ALDC_FACTORY_HOST === 'copilot' : !!env.COPILOT_CLI;
   const fix = 'Set BCQUALITY_HOME to the folder the host loads the bcquality plugin from (the path given to --plugin-dir, or the installed plugin folder), or unset it.';
   if (env.BCQUALITY_HOME) {
     const declared = path.resolve(String(env.BCQUALITY_HOME));
     const none = { root: null, source: 'env', declared, note: null };
     if (!fs.existsSync(declared)) return { ...none, problem: `BCQUALITY_HOME names ${declared}, which does not exist. ALDC does not fall back to another BCQuality copy. ${fix}` };
     if (!isBcqualityRoot(declared)) return { ...none, problem: `BCQUALITY_HOME names ${declared}, which is not a BCQuality plugin (no skills/al-code-review/SKILL.md, or its plugin.json names another plugin). ALDC does not fall back to another BCQuality copy. ${fix}` };
-    const other = env.COPILOT_CLI || codex.active(env) ? null : bcqualityClaudeInstall();
+    const other = copilot || codex.active(env) ? null : bcqualityClaudeInstall();
     const note = other && !samePath(other.root, declared)
       ? `Claude Code also has BCQuality installed at ${other.root}. ALDC uses BCQUALITY_HOME; if this session loads the other copy, point BCQUALITY_HOME at it.` : null;
     return { root: declared, source: 'env', declared, problem: null, note };
@@ -177,10 +193,10 @@ function bcqualityResolve(env = process.env) {
       problem: roots.length > 1 ? 'Multiple BCQuality copies in Codex. Set BCQUALITY_HOME to the loaded version.' : null,
       note: root ? 'Confirm this cached BCQuality path matches the active skill.' : 'Set BCQUALITY_HOME to the BCQuality plugin loaded by Codex.' };
   }
-  if (env.COPILOT_CLI) {
-    const beside = bcqualityBeside(PLUGIN_ROOT);
+  if (copilot) {
+    const beside = copilotQuality(env);
     return { root: beside, source: beside ? 'plugin-folder' : 'none', declared: null, problem: null,
-      note: beside ? null : 'Under Copilot CLI, ALDC finds BCQuality only beside its own plugin folder. If you load BCQuality with --plugin-dir, set BCQUALITY_HOME to that same path.' };
+      note: beside ? null : 'Check the enabled BCQuality plugin in the Copilot CLI profile. If you load BCQuality with --plugin-dir, set BCQUALITY_HOME to that same path.' };
   }
   const claude = bcqualityClaudeInstall();
   if (claude) return { ...claude, declared: null, problem: null, note: null };
@@ -213,7 +229,7 @@ function bcqualityProvenance(root, env = process.env) {
   const session = bcqualityResolve(env);
   let rootSource = samePath(session.root, root) ? session.source : null;
   if (!rootSource) {
-    const claude = env.COPILOT_CLI || codex.active(env) ? null : bcqualityClaudeInstall();
+    const claude = env.ALDC_FACTORY_HOST === 'copilot' || env.COPILOT_CLI || codex.active(env) ? null : bcqualityClaudeInstall();
     rootSource = claude && samePath(claude.root, root) ? claude.source : (samePath(env.BCQUALITY_HOME, root) ? 'env' : 'given');
   }
   const manifest = readJson(path.join(root, 'plugin.json')) || readJson(path.join(root, '.claude-plugin', 'plugin.json'));

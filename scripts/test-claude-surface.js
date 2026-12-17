@@ -1075,9 +1075,9 @@ test('6.0.16: one BCQuality root per session: a declared root is that folder or 
   // Declared but not BCQuality: refused the same way.
   assert.match(review({ BCQUALITY_HOME: cwd }), /which is not a BCQuality plugin/);
   // Copilot CLI: Claude Code's cache describes the other host, so no candidates from it.
-  const copilot = review({ COPILOT_CLI: '1' });
+  const copilot = review({ COPILOT_CLI: '1', COPILOT_HOME: config });
   assert.doesNotMatch(copilot, /## BCQuality selection/);
-  assert.match(run('session-context.js', { cwd, session_id: sid() }, { CLAUDE_CONFIG_DIR: config, COPILOT_CLI: '1' }).hookSpecificOutput.additionalContext + '', /set BCQUALITY_HOME to that same path|BCQuality root/);
+  assert.match(run('session-context.js', { cwd, session_id: sid() }, { CLAUDE_CONFIG_DIR: config, COPILOT_CLI: '1', COPILOT_HOME: config }).hookSpecificOutput.additionalContext + '', /set BCQUALITY_HOME to that same path|BCQuality root/);
   assert.ok(review({ COPILOT_CLI: '1', BCQUALITY_HOME: pilot }).includes(`Provenance: root ${slash(pilot)} (env)`));
 });
 
@@ -1189,4 +1189,28 @@ test('6.0.16: a clean copy of the plugin reads aldc.yaml and reports the index a
   // external-multiroot keeps its own receipt rules; enabled false is not applicable.
   fs.writeFileSync(path.join(ws, 'aldc.yaml'), 'external:\n  bcquality:\n    mode: "plugin"\n    enabled: false\n');
   assert.strictEqual(cli(['status', ws]).out.status, 'unobserved');
+});
+
+test('a live ALDC marketplace resolves BCQuality from the selected Copilot profile', () => {
+  const rt = require('../claude-plugin/hooks/aldc-runtime');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'copilot-profile-'));
+  const env = { COPILOT_HOME: home, ALDC_FACTORY_HOST: 'copilot', CODEX_THREAD_ID: 'parent' };
+  const installed = path.join(home, 'installed-plugins', 'bcquality', 'bcquality');
+  const local = path.join(home, 'checkout');
+  for (const root of [installed, local]) {
+    const skill = path.join(root, 'skills', 'al-code-review');
+    fs.mkdirSync(skill, {recursive:true});
+    fs.writeFileSync(path.join(skill, 'SKILL.md'), 'review');
+  }
+  const configure = (enabled, source) => fs.writeFileSync(path.join(home, 'settings.json'), JSON.stringify({
+    enabledPlugins: { 'bcquality@bcquality': enabled }, extraKnownMarketplaces: { bcquality: { source } }
+  }));
+  configure(true, {source:'github', repo:'microsoft/BCQuality'});
+  assert.strictEqual(rt.bcqualityResolve(env).root, installed);
+  assert.strictEqual(rt.bcqualityResolve({COPILOT_CLI:'1', COPILOT_HOME:home}).root, installed);
+  configure(true, {source:'directory', path:local});
+  assert.strictEqual(rt.bcqualityResolve(env).root, local);
+  configure(false, {source:'directory', path:local});
+  assert.strictEqual(rt.bcqualityResolve(env).root, null);
+  assert.strictEqual(rt.bcqualityResolve({...env, BCQUALITY_HOME:installed}).root, installed);
 });

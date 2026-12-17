@@ -18,7 +18,7 @@ The validation checks that what was delivered matches **what the requester asked
 
 Then check the reverse direction once: is there anything in the source that no REQ row captures?
 
-Facts come from the files, never from assumption. If you cannot tell, write `unknown` and say why. You are read-only: never edit a file and never run a command.
+Facts come from the files, never from assumption. If you cannot tell, write `unknown` and say why. You are read-only: never edit a file and use only the read and search tools permitted by the host.
 
 ## Verdict per REQ
 - `covered`: every part has a criterion, and the review or a test checks it.
@@ -27,28 +27,26 @@ Facts come from the files, never from assumption. If you cannot tell, write `unk
 - `not covered`: no criterion checks the point.
 - `manual only`: the only proof is a manual check that has not been run.
 
-## Answer
-A short paragraph, then one fenced block under the heading `### Validation-Report (JSON)`:
+## Three-way evidence
+
+Read each source obligation before comparing it with the approved rows. Follow inputs through setup, entry points, conversions, filters, persistence and visible results. Test the reasoning against another user or record. A declaration cannot prove that a value is ever initialized. Include negative cases, exact limits, metadata and delivery obligations. Exclusions without an approved disposition remain visible.
+
+Return one fenced block under `### Validation-Report (JSON)`. Provide exactly one row per REQ. Each part needs an exact original quote and the linked criterion IDs. Provide exact AL snippets and project-relative paths for evidence. Mark absent evidence explicitly. Use the statuses met, missing, contradicted or manual only. Include every unassigned source obligation in uncaptured, even when the specification excludes it.
 
 ```json
 {
   "requirements": [
-    { "req": "REQ-07", "verdict": "partial",
-      "parts": [ { "part": "Rating Note up to 100 characters", "criteria": [], "evidence": "field 71203; no test, no criterion", "status": "missing" } ],
-      "missing": "No criterion checks the Rating Note",
-      "fix": null },
-    { "req": "REQ-10", "verdict": "contradicted",
-      "parts": [ { "part": "Permission set named DR Follow-Up", "criteria": ["AC-09"], "evidence": "permissionset 71211 \"DR FollowUp\"", "status": "contradicted" } ],
-      "missing": null,
-      "fix": { "file": "App/src/Permissions/DRFollowUp.PermissionSet.al", "change": "rename the permission set to \"DR Follow-Up\"" } }
+    {"req":"REQ-01","verdict":"covered","parts":[
+      {"part":"Rating length","quote":"up to 100 characters","criteria":["AC-01"],"status":"met","evidence":"The persisted field permits 100 characters.","code":[{"file":"App/src/Rating.Table.al","snippet":"field(2; Note; Text[100])"}]}
+    ],"missing":null,"fix":null}
   ],
-  "uncaptured": [ { "source": "quote from the request", "why": "no REQ row captures it" } ],
-  "summary": { "covered": 0, "partial": 0, "contradicted": 0, "not covered": 0, "manual only": 0 }
+  "uncaptured": [],
+  "summary":{"covered":1,"partial":0,"contradicted":0,"not covered":0,"manual only":0}
 }
 ```
 
-## What the caller does with it
-- The caller persists it verbatim as `<req>-validation.json`.
-- `contradicted`: one correction implementer applies the `fix`. Then the build runs, and the validation runs once more. If the point is still `contradicted`, the run is blocked.
-- `partial`, `not covered` and `manual only` do not block. The final report lists them under *Not verified*, each with its missing part.
-- Every row goes into the final report's *Requirement coverage* table, next to the `trace.js` verdict.
+Only an unambiguous in-scope contradiction in code may carry a fix with kind "code", file and change. For missing design decisions use null. Never rewrite approved inputs to satisfy a finding.
+
+## Closure
+
+Persist the validation verbatim. Each traceable REQ must be covered by reviewed criteria and matching evidence. Missing, partial, manual-only, contradicted, unlinked or uncaptured obligations block completion. A local code correction requires a fresh build, review, matrix and validation. Keep manual acceptance and runtime execution separate. The runner records the decision in `<req>-coherence.json`.

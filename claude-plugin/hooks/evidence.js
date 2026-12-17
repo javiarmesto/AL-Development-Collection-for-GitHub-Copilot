@@ -122,6 +122,18 @@ function domainReview(planDir) {
  */
 function finalReportProblems(cwd, reportText, { requireReview = false, planDir = null } = {}) {
   const problems = [];
+  if (planDir) {
+    const req = path.basename(planDir);
+    const spec = path.join(planDir,req+'.spec.md');
+    const evidence = path.join(planDir,req+'-coherence.json');
+    if (fs.existsSync(evidence) || fs.existsSync(path.join(planDir,'request.md')) ||
+        (fs.existsSync(spec) && /^\s*\|\s*REQ-\d+\s*\|/im.test(fs.readFileSync(spec,'utf8')))) {
+      try {
+        const proof = JSON.parse(fs.readFileSync(evidence,'utf8'));
+        problems.push(...require('../tools/factory/coherence').verify(cwd,planDir,req,proof));
+      } catch { problems.push('Missing or invalid request coherence evidence for '+req); }
+    }
+  }
   if (requireReview) {
     const v = certifiedVerdict(cwd);
     const stale = !v || v.mtime + 1000 < newestAl(cwd);

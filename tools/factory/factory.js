@@ -20,6 +20,7 @@ const T = require('../tickets/tickets');
 const I = require('../tickets/integrate');
 const { plansRoot } = require('../tickets/lib');
 const TR = require('../tickets/trace');
+const C = require('./coherence');
 
 class Blocked extends Error {}
 
@@ -813,16 +814,6 @@ async function bcqStep(opts) {
   const ask = async (role, { prompt, detail = {} }) => {
     const r = crew.roles[role];
     const agent = r.agent?.[host.name] ?? null;
-    const correcting = role === 'integrator' && correctionScope;
-    const inputs = host.name === 'codex' && role === 'integrator'
-      ? [req+'.spec.md','tickets/criteria.md'].map(name=>[name,read(path.join(dir,name))]) : [];
-    if (inputs.length) prompt += '\nThe approved specification and tickets/criteria.md are read-only. Report missing acceptance criteria to the caller. Never edit them to close a finding.';
-    if (correcting) prompt += [
-      '', 'Read the approved specification at '+path.join(dir,req+'.spec.md')+' and decisions.md before correcting.',
-      'Keep the approved object list and explicit grants. Work within these integrated AL paths:',
-      ...[...correctionScope].map(file=>'  '+file),
-      'If a finding requires a new object or conflicts with the approved design, leave the code unchanged and explain the conflict for independent review.'
-    ].join('\n');
     const res = await host.run({ role, agent, prompt, cwd: project, ticket: null, attempt: 1, budget: r.budget, timeoutMs: Math.min(r.timeoutMin, minutes) * 60e3, project, req });
     note('role', { role, agent, ...detail, ok: res.ok, exit: res.exit, cost: res.cost, ...(res.usage ? {usage:res.usage} : {}), seconds: res.seconds, session: res.session, ...(res.ok ? {} : { error: clip(res.error) || 'no error text, and no answer' }) });
     return res;
@@ -957,7 +948,23 @@ async function runLocked(opts) {
 
   // A standards recommendation is not authorization to introduce a new
   // AL object after the tickets and their shared files were integrated.
-  let correctionScope;
+  let correctionScope, baseline, reviewed, record;
+  const request = opts.request ? path.resolve(project, opts.request) :
+    (fs.existsSync(path.join(dir,'request.md')) ? path.join(dir,'request.md') : null);
+  const proofFile = path.join(dir,req+'-coherence.json');
+  function enforce(fn) {
+    try { return fn(); }
+    catch (e) { throw new Blocked('Coherence: '+e.message); }
+  }
+  function checkProof() {
+    if (!baseline) return;
+    const problems = enforce(()=>C.verify(project,dir,req,record));
+    if (problems.length || read(proofFile)!==JSON.stringify(record,null,2)+'\n')
+      throw new Blocked('Coherence: '+(problems.join(', ') || 'evidence changed'));
+  }
+  function archive(file) {
+    if (fs.existsSync(file)) fs.renameSync(file,file+'.previous-'+Date.now());
+  }
   async function step(role, { prompt, cwd = project, ticket = null, attempt = 1, detail = {} }) {
     const r = crew.roles[role];
     if (!r) throw new Error(`crew has no role ${role}`);
@@ -971,9 +978,12 @@ async function runLocked(opts) {
     if (timeLeft <= 0) throw new Blocked(`time cap reached: ${caps.hours} h`);
     const agent = r.agent?.[host.name] ?? null;
     const correcting = role === 'integrator' && correctionScope;
-    const inputs = host.name === 'codex' && role === 'integrator'
-      ? [req+'.spec.md','tickets/criteria.md'].map(name=>[name,read(path.join(dir,name))]) : [];
-    if (inputs.length) prompt += '\nThe approved specification and tickets/criteria.md are read-only. Report missing acceptance criteria to the caller. Never edit them to close a finding.';
+    if (baseline) {
+      enforce(()=>baseline.check());
+      prompt += '\nThe original request and approved specification are read-only. Report missing obligations to the caller. Never edit approved inputs to close a finding.';
+      if (baseline.manifest.criteria) prompt += ' The approved specification and tickets/criteria.md are read-only.';
+      if (role==='validator') prompt += '\n'+C.prompt;
+    }
     if (correcting) prompt += [
       '', 'Read the approved specification at '+path.join(dir,req+'.spec.md')+' and decisions.md before correcting.',
       'Keep the approved object list and explicit grants. Work within these integrated AL paths:',
@@ -989,19 +999,18 @@ async function runLocked(opts) {
     note('role', { role, agent, ticket, ...detail, attempt, cwd: path.relative(project, cwd).split(path.sep).join('/') || '.', ok: res.ok, exit: res.exit, cost: res.cost, ...(res.usage ? {usage:res.usage} : {}), seconds: res.seconds, session: res.session,
       // 6.0.6: a failed role says why in the log; before, only its exit code was kept.
       ...(res.ok ? {} : { error: clip(res.error) || 'no error text, and no answer' }) });
-    // Keep the proposed text for inspection, but do not validate changed
-    // requirements as if they were the original approved inputs.
-    const edited = inputs.filter(([name,original])=>read(path.join(dir,name))!==original);
-    if (edited.length) {
-      const files = edited.map(([name])=>name);
-      note('overreach', { role, files, stage: 'approved inputs' });
-      throw new Blocked('Codex integrator changed approved inputs. Review and restore before resuming: '+files.join(', '));
+    if (baseline) {
+      try { baseline.check(); }
+      catch (e) {
+        note('overreach', {role, stage:'approved inputs', reason:e.message});
+        throw new Blocked(role+' changed approved inputs. '+e.message);
+      }
     }
     if (correcting) {
       const outside = [...shipping()].filter(f => /\.al$/i.test(f) && !correctionScope.has(f));
       if (outside.length) {
         note('overreach', { role, files: outside, stage: 'correction' });
-        throw new Blocked('Codex correction outside integrated AL scope, inspect uncommitted changes: '+outside.join(', '));
+        throw new Blocked('Correction outside integrated AL scope, inspect uncommitted changes: '+outside.join(', '));
       }
     }
     if (!metered && !res.ok && !['implementer','knowledge','standards','retro'].includes(role))
@@ -1160,6 +1169,14 @@ async function runLocked(opts) {
       throw new Blocked('Commit or set aside unrelated changes before starting the Codex factory.');
     // An approved spec is the factory's input; everything before it stays human.
     if (!fs.existsSync(path.join(dir, `${req}.spec.md`))) throw new Blocked(`no approved spec: ${path.relative(project, path.join(dir, `${req}.spec.md`))}`);
+    const prior = history.runs.slice(0,-1).reverse().find(r=>r.approvedInputs);
+    baseline = enforce(()=>C.baseline(project,dir,req,request,prior?.approvedInputs));
+    if (baseline) {
+      run.approvedInputs = baseline.manifest;
+      note('coherence-inputs',{source:baseline.manifest.source});
+      archive(proofFile);
+      archive(path.join(dir,req+'-complete.md'));
+    } else note('coherence-inputs',{result:'not-run',reason:'Legacy plan without REQ rows or original request'});
     // 6.0.4: an open hitl decision without a default is not a mode, it is a missing approval (S1).
     const g = TR.gate(project, req);
     note('spec-gate', g.gated ? { blocking: g.blocking.map((r) => r.id), defaulted: g.defaulted.map((r) => r.id) } : { result: 'not-gated', reason: g.note });
@@ -1193,6 +1210,7 @@ async function runLocked(opts) {
       await step('cutter', { prompt: P.cutter(req), attempt: i + 1 });
       contain('cutter', before, plansBefore);
     }
+    if (baseline) { enforce(()=>baseline.sealCut()); save(); }
     // 3. Integration branch; a resumed run drops what a dead one left half done.
     const prep = I.prepare(project, req);
     note('prepare', { branch: prep.branch, base: prep.base });
@@ -1329,88 +1347,92 @@ async function runLocked(opts) {
       note('whitespace', { stage, result: 'fixed', commit: c.commit || null, files, lines });
     };
     tidy('before the review');
-    if (host.name === 'codex') {
+    if (baseline || host.name === 'codex') {
       const paths = spawnSync('git',['diff','--name-only','-z',base+'..HEAD','--'],{cwd:project,encoding:'utf8'});
       if (paths.status !== 0) throw new Blocked('Cannot determine integrated AL scope');
       correctionScope = new Set(paths.stdout.split('\0').filter(f=>/\.al$/i.test(f)));
     }
-    // 5a. BCQuality provider review (6.0.12), once, on the integrated code. Its findings join the
-    // correction loop below: blocker and major ones gate, minor ones go to the correction of minor
-    // findings when fixable() takes them (6.0.13: medium confidence with a location and a fix too), and
-    // the rest are reported.
-    const std = await standards(changed(), reviewEvidence(base));
-    let stdLeft = std.findings;
-    const sev = (f) => String(f.severity || '').toLowerCase();
-    const sent = (list) => { std.provider.sent.push(...list); stdLeft = stdLeft.filter((f) => !list.includes(f)); };
-    for (let i = 0; ; i++) {
-      const res = await step('spec-reviewer', { prompt: P.reviewer(req, dir, changed(), read(path.join(dir, 'tickets', 'criteria.md')), !!commands.certified, reviewEvidence(base), std.provider), attempt: i + 1 });
-      const report = reviewReport(res.text);
-      if (!report) throw new Blocked('the final review returned no Review-Report JSON');
-      fs.writeFileSync(finalFile, JSON.stringify(report, null, 2) + '\n');
-      const sg = stdLeft.filter((f) => ['blocker', 'major'].includes(sev(f)));
-      const g = [...gating(report), ...sg];
-      const sm = g.length ? [] : stdLeft.filter(fixable);
-      const m = g.length ? [] : [...minorFindings(report), ...sm];
-      const repeated = corrected.minor ? m.filter((f) => sentMinor.some((x) => sameFinding(x, f))) : [];
-      // A correction of minor findings costs an integrator and one more review: it is skipped when the
-      // run could not also pay for what follows (validation, report), so it never blocks a run on a cap.
-      const last = run.steps.filter((x) => x.kind === 'role' && x.role === 'spec-reviewer').at(-1) || {};
-      const why = !m.length ? null : !fixMinor ? 'turned off (minor: report)' : corrected.minor >= 2 ? 'two corrections already made' :
-        corrected.minor && !repeated.length ? 'one correction already made, and the review repeats none of its findings' :
-        ceiling - spent() - reserved < 3 * (last.cost || 0) ? 'not enough of the run budget left' :
-        caps.hours * 3600e3 - (Date.now() - started) < 3000 * (last.seconds || 0) ? 'not enough of the run time left' : null;
-      // 6.0.8: the log names what gated; the report file is overwritten by the next attempt.
-      note('review', { axis: 'spec', verdict: (report.review || report['Review-Report']?.review || {}).verdict || null, gating: g.length, ...(g.length ? { findings: g.map((f) => ({ id: f.id || null, severity: f.severity || null, message: clip(f.message || f.title || '', 300) })) } : {}),
-        ...(m.length ? { minor: m.map((f) => f.id || clip(f.message || f.title, 80)), minorCorrection: why ? `not made: ${why}` : corrected.minor ? `second correction: the review repeats ${repeated.length} finding(s) of the first` : 'sent to the integration step' } : {}), ...(sg.length || sm.length ? { fromBcquality: sg.length + sm.length } : {}) });
-      if (g.length) {
-        if (corrected.gating) throw new Blocked(`the final review still has ${g.length} gating finding(s) after one correction`);
-        corrected.gating = true;
-        if (sg.length) sent(sg);
-        await step('integrator', { prompt: P.fix(req, g.map((f) => `- ${f.message || f.title} (${f.location?.file || ''}:${f.location?.line || ''})`).join('\n')) });
-        if (!(await greenOrFix('review correction'))) throw new Blocked('the review correction does not build');
-        note('commit', I.commitIntegration(project, req, `fix(${req}): final review findings`));
+    async function reviewDelivery() {
+      // 5a. BCQuality provider review (6.0.12), once, on the integrated code. Its findings join the
+      // correction loop below: blocker and major ones gate, minor ones go to the correction of minor
+      // findings when fixable() takes them (6.0.13: medium confidence with a location and a fix too), and
+      // the rest are reported.
+      const std = await standards(changed(), reviewEvidence(base));
+      let stdLeft = std.findings;
+      const sev = (f) => String(f.severity || '').toLowerCase();
+      const sent = (list) => { std.provider.sent.push(...list); stdLeft = stdLeft.filter((f) => !list.includes(f)); };
+      for (let i = 0; ; i++) {
+        if (baseline) reviewed = enforce(()=>C.delivery(project));
+        const res = await step('spec-reviewer', { prompt: P.reviewer(req, dir, changed(), read(path.join(dir, 'tickets', 'criteria.md')), !!commands.certified, reviewEvidence(base), std.provider), attempt: i + 1 });
+        const report = reviewReport(res.text);
+        if (!report) throw new Blocked('the final review returned no Review-Report JSON');
+        fs.writeFileSync(finalFile, JSON.stringify(report, null, 2) + '\n');
+        const sg = stdLeft.filter((f) => ['blocker', 'major'].includes(sev(f)));
+        const g = [...gating(report), ...sg];
+        const sm = g.length ? [] : stdLeft.filter(fixable);
+        const m = g.length ? [] : [...minorFindings(report), ...sm];
+        const repeated = corrected.minor ? m.filter((f) => sentMinor.some((x) => sameFinding(x, f))) : [];
+        // A correction of minor findings costs an integrator and one more review: it is skipped when the
+        // run could not also pay for what follows (validation, report), so it never blocks a run on a cap.
+        const last = run.steps.filter((x) => x.kind === 'role' && x.role === 'spec-reviewer').at(-1) || {};
+        const why = !m.length ? null : !fixMinor ? 'turned off (minor: report)' : corrected.minor >= 2 ? 'two corrections already made' :
+          corrected.minor && !repeated.length ? 'one correction already made, and the review repeats none of its findings' :
+          ceiling - spent() - reserved < 3 * (last.cost || 0) ? 'not enough of the run budget left' :
+          caps.hours * 3600e3 - (Date.now() - started) < 3000 * (last.seconds || 0) ? 'not enough of the run time left' : null;
+        // 6.0.8: the log names what gated; the report file is overwritten by the next attempt.
+        note('review', { axis: 'spec', verdict: (report.review || report['Review-Report']?.review || {}).verdict || null, gating: g.length, ...(g.length ? { findings: g.map((f) => ({ id: f.id || null, severity: f.severity || null, message: clip(f.message || f.title || '', 300) })) } : {}),
+          ...(m.length ? { minor: m.map((f) => f.id || clip(f.message || f.title, 80)), minorCorrection: why ? `not made: ${why}` : corrected.minor ? `second correction: the review repeats ${repeated.length} finding(s) of the first` : 'sent to the integration step' } : {}), ...(sg.length || sm.length ? { fromBcquality: sg.length + sm.length } : {}) });
+        if (g.length) {
+          if (corrected.gating) throw new Blocked(`the final review still has ${g.length} gating finding(s) after one correction`);
+          corrected.gating = true;
+          if (sg.length) sent(sg);
+          await step('integrator', { prompt: P.fix(req, g.map((f) => `- ${f.message || f.title} (${f.location?.file || ''}:${f.location?.line || ''})`).join('\n')) });
+          if (!(await greenOrFix('review correction'))) throw new Blocked('the review correction does not build');
+          note('commit', I.commitIntegration(project, req, `fix(${req}): final review findings`));
+          tidy('after the correction');
+          continue;
+        }
+        if (!m.length || why) break;
+        corrected.minor++;
+        sentMinor.push(...m);
+        if (sm.length) sent(sm);
+        const before = shipping();
+        await step('integrator', { prompt: P.minor(req, m) });
+        const touched = [...shipping()].filter((f) => !before.has(f));
+        if (!touched.length) { note('minor-correction', { result: 'no change' }); break; }
+        // One build check and no fixer: a correction of minor findings that does not build is set aside in
+        // a git stash, and the run goes on with the code the review approved.
+        const v = shell('verify', commands.verify, { stage: 'minor findings' });
+        const t = v.ok ? shell('test', commands.test, { stage: 'minor findings' }) : { ok: true };
+        if (!(v.ok && t.ok)) {
+          const aside = I.setAside(project, touched, `aldc factory ${req}: correction of minor review findings that did not build`);
+          note('minor-correction', { result: 'set aside', reason: v.ok ? 'the tests fail with it' : v.cannotRun ? 'the build could not be checked' : 'the build is red with it', stash: aside.ref || null, files: touched });
+          break;
+        }
+        const c = I.commitIntegration(project, req, `fix(${req}): final review recommendations`);
+        note('minor-correction', { result: 'committed', commit: c.commit || null, files: c.files || touched });
         tidy('after the correction');
-        continue;
       }
-      if (!m.length || why) break;
-      corrected.minor++;
-      sentMinor.push(...m);
-      if (sm.length) sent(sm);
-      const before = shipping();
-      await step('integrator', { prompt: P.minor(req, m) });
-      const touched = [...shipping()].filter((f) => !before.has(f));
-      if (!touched.length) { note('minor-correction', { result: 'no change' }); break; }
-      // One build check and no fixer: a correction of minor findings that does not build is set aside in
-      // a git stash, and the run goes on with the code the review approved.
-      const v = shell('verify', commands.verify, { stage: 'minor findings' });
-      const t = v.ok ? shell('test', commands.test, { stage: 'minor findings' }) : { ok: true };
-      if (!(v.ok && t.ok)) {
-        const aside = I.setAside(project, touched, `aldc factory ${req}: correction of minor review findings that did not build`);
-        note('minor-correction', { result: 'set aside', reason: v.ok ? 'the tests fail with it' : v.cannotRun ? 'the build could not be checked' : 'the build is red with it', stash: aside.ref || null, files: touched });
-        break;
+      if (std.findings.length) note('bcquality', { phase: 'review', result: 'findings handled', corrected: std.provider.sent.map((f) => f.id || clip(f.message || f.title, 80)), reported: stdLeft.map((f) => f.id || clip(f.message || f.title, 80)) });
+      // 6.0.10: the ticket results were written before the review; they now say how it ended.
+      const verdict = (() => { const r = JSON.parse(read(finalFile) || '{}'); return (r.review || r['Review-Report']?.review || {}).verdict || 'passed'; })();
+      for (const t of T.loadTickets(project, req) || []) {
+        const f = t.file.replace(/\.md$/i, '.result.md');
+        const body = read(f);
+        if (body && body.includes('**Review:** pending final review')) fs.writeFileSync(f, body.replace('**Review:** pending final review', `**Review:** final review ${verdict} (${path.basename(finalFile)})`));
       }
-      const c = I.commitIntegration(project, req, `fix(${req}): final review recommendations`);
-      note('minor-correction', { result: 'committed', commit: c.commit || null, files: c.files || touched });
-      tidy('after the correction');
+      // 5b. Requirement traceability: one verdict per requirement point (trace.js, no model).
+      const tm = TR.matrix(project, req);
+      if (tm.traceable) {
+        note('trace', { counts: tm.counts, execution: tm.execution });
+        const unmet = tm.rows.filter((r) => ['unmet', 'not covered'].includes(r.verdict)).map((r) => r.req);
+        if (unmet.length) throw new Blocked(`requirement points not delivered: ${unmet.join(', ')} (traceability.md)`);
+      } else note('trace', { result: 'not-traceable', reason: tm.note });
+      return tm;
     }
-    if (std.findings.length) note('bcquality', { phase: 'review', result: 'findings handled', corrected: std.provider.sent.map((f) => f.id || clip(f.message || f.title, 80)), reported: stdLeft.map((f) => f.id || clip(f.message || f.title, 80)) });
-    // 6.0.10: the ticket results were written before the review; they now say how it ended.
-    const verdict = (() => { const r = JSON.parse(read(finalFile) || '{}'); return (r.review || r['Review-Report']?.review || {}).verdict || 'passed'; })();
-    for (const t of T.loadTickets(project, req) || []) {
-      const f = t.file.replace(/\.md$/i, '.result.md');
-      const body = read(f);
-      if (body && body.includes('**Review:** pending final review')) fs.writeFileSync(f, body.replace('**Review:** pending final review', `**Review:** final review ${verdict} (${path.basename(finalFile)})`));
-    }
-    // 5b. Requirement traceability: one verdict per requirement point (trace.js, no model).
-    const tm = TR.matrix(project, req);
-    if (tm.traceable) {
-      note('trace', { counts: tm.counts, execution: tm.execution });
-      const unmet = tm.rows.filter((r) => ['unmet', 'not covered'].includes(r.verdict)).map((r) => r.req);
-      if (unmet.length) throw new Blocked(`requirement points not delivered: ${unmet.join(', ')} (traceability.md)`);
-    } else note('trace', { result: 'not-traceable', reason: tm.note });
+    let tm = await reviewDelivery();
     // 5c. Validation against the original request (a model judges what trace.js cannot): a
     // contradiction gets one correction, then the validation runs once more.
-    const request = opts.request ? path.resolve(project, opts.request) : [path.join(dir, 'request.md')].find((p) => fs.existsSync(p)) || null;
     const validationFile = path.join(dir, `${req}-validation.json`);
     for (let i = 0; i < 2; i++) {
       const res = await step('validator', { prompt: P.validator(req, dir, request), attempt: i + 1 });
@@ -1419,13 +1441,27 @@ async function runLocked(opts) {
       const v = validationReport(res.text);
       if (!v) throw new Blocked('the validation returned no Validation-Report JSON');
       fs.writeFileSync(validationFile, JSON.stringify(v, null, 2) + '\n');
-      const bad = (v.requirements || []).filter((r) => r.verdict === 'contradicted');
+      const bad = v.requirements.filter(r=>r?.verdict === 'contradicted');
       note('validation', { summary: v.summary || null, contradicted: bad.map((r) => r.req) });
+      if (baseline) {
+        record = enforce(()=>C.attest(project,dir,req,baseline,reviewed,tm));
+        fs.writeFileSync(proofFile, JSON.stringify(record,null,2)+'\n');
+        note('coherence',{ok:record.ok, tree:record.tree, problems:record.problems, file:path.basename(proofFile)});
+        if (record.ok) break;
+        // A missing decision, omitted obligation or evidence gap is not an edit request.
+        const repair = i===0 && record.repairable && bad.every(r=>correctionScope.has(r.fix.file));
+        if (!repair) {
+          const reasons = record.requirements.filter(r=>r.problems.length).map(r=>r.req+' '+(r.verdict==='covered' ? r.problems[0] : r.verdict || 'missing'));
+          if (record.uncaptured.length) reasons.push(record.uncaptured.length+' uncaptured');
+          throw new Blocked('Request coherence: '+(reasons.join(', ') || record.problems[0])+' ('+path.basename(proofFile)+')');
+        }
+      }
       if (!bad.length) break;
       if (i === 1) throw new Blocked(`the delivered work still contradicts the request after one correction: ${bad.map((r) => r.req).join(', ')} (${path.basename(validationFile)})`);
       await step('integrator', { prompt: P.fix(req, bad.map((r) => `- ${r.req}: ${r.fix?.change || r.missing || 'contradicts the request'}${r.fix?.file ? ` (${r.fix.file})` : ''}`).join('\n')) });
       if (!(await greenOrFix('validation correction'))) throw new Blocked('the validation correction does not build');
       note('commit', I.commitIntegration(project, req, `fix(${req}): match the request (validation)`));
+      if (baseline) tm = await reviewDelivery();
     }
     // 5d. Standards axis last, so the certified verdict covers the final code.
     if (commands.certified) {
@@ -1445,6 +1481,7 @@ async function runLocked(opts) {
     } else note('certified', { result: 'not-run', reason: 'no certified command for this host' });
     // 5e. Human sign-off (6.0.4): S3 risk domains with no test run, recorded before the report.
     run.signoff = signoff(dir, req, run.steps); save();
+    checkProof();
     // 6.0.10: blocked.md of an earlier run is removed before the report: on Windows a finished run kept
     // it, and the reporter listed its reason as an open risk. A run that blocks from here writes it again.
     if (fs.existsSync(path.join(dir, 'blocked.md'))) { fs.rmSync(path.join(dir, 'blocked.md'), { force: true }); note('unblocked', { removed: 'blocked.md' }); }
@@ -1465,10 +1502,12 @@ async function runLocked(opts) {
         throw new Blocked(problems.join('; '));
       }
     }
+    checkProof();
     run.outcome = 'finished'; save();
     await retro();
+    checkProof();
   } catch (e) {
-    if (!metered && run.outcome === 'running' && run.steps.some(s=>s.role==='reporter') && fs.existsSync(path.join(dir,req+'-complete.md')))
+    if ((baseline || !metered) && run.steps.some(s=>s.role==='reporter') && fs.existsSync(path.join(dir,req+'-complete.md')))
       fs.renameSync(path.join(dir,req+'-complete.md'),path.join(dir,req+'-rejected-'+Date.now()+'.md'));
     if (!(e instanceof Blocked)) { run.outcome = 'failure'; run.error = e.message; save(); throw e; }
     run.outcome = 'blocked'; run.reason = e.message;
@@ -1476,7 +1515,21 @@ async function runLocked(opts) {
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'blocked.md'), `# blocked: ${req}\n\n${new Date().toISOString()} · factory run ${run.id} · host ${host.name}\n\n**Reason:** ${e.message}\n\n**Left:** ${s.total ? `${s.done.length}/${s.total} tickets done; ready ${s.ready.join(', ') || 'none'}; in progress ${s.in_progress.join(', ') || 'none'}; blocked ${s.blocked.join(', ') || 'none'}` : 'nothing cut yet'}.\n\nRun the factory again once the cause is fixed: it resumes from these files.\n`);
     save();
-    await retro();
+    if (record && !record.ok && e.message.startsWith('Request coherence:')) {
+      // The success report is forbidden on a blocked delivery. Preserve the
+      // deterministic reason even when there is no remaining reporter budget.
+      try {
+        const before = shipping();
+        const reply = await step('reporter', {detail:{scope:'blocked'},prompt:[
+          'Blocked handoff only. Return concise Markdown as text. Never create or edit files. No completion or test claims.',
+          'Read '+proofFile+' and '+path.join(dir,req+'-validation.json')+'. Explain the gaps, evidence and decisions needed before retry. The caller saves your text.'
+        ].join('\n')});
+        contain('reporter',before);
+        if (reply.ok && reply.text?.trim()) fs.writeFileSync(path.join(dir,req+'-blocked-report.md'),'# Blocked: '+req+'\n\n'+reply.text+'\n');
+      } catch (error) { note('blocked-report',{reason:error.message}); }
+      archive(path.join(dir,req+'-complete.md'));
+    }
+    if (!run.steps.some(s=>s.role==='retro')) await retro();
   } finally {
     run.seconds = Math.round((Date.now() - started) / 1000); run.cost = metered ? +spent().toFixed(4) : null; save();
     // 6.0.11: the report is written before the run closes, so its cost left out the reporter and the

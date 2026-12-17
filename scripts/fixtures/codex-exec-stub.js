@@ -46,7 +46,10 @@ switch (role) {
     break;
   case 'validator':
     if (process.env.ALDC_TEST_INTERRUPT) process.exit(1);
-    text=json('Validation-Report',{requirements:[{req:'REQ-01',verdict:'covered'}],uncaptured:[],summary:{}}); break;
+    text=json('Validation-Report',{requirements:[{req:'REQ-01',verdict:'covered',parts:[1,2,3].map(n=>({
+      part:'Feature '+n,quote:'Build three features',criteria:['AC-0'+n],status:'met',evidence:'Object declared',
+      code:[{file:'App/src/T'+n+'.Codeunit.al',snippet:'codeunit '+(50100+n)}]
+    }))}],uncaptured:[],summary:{}}); break;
   case 'reporter':
     write(plans+'demo-complete.md','# Completed\n'+(process.env.ALDC_TEST_SYMBOLS?'Build: see aldc-verify.':'Build: not-run (fixture without compiler).')+'\nTests: not-run (no runner).\nBCQuality: not-run (offline).\n');
     break;

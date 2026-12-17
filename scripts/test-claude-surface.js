@@ -288,7 +288,14 @@ test('5.5.0: stop-guard does not let a final report close on a red or stale buil
   fs.writeFileSync(path.join(plan, 'feat-plan.md'), '**Phase 1: A**');
   const report = path.join(plan, 'feat-complete.md');
   const stop = () => run('stop-guard.js', { cwd, session_id: sid() === s ? s : s }, { ALDC_GATES: 'pre-approved', ...NO_BCQ });
-  const fresh = () => { const s2 = sid(); run('session-context.js', { cwd, session_id: s2 }); return () => run('stop-guard.js', { cwd, session_id: s2 }, { ALDC_GATES: 'pre-approved', ...NO_BCQ }); };
+  const fresh = () => {
+    const s2 = sid();
+    run('session-context.js', { cwd, session_id: s2 });
+    // The guard only considers reports touched in this session. Avoid relying
+    // on the Windows 2-second timestamp tolerance on busy machines.
+    fs.utimesSync(report,new Date(),new Date());
+    return () => run('stop-guard.js', { cwd, session_id: s2 }, { ALDC_GATES: 'pre-approved', ...NO_BCQ });
+  };
   fs.writeFileSync(report, '| Compilation | passed |\n| Tests executed | not-run: no runner |');
   verifyState(cwd, 'red');
   assert.match(stop().reason, /Build: last compile: red/);
@@ -322,7 +329,12 @@ test('5.5.0, 6.0.12: with BCQuality installed, pre-approved needs a BCQuality re
   fs.mkdirSync(plan, { recursive: true });
   fs.writeFileSync(path.join(plan, 'feat-plan.md'), '**Phase 1: A**');
   const report = path.join(plan, 'feat-complete.md');
-  const stop = () => { const s = sid(); run('session-context.js', { cwd, session_id: s }); return run('stop-guard.js', { cwd, session_id: s }, env); };
+  const stop = () => {
+    const s = sid();
+    run('session-context.js', { cwd, session_id: s });
+    fs.utimesSync(report,new Date(),new Date());
+    return run('stop-guard.js', { cwd, session_id: s }, env);
+  };
   fs.writeFileSync(report, '| Tests executed | not-run |');
   verifyState(cwd, 'green');
   assert.match(stop().reason, /BCQuality: no BCQuality review ran for this requirement\. Run the review by domain .*factory\.js <req> --step review/);

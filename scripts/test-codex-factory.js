@@ -181,6 +181,7 @@ test('shared approved cut → two parallel tickets → third dependent → revie
   // Other host prepares an approved cut. Codex initialization must not replace it.
   initialize({project:cwd,pluginRoot:plugin,apply:true});
   write(dir+'demo.spec.md','# Spec\nBuild three features.\n\n| REQ-01 | Three features | example | AC-01, AC-02, AC-03 |\n');
+  write(dir+'request.md','Build three features.');
   write(dir+'research.md','Existing research');
   write(dir+'decisions.md','Approved design, specification and cut.');
   write(dir+'tickets/criteria.md','- AC-01: first\n- AC-02: second\n- AC-03: third\n');
@@ -238,7 +239,8 @@ test('shared approved cut → two parallel tickets → third dependent → revie
     write(dir+'demo-review-final.json',JSON.stringify(review));
     return check(cwd,'main','demo');
   };
-  assert.deepEqual(checkReview(),[]);
+  // An allowed verdict still needs a fresh proof if the review changed.
+  assert.deepEqual(checkReview(),['Stale evidence: demo-review-final.json']);
   review.findings[0].severity='major';
   assert.match(checkReview().join(),/Independent review not approved/);
   review.findings=[];

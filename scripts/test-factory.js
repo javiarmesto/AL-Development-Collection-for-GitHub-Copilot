@@ -32,6 +32,11 @@ function project() {
 const ticket = (id, extra = '') => `---\nid: ${id}\ntitle: Feature ${id}\ndepends_on: []\nmode: ${extra || 'afk'}\nobject_ids: [${RANGES[id]}-${RANGES[id] + 9}]\nacceptance: [AC-0${id.slice(-1)}]\nbcq: []\nshared_files: [${PERMS}]\nstatus: ready\n---\n\n## Scope\n\nFeature ${id}.\n`;
 const REVIEW = (findings = []) => `Done.\n\n### Review-Report (JSON)\n\n\`\`\`json\n${JSON.stringify({ review: { verdict: findings.length ? 'NEEDS_REVISION' : 'APPROVED', security: {} }, findings })}\n\`\`\`\n`;
 
+const coveredFeature = {req:'REQ-01',verdict:'covered',parts:[1,2,3].map(n=>({
+  quote:'Build three features',part:'Feature '+n,criteria:['AC-0'+n],evidence:'Codeunit declaration',status:'met',
+  code:[{file:'App/src/T-0'+n+'.Codeunit.al',snippet:'codeunit '+RANGES['T-0'+n]}]
+}))};
+
 const VALIDATION = (rows = [{ req: 'REQ-01', verdict: 'covered' }]) => `Checked.\n\n### Validation-Report (JSON)\n\n\`\`\`json\n${JSON.stringify({ requirements: rows, uncaptured: [], summary: {} })}\n\`\`\`\n`;
 
 /** The default crew script: every role does its job. `tweak(call)` may override one call. */
@@ -149,13 +154,16 @@ test('requirement traceability: the run writes traceability.md and blocks on a r
   const { root, dir } = project();
   fs.appendFileSync(path.join(dir, 'demo.spec.md'), '\n### Requirement points\n\n| REQ | What was asked | Source | Acceptance |\n| --- | --- | --- | --- |\n| REQ-01 | one | issue #1 | AC-01 |\n| REQ-02 | two | issue #1 | AC-02 |\n| REQ-03 | three | issue #1 | AC-03 |\n');
   const review = (unmet) => `### Review-Report (JSON)\n\n\`\`\`json\n${JSON.stringify({ review: { verdict: 'APPROVED', security: {}, criteria: { declared: ['AC-01', 'AC-02', 'AC-03'], met: ['AC-01', 'AC-03', ...(unmet ? [] : ['AC-02'])], unmet: unmet ? ['AC-02'] : [], 'not-evaluated': [] } }, findings: [] })}\n\`\`\`\n`;
+  fs.writeFileSync(path.join(dir,'request.md'),'Build three features.');
   const blocked = await factory(root, script((c) => (c.role === 'spec-reviewer' ? { text: review(true) } : null)));
   assert.strictEqual(blocked.run.outcome, 'blocked');
   assert.match(blocked.run.reason, /requirement points not delivered: REQ-02/);
   assert.match(fs.readFileSync(path.join(dir, 'traceability.md'), 'utf8'), /\| REQ-02 \| two \|.*\*\*unmet\*\*/);
   const { root: r2, dir: d2 } = project();
   fs.appendFileSync(path.join(d2, 'demo.spec.md'), '\n### Requirement points\n\n| REQ | What was asked | Source | Acceptance |\n| --- | --- | --- | --- |\n| REQ-01 | one | issue #1 | AC-01, AC-02, AC-03 |\n');
-  const ok = await factory(r2, script((c) => (c.role === 'spec-reviewer' ? { text: review(false) } : null)));
+  fs.writeFileSync(path.join(d2,'request.md'),'Build three features.');
+  const ok = await factory(r2, script(c=>c.role==='validator' ? {text:VALIDATION([coveredFeature])} :
+    c.role==='spec-reviewer' ? {text:review(false)} : null));
   assert.strictEqual(ok.run.outcome, 'finished', ok.run.reason);
   assert.deepStrictEqual(ok.run.steps.find((x) => x.kind === 'trace').counts, { 'met by review only': 1 });
   assert.match(ok.calls.find((c) => c.role === 'reporter').prompt, /traceability\.md/);
@@ -164,27 +172,30 @@ test('requirement traceability: the run writes traceability.md and blocks on a r
 test('validation against the request: a contradiction gets one correction and a second validation; no report blocks', async () => {
   const { root, dir } = project();
   fs.writeFileSync(path.join(dir, 'request.md'), 'One permission set named Demo-Set.\n');
+  fs.appendFileSync(path.join(dir,'demo.spec.md'),'\n| REQ-01 | Named permissions | ticket | AC-01, AC-02, AC-03 |\n');
   let validations = 0;
-  const s = script((c) => {
-    if (c.role === 'validator') {
-      validations++;
-      assert.match(c.prompt, /^scope: validate/);
-      assert.ok(c.prompt.includes(path.join(dir, 'request.md')), 'the saved request is the source');
-      return { text: VALIDATION(validations === 1
-        ? [{ req: 'REQ-01', verdict: 'contradicted', fix: { file: 'App/src/Demo.PermissionSet.al', change: 'rename the permission set to "Demo-Set"' } }, { req: 'REQ-02', verdict: 'partial', missing: 'no criterion for the note' }]
-        : [{ req: 'REQ-01', verdict: 'covered' }, { req: 'REQ-02', verdict: 'partial', missing: 'no criterion for the note' }]) };
-    }
-    return null;
+  const s = script(c => {
+    if (c.role==='spec-reviewer') return {text:REVIEW().replace('"security":{}','"criteria":{"met":["AC-01","AC-02","AC-03"],"unmet":[]}')};
+    if (c.role==='integrator' && c.prompt.includes('rename the permission set'))
+      return {files:{[PERMS]:'permissionset 50149 "Demo-Set" { }'}};
+    if (c.role!=='validator') return null;
+    validations++;
+    assert.match(c.prompt,/^scope: validate/);
+    assert.ok(c.prompt.includes(path.join(dir,'request.md')));
+    return {text:VALIDATION([validations===1 ?
+      {req:'REQ-01',verdict:'contradicted',parts:[{part:'Name',quote:'named Demo-Set',status:'contradicted',
+        criteria:['AC-01','AC-02','AC-03'],code:[{file:PERMS,snippet:'permissionset 50149 "Demo"'}],evidence:'Name differs'}],
+        fix:{kind:'code',file:PERMS,change:'rename the permission set to "Demo-Set"'}} :
+      {req:'REQ-01',verdict:'covered',parts:[{part:'Name',quote:'One permission set named Demo-Set',status:'met',
+        criteria:['AC-01','AC-02','AC-03'],code:[{file:PERMS,snippet:'permissionset 50149 "Demo-Set"'}],evidence:'Name matches'}]}])};
   });
-  const { run, calls } = await factory(root, s);
-  assert.strictEqual(run.outcome, 'finished', run.reason);
-  assert.strictEqual(validations, 2);
-  assert.ok(calls.some((c) => c.role === 'integrator' && /REQ-01: rename the permission set to "Demo-Set" \(App\/src\/Demo\.PermissionSet\.al\)/.test(c.prompt)));
-  assert.match(git(root, 'log', '-1', '--format=%s'), /^fix\(demo\): match the request \(validation\)$/);
-  const v = JSON.parse(fs.readFileSync(path.join(dir, 'demo-validation.json'), 'utf8'));
-  assert.deepStrictEqual(v.requirements.map((r) => r.verdict), ['covered', 'partial'], 'partial does not block');
-  // Validation runs before the certified review, so the certified verdict covers the corrected code.
-  const kinds = run.steps.map((x) => x.kind);
+  const { run, calls } = await factory(root,s);
+  assert.strictEqual(run.outcome,'finished',run.reason);
+  assert.strictEqual(validations,2);
+  assert.strictEqual(calls.filter(c=>c.role==='spec-reviewer').length,2);
+  assert.deepStrictEqual(run.steps.filter(x=>x.kind==='coherence').map(x=>x.ok),[false,true]);
+  assert.match(git(root,'log','-1','--format=%s'),/^fix\(demo\): match the request \(validation\)$/);
+  const kinds = run.steps.map(x=>x.kind);
   assert.ok(kinds.lastIndexOf('validation') < kinds.indexOf('certified'));
 
   const { root: r2 } = project();

@@ -213,6 +213,24 @@ test('validation against the request: a contradiction gets one correction and a 
   assert.match(none.run.reason, /no Validation-Report JSON/);
 });
 
+test('a failed compile stays blocked when the retry has no gate evidence', async () => {
+  const { root } = project();
+  const out = script(c => {
+    if (c.role !== 'implementer' || c.ticket !== 'T-01') return null;
+    const files = { 'App/src/T-01.Codeunit.al': 'codeunit 50100 "Demo"\n{\n}\n' };
+    if (c.attempt === 1) files['.claude/.aldc-verify/state.json'] =
+      JSON.stringify({history: [{status:'blocked',errorCodes:['AL0118']}]});
+    return {files, text:'Done'};
+  });
+  const {run, calls} = await factory(root, out);
+  assert.strictEqual(run.outcome, 'blocked');
+  assert.match(run.reason, /blocked tickets: T-01/);
+  const retry = calls.find(c => c.ticket === 'T-01' && c.attempt === 2);
+  assert.match(retry.prompt, /aldc-verify: unresolved compile failure \(AL0118\)/);
+  assert.ok(!fs.existsSync(path.join(root, 'App/src/T-01.Codeunit.al')));
+  assert.ok(!calls.some(c => c.role === 'reporter'));
+});
+
 test('a ticket refused at integration is discarded and rebuilt; it blocks after the retries', async () => {
   const { root } = project();
   const out = script((c) => (c.role === 'implementer' && c.ticket === 'T-02' && c.attempt === 1

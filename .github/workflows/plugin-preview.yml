@@ -18,6 +18,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - run: npm ci
       - run: npm test
       - run: npm run test:surface-isolation
@@ -26,6 +29,8 @@ jobs:
       - run: node scripts/check-conformance.js
       - run: node scripts/sync-foundation.js --check
       - run: node scripts/sync-claude-workspace.js --check
+      - run: python3 -m pip install -r requirements.txt
+      - run: python3 -m mkdocs build --strict --clean
       - name: Build and verify plugin archive
         run: |
           python3 scripts/build-plugin-preview.py --out dist/plugin

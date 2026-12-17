@@ -164,13 +164,34 @@ function removeWorktree(project, worktree, branch) {
  * aldc-verify (0.4.x) writes it under .claude on every host, whatever work.dir is, so that is read too.
  */
 function gateEvidence(worktree, work) {
+  let evidence = null;
   for (const dir of [...new Set([work, '.claude'])]) {
+    const file = path.join(worktree, dir, '.aldc-verify', 'state.json');
+    let state;
     try {
-      const s = JSON.parse(fs.readFileSync(path.join(worktree, dir, '.aldc-verify', 'state.json'), 'utf8'));
-      return { lastGreen: !!s.lastGreen, history: (s.history || []).slice(-8) };
-    } catch { /* not there: try the next one */ }
+      state = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (!state || typeof state !== 'object' || Array.isArray(state) ||
+          (state.history !== undefined && !Array.isArray(state.history))) throw Error('Invalid state');
+    } catch (e) {
+      if (e.code === 'ENOENT') continue;
+      return { problem: 'aldc-verify: unreadable compile state. Run verification again before integration.' };
+    }
+    const history = state.history || [];
+    const gate = { lastGreen: !!state.lastGreen, history: history.slice(-8) };
+    // lastGreen is a cached fingerprint. It can survive a newer failure.
+    // Releasing a hook after repeated failures only ends its retry loop.
+    for (let i = history.length - 1; i >= 0; i--) {
+      const event = history[i];
+      if (event?.status === 'green') break;
+      if (['blocked', 'released', 'failed', 'red'].includes(event?.status)) {
+        const codes = Array.isArray(event.errorCodes) ? event.errorCodes.filter(c => /^AL\d+$/.test(c)) : [];
+        const detail = codes.length ? ' (' + codes.join(', ') + ')' : '';
+        return { ...gate, problem: 'aldc-verify: unresolved compile failure' + detail + '. Fix the AL and compile successfully before integration.' };
+      }
+    }
+    if (!evidence || history.length) evidence = gate;
   }
-  return null;
+  return evidence;
 }
 
 function findTicket(project, req, id) {
@@ -191,7 +212,18 @@ function integrateTicket(project, req, id, worktree) {
   const work = workDir(project).dir, skip = unshipped(project);
   const files = changedFiles(worktree, skip);
   const record = { ticket: ticket.data.id, title: ticket.data.title, worktree: posix(worktree), worktreeBranch: wtBranch || null, at: new Date().toISOString() };
-  const save = (r) => { fs.writeFileSync(path.join(ticketsDir(project, req), `${ticket.data.id}.integration.json`), JSON.stringify({ ...record, ...r }, null, 2) + '\n'); return { ...record, ...r }; };
+  const receipt = path.join(ticketsDir(project, req), `${ticket.data.id}.integration.json`);
+  const save = (r) => { fs.writeFileSync(receipt, JSON.stringify({ ...record, ...r }, null, 2) + '\n'); return { ...record, ...r }; };
+
+  const gate = gateEvidence(worktree, work);
+  if (gate?.problem) return save({ status: 'refused', problems: [gate.problem], gate });
+  // A retry gets a fresh worktree. Losing the previous state file cannot clear a refusal.
+  if (fs.existsSync(receipt) && gate?.history.at(-1)?.status !== 'green') {
+    const previous = JSON.parse(fs.readFileSync(receipt, 'utf8'));
+    if (previous.status === 'refused' && previous.gate?.problem) {
+      return save({ status: 'refused', problems: [previous.gate.problem], gate: previous.gate });
+    }
+  }
 
   // Commits the agent made anyway count too: check them like uncommitted files.
   const committed = git(worktree, ['diff','--name-only','--no-renames','-z',`${branch}...HEAD`]).stdout.split('\0').filter(Boolean);
@@ -219,7 +251,6 @@ function integrateTicket(project, req, id, worktree) {
     return save({ status: 'conflict', commit, conflicts, detail: (merge.stderr || merge.stdout || '').trim().slice(0, 2000), files: files.map((f) => f.file) });
   }
   const mergeCommit = out(git(project, ['rev-parse', 'HEAD']));
-  const gate = gateEvidence(worktree, work);
   const leftover = removeWorktree(project, worktree, wtBranch);
   const state = readState(project, req) || { req, branch, merged: [] };
   state.merged = [...(state.merged || []).filter((m) => m.ticket !== ticket.data.id), { ticket: ticket.data.id, commit, merge: mergeCommit }];

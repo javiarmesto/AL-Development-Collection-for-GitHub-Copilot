@@ -80,6 +80,32 @@ test('two tickets in parallel worktrees merge into aldc/<req>, one merge commit 
   assert.deepStrictEqual(integrate.status(root, 'demo').merged.map((m) => m.ticket), ['T-01', 'T-02']);
 });
 
+test('an unresolved compile failure prevents a merge until the worktree compiles again', () => {
+  const { root, dir } = repo();
+  integrate.prepare(root, 'demo');
+  const a = worktree(root, 'compile');
+  const state = '.claude/.aldc-verify/state.json';
+  write(a, 'App/src/Alpha.Codeunit.al', 'codeunit 50100 "Alpha"\n{\n}\n');
+  const history = [{status:'green'}, {status:'blocked', errorCodes:['AL0118']}];
+  for (const event of [null, {status:'released'}, {status:'not-run'}]) {
+    if (event) history.push(event);
+    write(a, state, JSON.stringify({ lastGreen:'previous-fingerprint', history }));
+    const r = integrate.integrateTicket(root, 'demo', 'T-01', a);
+    assert.strictEqual(r.status, 'refused');
+    assert.match(r.problems[0], /aldc-verify/);
+    assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'T-01.integration.json'))).gate.history.at(-1).status, history.at(-1).status);
+    assert.strictEqual(git(root, 'log', '--format=%s', '-1'), 'base');
+    assert.ok(fs.existsSync(a));
+  }
+  fs.unlinkSync(path.join(a, state));
+  assert.strictEqual(integrate.integrateTicket(root, 'demo', 'T-01', a).status, 'refused');
+  write(a, state, '{');
+  assert.strictEqual(integrate.integrateTicket(root, 'demo', 'T-01', a).status, 'refused');
+  history.push({status:'green'});
+  write(a, state, JSON.stringify({ lastGreen:'new-fingerprint', history }));
+  assert.strictEqual(integrate.integrateTicket(root, 'demo', 'T-01', a).status, 'merged');
+});
+
 test('an object outside the ticket range is refused, nothing is committed', () => {
   const { root } = repo();
   integrate.prepare(root, 'demo');

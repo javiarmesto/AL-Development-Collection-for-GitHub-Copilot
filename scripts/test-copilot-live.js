@@ -230,11 +230,18 @@ test('6.0.16: on the real Copilot CLI the reviewer is briefed from the BCQuality
 // The compile gate lives in another plugin, aldc-verify (0.4.3 or later for this CLI), which the CLI does not
 // load as a dependency: it is passed as a second plugin directory.
 //   ALDC_VERIFY_PLUGIN_DIR=<a checkout of aldc-verify-plugin>
-// The compiler is a stand-in that fails on a marker, so this shows the gate's loop, not alc.
+// Set ALDC_VERIFY_ALC and ALDC_TEST_SYMBOLS together for a real compile, including on Windows.
+// Otherwise use the POSIX stand-in that fails on a marker to exercise only the gate's loop.
+const compiler = process.env.ALDC_VERIFY_ALC, symbols = process.env.ALDC_TEST_SYMBOLS;
+const nativeCompile = !!(compiler && symbols);
 const VERIFY = process.env.ALDC_VERIFY_PLUGIN_DIR;
-for (const mode of ['delegate', 'agent']) test(`the factory finishes on the real Copilot CLI with the compile gate stopping AL that does not compile (mode ${mode})`, { skip: BIN && VERIFY ? (process.platform === 'win32' ? 'the stand-in compiler is a script with a shebang' : false) : 'set ALDC_COPILOT_BIN and ALDC_VERIFY_PLUGIN_DIR', timeout: 600e3 }, async () => {
-  const alcDir = fs.mkdtempSync(path.join(os.tmpdir(), 'alc-')), alc = path.join(alcDir, 'alc'), log = path.join(alcDir, 'calls.log');
-  fs.writeFileSync(alc, `#!/usr/bin/env node
+for (const mode of ['delegate', 'agent']) test(`the factory finishes on the real Copilot CLI with the compile gate stopping AL that does not compile (mode ${mode})`, { skip: BIN && VERIFY ? (process.platform === 'win32' && !nativeCompile ? 'set ALDC_VERIFY_ALC and ALDC_TEST_SYMBOLS for Windows' : false) : 'set ALDC_COPILOT_BIN and ALDC_VERIFY_PLUGIN_DIR', timeout: 600e3 }, async () => {
+  let alc = compiler, log;
+  if (!nativeCompile) {
+    const alcDir = fs.mkdtempSync(path.join(os.tmpdir(), 'alc-'));
+    alc = path.join(alcDir, 'alc');
+    log = path.join(alcDir, 'calls.log');
+    fs.writeFileSync(alc, `#!/usr/bin/env node
 const fs = require('fs'), path = require('path');
 const arg = (n) => (process.argv.find((a) => a.startsWith('/' + n + ':')) || '').slice(n.length + 2);
 let errors = 0;
@@ -243,11 +250,13 @@ fs.appendFileSync(${JSON.stringify(log)}, (errors ? 'red ' : 'green ') + arg('pr
 if (!errors) fs.writeFileSync(path.join(arg('outfolder'), 'Fixture_Demo_1.0.0.0.app'), 'app');
 process.exit(errors ? 1 : 0);
 `);
-  fs.chmodSync(alc, 0o755);
+    fs.chmodSync(alc, 0o755);
+  }
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'live-gate-')));
   git(root, 'init', '-q', '-b', 'main');
   fs.mkdirSync(path.join(root, 'App/src'), { recursive: true }); fs.mkdirSync(path.join(root, 'App/.alpackages'));
-  fs.writeFileSync(path.join(root, 'App/.alpackages/Microsoft_System_27.0.0.0.app'), 'symbols');
+  if (nativeCompile) fs.cpSync(symbols, path.join(root, 'App/.alpackages'), {recursive:true});
+  else fs.writeFileSync(path.join(root, 'App/.alpackages/Microsoft_System_27.0.0.0.app'), 'symbols');
   fs.writeFileSync(path.join(root, '.gitignore'), '.alpackages/\n');
   fs.writeFileSync(path.join(root, 'App/app.json'), JSON.stringify({ id: '11111111-2222-3333-4444-555555555555', name: 'Demo', publisher: 'Fixture', version: '1.0.0.0', application: '27.0.0.0', dependencies: [], idRanges: [{ from: 50100, to: 50149 }] }));
   fs.writeFileSync(path.join(root, 'App/src/.keep'), '');
@@ -255,7 +264,7 @@ process.exit(errors ? 1 : 0);
   fs.mkdirSync(path.join(root, plans), { recursive: true });
   fs.writeFileSync(path.join(root, plans, 'demo.spec.md'), '# Spec\nTwo independent features.\n');
 
-  const AL = (id, body) => `codeunit ${RANGES[id]} "Feature ${id}"\n{\n    procedure Run()\n    begin\n${body}    end;\n}\n`;
+  const AL = (id, body) => `codeunit ${RANGES[id]} "Feature ${id}"\n{\n    procedure DemoRun()\n    begin\n${body}    end;\n}\n`;
   const known = (p) => /Research for requirement|tickets workflow|You build one ticket|Integration step|Validation-Report|Review-Report|final report/i.test(p);
   const told = [];
   const server = http.createServer((req, res) => {
@@ -307,9 +316,13 @@ process.exit(errors ? 1 : 0);
   assert.strictEqual(gate('T-01').lastGreen, true);
   assert.strictEqual(statuses('T-01')[0], 'blocked'); assert.strictEqual(statuses('T-01').at(-1), 'green');
   assert.deepStrictEqual(statuses('T-02'), ['green']);
-  // Each ticket was compiled in its own worktree, and the integrated branch in the main checkout.
-  const compiles = fs.readFileSync(log, 'utf8').trim().split('\n');
-  assert.ok(compiles.some((l) => l.startsWith('red ') && /factory-T-01-1/.test(l)) && compiles.some((l) => l.startsWith('green ') && /factory-T-01-1/.test(l)), compiles.join('; '));
-  assert.ok(compiles.includes(`green ${path.join(root, 'App')}`), compiles.join('; '));
+  if (nativeCompile) {
+    assert.ok(gate('T-01').history[0].errorCodes.includes('AL0118'));
+  } else {
+    // Each ticket was compiled in its own worktree, and the integrated branch in the main checkout.
+    const compiles = fs.readFileSync(log, 'utf8').trim().split('\n');
+    assert.ok(compiles.some((l) => l.startsWith('red ') && /factory-T-01-1/.test(l)) && compiles.some((l) => l.startsWith('green ') && /factory-T-01-1/.test(l)), compiles.join('; '));
+    assert.ok(compiles.includes(`green ${path.join(root, 'App')}`), compiles.join('; '));
+  }
   assert.ok(!git(root, 'ls-files').split('\n').some((f) => /^\.(claude|aldc)\//.test(f)), 'no gate state on the branch');
 });

@@ -10,6 +10,7 @@
 - Run the same factory through Claude Code, GitHub Copilot CLI or Codex CLI. Resume a reviewed plan from the same checkout after stopping the previous runner.
 - Compare the original request with linked acceptance criteria before approval. Recheck approved inputs and implementation evidence at delivery.
 - Check BCQuality article citations against supplied full texts and changed AL lines. Share repeated paths in large reviews without dropping evidence.
+- Refuse a ticket merge after ALDC Verify records a compile error. A retry without evidence cannot clear a previous refusal. A successful recompile lets the ticket proceed.
 - Keep the 5.3.0 toolkit and the VS Code 5.4.x migration path separate. Select the shared aldc catalog entry on all three clients.
 
 [Install the preview](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/docs/preview-6-1.md) · [Evaluation and known limits](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/docs/cronus-042-regenerado.md). Runtime tests in Business Central and certified review remain pending.

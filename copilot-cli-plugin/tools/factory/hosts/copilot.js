@@ -106,7 +106,12 @@ function create(options = {}) {
 
   function argsFor(call, usageFile) {
     const args = ['-p', delegates(call) ? delegated(call) : call.prompt, '--output-format', 'json', '--allow-all', '--no-ask-user', '--no-auto-update'];
-    if (call.role==='article-review') {
+    if (call.preflight && call.role==='knowledge') {
+      args.splice(args.indexOf('--allow-all'),1);
+      args.push('--disable-builtin-mcps','--allow-tool=read','--deny-tool=write','--deny-tool=shell');
+      if(process.env.BCQUALITY_HOME)args.push('--add-dir',process.env.BCQUALITY_HOME);
+    }
+    if (['article-review','preflight'].includes(call.role)) {
       args.splice(args.indexOf('--allow-all'),1);
       args.push('--disable-builtin-mcps','--deny-tool=write','--deny-tool=shell');
     }

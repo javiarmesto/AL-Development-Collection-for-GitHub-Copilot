@@ -155,11 +155,14 @@ test('each packaged factory host rejects a missing source before spending and bl
     const plan=path.join(root,'.claude/plans/demo');
     fs.mkdirSync(plan,{recursive:true});
     fs.copyFileSync(path.join(dir,'demo.spec.md'),path.join(plan,'demo.spec.md'));
+    fs.appendFileSync(path.join(plan,'demo.spec.md'),'- AC-01: current user only\n');
     fs.rmSync(path.join(root,'.github'),{recursive:true});
     const request=path.join(plan,'request.md');
     const calls=[];
     const host={name,async run({role}) {
       calls.push(role);
+      if(role==='preflight')return {ok:true,cost:0,text:JSON.stringify({context:[],claims:[{line:1,
+        quote:sample().request,status:'covered',req:'REQ-01',ac:'AC-01',proof:'current user only',why:'Assignment is explicitly scoped.'}]})};
       if(role==='researcher')fs.appendFileSync(request,' drift');
       return {text:'test',ok:true,cost:0};
     }};

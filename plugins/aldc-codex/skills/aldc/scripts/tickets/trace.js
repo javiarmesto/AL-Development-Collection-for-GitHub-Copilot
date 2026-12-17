@@ -59,7 +59,24 @@ const CLOSED = /^(decided|closed|resolved|approved|accepted)\b/i;
 /** Before the spec is approved and before the factory runs: an open hitl decision with no default
  * blocks; one with a default does not (S1 split after fase-7). A decision whose ID decisions.md
  * records is taken. A spec without the table is not gated (pre-6.0.4 specs). */
-function gate(project, req) {
+function gate(project, req, request) {
+  const dir=path.join(plansRoot(project),req);
+  const result=decisionGate(project,req);
+  const spec=path.join(dir,req+'.spec.md');
+  const source=request ? path.resolve(project,request) : path.join(dir,'request.md');
+  const file=path.join(dir,req+'-preflight.json');
+  if(!fs.existsSync(spec) || !read(spec)?.trim())
+    return {...result,gated:true,ok:false,preflightError:'Missing or empty specification for '+req};
+  if(!request && !fs.existsSync(source) && !fs.existsSync(file) && !requirementPoints(read(spec)).length) return result;
+  try {
+    if(!fs.existsSync(file)) throw Error('Run factory.js '+req+' --step preflight before approval.');
+    const base=require('../factory/coherence').baseline(project,dir,req,source);
+    require('../factory/preflight').verify(base,file);
+    return {...result,gated:true,decisions:result.decisions||0,note:undefined,preflight:'passed'};
+  } catch(e) {return {...result,gated:true,ok:false,preflightError:e.message};}
+}
+
+function decisionGate(project, req) {
   const dir = path.join(plansRoot(project), req);
   const rows = decisions(read(path.join(dir, `${req}.spec.md`)));
   if (!rows.length) return { ok: true, gated: false, blocking: [], defaulted: [], note: `${req}.spec.md has no Material decisions table: the spec gate is not checked` };
@@ -220,6 +237,7 @@ function main(argv) {
   const flag = (n) => { const i = args.indexOf(n); if (i === -1) return false; args.splice(i, 1); return true; };
   const project = path.resolve(opt('--project', '.'));
   const json = flag('--json');
+  const request = opt('--request');
   const [cmd, req] = args;
   if (!['check', 'matrix', 'gate'].includes(cmd) || !req) { console.error('usage: trace.js <check|matrix|gate> <req> [--project .] [--json]'); return 3; }
   try {
@@ -230,9 +248,10 @@ function main(argv) {
       return r.ok ? 0 : 1;
     }
     if (cmd === 'gate') {
-      const g = gate(project, req);
+      const g = gate(project, req, request);
       const ids = (rows) => rows.map((r) => r.id).join(', ');
       if (json) console.log(JSON.stringify(g, null, 2));
+      else if (g.preflightError) console.log('gate: '+g.preflightError);
       else if (!g.gated) console.log(g.note);
       else if (g.ok) console.log(`gate: ${g.decisions} decision(s), none blocking${g.defaulted.length ? `; open with a default: ${ids(g.defaulted)}` : ''}`);
       else console.log(`gate: ${g.blocking.length} open hitl decision(s) without a default block approval\n${g.blocking.map((r) => `- ${r.id}: ${r.decision}`).join('\n')}`);
@@ -245,5 +264,6 @@ function main(argv) {
   } catch (e) { console.error(`trace: ${e.message}`); return 3; }
 }
 
+// The gate loads coherence.js, which also consumes the trace helpers.
+module.exports = { requirementPoints, decisions, gate, decisionGate, criteria, reviewCriteria, check, matrix, main };
 if (require.main === module) process.exitCode = main(process.argv);
-module.exports = { requirementPoints, decisions, gate, criteria, reviewCriteria, check, matrix, main };

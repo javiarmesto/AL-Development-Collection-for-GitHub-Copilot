@@ -31,6 +31,7 @@ from the Claude frontmatter.
   Use only .claude/plans/<req>, including tickets, decisions and evidence. Check
   for a factory lock before working. Use a fresh Git worktree for each concurrent
   implementation and integrate through tools/tickets/integrate.js.
+- Run `factory.js <req> --step preflight --host codex --budget unmetered` before approval on authorized model runs. Compare with the original request and keep final validation mandatory.
 - Pass `--host codex` to every factory.js invocation. Probe and whitespace are local.
   Knowledge and domain review require separate authorized model calls. If the
   session cannot launch these, report them as not-run and provide the external

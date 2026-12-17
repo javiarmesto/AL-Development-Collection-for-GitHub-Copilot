@@ -249,4 +249,4 @@ if (require.main===module) {
     if (!result.ok) process.exitCode=1;
   } catch(e) { console.error(e.message); process.exitCode=1; }
 }
-module.exports = { baseline, delivery, prompt, evaluate, attest, verify };
+module.exports = { criterionText, baseline, delivery, prompt, evaluate, attest, verify };

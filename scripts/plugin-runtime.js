@@ -22,8 +22,8 @@ function support(surface, rootDir = ROOT) {
     files.set(dest, fs.readFileSync(path.join(rootDir, 'tools', rel), 'utf8'));
   }
   // Host-neutral ticket tools and the factory runner: tools/tickets/lib.js resolves plans.root
-  // from this surface's aldc.yaml. The runner's claude adapter is the only real host so far.
-  for (const rel of ['tickets/lib.js', 'tickets/tickets.js', 'tickets/integrate.js', 'tickets/trace.js', 'factory/factory.js', 'factory/coherence.js', 'factory/articles.js', 'factory/crew.json', 'factory/hosts/claude.js', 'factory/hosts/copilot.js', 'factory/hosts/fake.js']) {
+  // from this surface's aldc.yaml. The native Codex package also supports preflight.
+  for (const rel of ['tickets/lib.js', 'tickets/tickets.js', 'tickets/integrate.js', 'tickets/trace.js', 'factory/factory.js', 'factory/coherence.js', 'factory/preflight.js', 'factory/articles.js', 'factory/crew.json', 'factory/hosts/claude.js', 'factory/hosts/copilot.js', ...(surface==='codex'?['factory/hosts/codex.js']:[]), 'factory/hosts/fake.js']) {
     files.set((surface === 'codex' ? 'skills/aldc/scripts/' : 'tools/') + rel, fs.readFileSync(path.join(rootDir, 'tools', rel), 'utf8'));
   }
   for (const name of ['install-transaction.js', 'package-provenance.js']) files.set(`scripts/${name}`, fs.readFileSync(path.join(rootDir, 'scripts', name), 'utf8'));

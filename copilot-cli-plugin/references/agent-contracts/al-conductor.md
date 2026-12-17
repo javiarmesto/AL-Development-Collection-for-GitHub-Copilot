@@ -57,6 +57,8 @@ You coordinate specialized subagents (Planning, Implementation, Review) to deliv
 
 ## Prerequisites and Input Documents
 
+Before research or cutting tickets, require a current passing `<req>-preflight.json` and the separate approval record for traced specifications. Use `node "${PLUGIN_ROOT}/tools/tickets/trace.js" gate <req> --project .` with the same original `--request <file>` if external. On missing or blocked evidence, return to Spec for its P2 check. Retain the independent final comparison of request, approved spec and delivery.
+
 Before starting, check what input you have:
 
 | Input | Behavior | Benefit |

@@ -25,7 +25,7 @@ function project() {
   git(root, 'add', 'App/app.json'); git(root, ...ID, 'commit', '-qm', 'base');
   const dir = path.join(root, '.github', 'plans', 'demo');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'demo.spec.md'), '# Spec\nThree independent features.\n');
+  fs.writeFileSync(path.join(dir, 'demo.spec.md'), '# Spec\nThree independent features.\n- AC-01: one\n- AC-02: two\n- AC-03: three\n');
   return { root, dir };
 }
 
@@ -49,6 +49,12 @@ function script(tweak = () => null) {
     if (t) return t;
     const plans = '.github/plans/demo';
     switch (call.role) {
+      case 'preflight': {
+        const quote=call.prompt.includes('One permission set named Demo-Set.')?'One permission set named Demo-Set.':'Build three features.';
+        const claims=[...call.prompt.matchAll(/^\| (REQ-\d+) \| [^|]+\| [^|]+\| (AC-\d+)/gm)].map(([,req,ac])=>({
+          line:1,quote,status:'covered',req,ac,proof:['one','two','three'][Number(ac.slice(3))-1],why:'Acceptance covers this feature.'}));
+        return {text:JSON.stringify({claims,context:[]})};
+      }
       case 'researcher': return { text: 'Findings. Standard Flow: none.', cost: 0.2 };
       case 'cutter': return { cost: 0.3, files: {
         [`${plans}/tickets/criteria.md`]: '# Criteria\n\n- AC-01: one\n- AC-02: two\n- AC-03: three\n',

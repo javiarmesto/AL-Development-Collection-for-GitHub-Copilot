@@ -35,6 +35,8 @@ You orchestrate **Research → Tickets → Implementation in waves → Integrati
 
 ## Inputs and path
 
+Before research or cutting tickets, require a current passing `<req>-preflight.json` and the separate approval record for traced specifications. Use `node "${CLAUDE_PLUGIN_ROOT}/tools/tickets/trace.js" gate <req> --project .` with the same original `--request <file>` if external. On missing or blocked evidence, return to Spec for its P2 check. Retain the independent final comparison of request, approved spec and delivery.
+
 Read before researching, all under `.claude/plans/`:
 
 1. `.claude/plans/memory.md` — global memory (append-only).

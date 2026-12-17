@@ -267,6 +267,10 @@ and the decision it informed. Do not claim coverage for articles you did not ope
 
 ## Review, approval and continuation
 
+**Before approval in every mode (P2).** Preserve the original request verbatim as `request.md` in the requirement folder or pass the existing file with `--request <file>` to both checks. Never reconstruct it from the spec. Write one `- AC-NN: observable acceptance` line for each criterion linked to a REQ. Include delivery obligations, actor binding, negative cases and observable side effects. Keep scope exclusions visible.
+
+The main session runs `node ".agents/skills/aldc/scripts/factory/factory.js" <req> --step preflight --host <host> --project .`, then `node ".agents/skills/aldc/scripts/tickets/trace.js" gate <req> --project .`. Use the actual host (claude, copilot or codex). For Codex supply `--budget unmetered` to the factory with the caller's authorization for model use. If delegated without these capabilities, return the draft to the caller for both checks. Review the evidence in `<req>-preflight.json`. A missing, failed, stale or blocked check keeps the spec pending in human and pre-approved modes. Show the gaps and questions, then repeat after revision. BCQuality advice is optional design input. A passing result permits presenting the draft for approval. It never grants approval or replaces final validation.
+
 Review the spec against the approved requirement/architecture, applicable loaded
 sources, scope, contracts, acceptance and unresolved facts. Report what is complete
 and what is pending. Structural checks and source reading are not functional tests.

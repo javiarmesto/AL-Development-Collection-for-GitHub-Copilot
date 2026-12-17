@@ -7,6 +7,7 @@
     "integrator":    { "agent": { "claude": "aldc:al-implementer", "copilot": "aldc:al-implementer", "codex": "al-implementer" }, "budget": 2,   "timeoutMin": 25 },
     "knowledge":     { "agent": { "claude": "aldc:al-knowledge-consultant", "copilot": "aldc:al-knowledge-consultant", "codex": "al-knowledge-consultant" }, "budget": 0.75, "timeoutMin": 10 },
     "standards":     { "agent": { "claude": "aldc:al-reviewer", "copilot": "aldc:al-reviewer", "codex": "al-reviewer" },    "budget": 1.5, "timeoutMin": 20 },
+    "preflight":     { "agent": {}, "budget": 1.5, "timeoutMin": 12 },
     "article-review": { "agent": {}, "budget": 0.75, "timeoutMin": 12 },
     "spec-reviewer": { "agent": { "claude": "aldc:al-reviewer", "copilot": "aldc:al-reviewer", "codex": "al-reviewer" },    "budget": 2,   "timeoutMin": 25 },
     "validator":     { "agent": { "claude": "aldc:al-reviewer", "copilot": "aldc:al-reviewer", "codex": "al-reviewer" },    "budget": 1.5, "timeoutMin": 20 },

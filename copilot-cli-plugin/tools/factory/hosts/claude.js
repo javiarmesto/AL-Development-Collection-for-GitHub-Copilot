@@ -36,7 +36,12 @@ function create(options = {}) {
   function argsFor(call) {
     const prompt = call.agent && mode === 'delegate' ? delegated(call) : call.prompt;
     const args = ['-p', prompt, '--model', model, '--output-format', 'json', '--permission-mode', 'bypassPermissions'];
-    if (call.role==='article-review') {
+    if (call.preflight && call.role==='knowledge') {
+      args[args.indexOf('--permission-mode')+1]='dontAsk';
+      args.push('--tools','Read,Grep,Glob','--strict-mcp-config','--no-session-persistence');
+      if(process.env.BCQUALITY_HOME)args.push('--add-dir',process.env.BCQUALITY_HOME);
+    }
+    if (['article-review','preflight'].includes(call.role)) {
       args[args.indexOf('--permission-mode')+1]='dontAsk';
       args.push('--tools','','--strict-mcp-config','--no-session-persistence');
     }

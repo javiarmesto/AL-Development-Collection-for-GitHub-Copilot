@@ -845,7 +845,7 @@ test('6.0.4: the spec lists material decisions and checks the S1 gate before it 
   assert.match(spec, /not approvable, in any mode/);
   for (const t of [path.join(PLUGIN, 'docs', 'templates', 'spec-template.md'), path.resolve(__dirname, '..', 'docs', 'templates', 'spec-template.md')])
     assert.match(fs.readFileSync(t, 'utf8'), /\| ID \| Decision \| Mode \| Default \| Status \|/);
-  assert.match(fs.readFileSync(path.join(PLUGIN, 'tools', 'factory', 'factory.js'), 'utf8'), /TR\.gate\(project, req\)/);
+  assert.match(fs.readFileSync(path.join(PLUGIN, 'tools', 'factory', 'factory.js'), 'utf8'), /TR\.gate\(project, req, request\)/);
 });
 
 test('6.0.4: the spec records its own gate in decisions.md, in both modes', () => {

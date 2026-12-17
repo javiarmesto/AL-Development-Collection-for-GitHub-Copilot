@@ -180,7 +180,7 @@ test('shared approved cut → two parallel tickets → third dependent → revie
   const dir = '.claude/plans/demo/';
   // Other host prepares an approved cut. Codex initialization must not replace it.
   initialize({project:cwd,pluginRoot:plugin,apply:true});
-  write(dir+'demo.spec.md','# Spec\nBuild three features.\n\n| REQ-01 | Three features | example | AC-01, AC-02, AC-03 |\n');
+  write(dir+'demo.spec.md','# Spec\nBuild three features.\n- AC-01: first\n- AC-02: second\n- AC-03: third\n\n| REQ-01 | Three features | example | AC-01, AC-02, AC-03 |\n');
   write(dir+'request.md','Build three features.');
   write(dir+'research.md','Existing research');
   write(dir+'decisions.md','Approved design, specification and cut.');

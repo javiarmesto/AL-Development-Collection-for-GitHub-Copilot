@@ -35,6 +35,8 @@ and only then delegate or switch role.
 
 # AL specification entrypoint
 
+Run the Spec contract’s P2 preflight and decision check before submitting the draft for approval. Keep the original request independent and the final delivery check mandatory.
+
 Use `al-spec-agent` with the requirement, complexity and scope in `the current request`.
 Read and follow [the canonical specification contract](.agents/skills/aldc/references/agents/al-spec-agent.md)
 in full before authoring. This entrypoint does not define another specification

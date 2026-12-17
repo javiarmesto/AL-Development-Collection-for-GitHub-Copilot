@@ -37,6 +37,9 @@ switch (role) {
     write('App/src/Demo.PermissionSet.al','permissionset 50149 Demo\n{\n    Assignable = true;\n    Permissions = '+entries.join(',\n        ')+';\n}\n');
     break;
   }
+  case 'preflight':
+    text=JSON.stringify({claims:[{line:1,quote:'Build three features.',status:'covered',req:'REQ-01',ac:'AC-01',proof:'first',why:'The criterion covers the feature.'}],context:[]});
+    break;
   case 'spec-reviewer':
     if (process.env.ALDC_TEST_EXTRA_OBJECT) {
       text = json('Review-Report',{review:{verdict:'NEEDS_REVISION'},findings:[{severity:'major',message:'Extract a shared permission set'}]});

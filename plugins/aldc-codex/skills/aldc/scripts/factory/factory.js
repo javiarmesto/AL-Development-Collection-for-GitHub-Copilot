@@ -22,6 +22,7 @@ const { plansRoot } = require('../tickets/lib');
 const TR = require('../tickets/trace');
 const C = require('./coherence');
 const A = require('./articles');
+const PF = require('./preflight');
 const articleRole = {agent:{},budget:0.75,timeoutMin:12};
 
 class Blocked extends Error {}
@@ -636,14 +637,14 @@ const notInBcq = (root, paths) => paths.filter((p) => !p || path.isAbsolute(p) |
  * consultation each. The runner keeps an answer only when it repeats the question as asked and every
  * article it cites is a file of the installed BCQuality; knowledge.md is what the implementers read.
  */
-async function bcqKnowledge({ req, dir, project, bcq, limits = { questions: 3 }, role = true, ask, note, by = 'the factory runner' }) {
+async function bcqKnowledge({ req, dir, project, bcq, queries, limits = { questions: 3 }, role = true, ask, note, by = 'the factory runner' }) {
   const file = path.join(dir, 'knowledge.md');
   if (bcq === undefined || fs.existsSync(file)) return;
   const skip = (reason) => note('bcquality', { phase: 'knowledge', result: 'not-run', reason });
   if (!bcq || !bcq.root) return skip(bcq?.reason || 'turned off');
   if (!bcq.knowledge) return skip('the installed BCQuality has no al-knowledge skill');
   if (!(limits.questions > 0) || !role) return skip('turned off (bcquality.questions 0, or the crew has no knowledge role)');
-  const asked = knowledgeQuestions(read(path.join(dir, 'research.md')), limits.questions);
+  const asked = queries || knowledgeQuestions(read(path.join(dir, 'research.md')), limits.questions);
   if (!asked) return skip('the research has no "Knowledge questions" section');
   if (!asked.length) return skip('the researcher named no knowledge question');
   const version = bcVersion(project);
@@ -905,9 +906,11 @@ async function runFactory(opts) {
     if (opts.caps?.budgetUsd !== null) throw Error('Codex does not report USD. Explicit --budget unmetered is required. Time and retry limits still apply.');
     if (offeredCertification(opts)) throw Error('Certified review needs metered, independently verified leaf calls. Use domain review on Codex.');
     const rt = pluginRuntime();
-    if (!rt || plansRoot(project) !== path.resolve(project,'.claude/plans')) throw Error('Use claude-plugin/tools/factory/factory.js with shared .claude/plans');
-    const issues = require(path.join(rt.PLUGIN_ROOT,'scripts/codex-project')).conflicts(project);
-    if (issues.length) throw Error(issues.join('\n'));
+    if (!opts.preflightOnly || rt) {
+      if (!rt || plansRoot(project) !== path.resolve(project,'.claude/plans')) throw Error('Use claude-plugin/tools/factory/factory.js with shared .claude/plans');
+      const issues = require(path.join(rt.PLUGIN_ROOT,'scripts/codex-project')).conflicts(project);
+      if (issues.length) throw Error(issues.join('\n'));
+    }
   }
   const lock = path.join(plansRoot(project),'.factory.lock');
   fs.mkdirSync(path.dirname(lock),{recursive:true});
@@ -963,7 +966,7 @@ async function runLocked(opts) {
 
   // A standards recommendation is not authorization to introduce a new
   // AL object after the tickets and their shared files were integrated.
-  let correctionScope, baseline, reviewed, record, articleReport;
+  let correctionScope, baseline, reviewed, record, articleReport, preflightPending=false;
   const request = opts.request ? path.resolve(project, opts.request) :
     (fs.existsSync(path.join(dir,'request.md')) ? path.join(dir,'request.md') : null);
   const proofFile = path.join(dir,req+'-coherence.json');
@@ -992,9 +995,9 @@ async function runLocked(opts) {
     const timeLeft = caps.hours * 3600e3 - (Date.now() - started);
     if (left <= 0) throw new Blocked(`budget cap reached: ${spent().toFixed(2)} of ${caps.budgetUsd} USD`);
     if (timeLeft <= 0) throw new Blocked(`time cap reached: ${caps.hours} h`);
-    const agent = r.agent?.[host.name] ?? null;
+    const agent = role==='preflight' ? null : r.agent?.[host.name] ?? null;
     const correcting = role === 'integrator' && correctionScope;
-    if (baseline) {
+    if (baseline && !preflightPending) {
       enforce(()=>baseline.check());
       prompt += '\nThe original request and approved specification are read-only. Report missing obligations to the caller. Never edit approved inputs to close a finding.';
       if (baseline.manifest.criteria) prompt += ' The approved specification and tickets/criteria.md are read-only.';
@@ -1009,7 +1012,7 @@ async function runLocked(opts) {
     const budget = Math.min(r.budget, left);
     reserved += budget;
     let res;
-    try { res = await host.run({ role, agent, prompt, cwd, ticket, attempt, budget, timeoutMs: Math.min(r.timeoutMin * 60e3, timeLeft), project, req }); }
+    try { res = await host.run({ role, agent, prompt, cwd, ticket, attempt, budget, preflight:preflightPending, timeoutMs: Math.min(r.timeoutMin * 60e3, timeLeft), project, req }); }
     // The waiters resume after this function has logged the step's cost: nothing awaits in between.
     finally { reserved -= budget; waiting.splice(0).forEach((ok) => ok()); }
     note('role', { role, agent, ticket, ...detail, attempt, cwd: path.relative(project, cwd).split(path.sep).join('/') || '.', ok: res.ok, exit: res.exit, cost: res.cost, ...(res.usage ? {usage:res.usage} : {}), seconds: res.seconds, session: res.session,
@@ -1179,24 +1182,68 @@ async function runLocked(opts) {
 
   try {
     // 0. The factory works on the main checkout: checked before any role spends money (6.0.3).
+    preflightPending=!!(opts.preflightOnly || request || fs.existsSync(PF.filename(dir,req)) ||
+      TR.requirementPoints(read(path.join(dir,req+'.spec.md'))).length);
     const where = I.checkout(project);
-    if (!where.ok) throw new Blocked(where.reason);
-    if (!metered && (shipping().size || spawnSync('git',['diff','--cached','--quiet'],{cwd:project}).status !== 0))
+    if (!where.ok && !opts.preflightOnly) throw new Blocked(where.reason);
+    if (!opts.preflightOnly && !metered && (shipping().size || spawnSync('git',['diff','--cached','--quiet'],{cwd:project}).status !== 0))
       throw new Blocked('Commit or set aside unrelated changes before starting the Codex factory.');
     // An approved spec is the factory's input; everything before it stays human.
     if (!fs.existsSync(path.join(dir, `${req}.spec.md`))) throw new Blocked(`no approved spec: ${path.relative(project, path.join(dir, `${req}.spec.md`))}`);
     const prior = history.runs.slice(0,-1).reverse().find(r=>r.approvedInputs);
     baseline = enforce(()=>C.baseline(project,dir,req,request,prior?.approvedInputs));
+    if (!baseline && (opts.preflightOnly || fs.existsSync(PF.filename(dir,req))))
+      throw new Blocked('Preflight needs an original request and REQ rows.');
     if (baseline) {
-      run.approvedInputs = baseline.manifest;
+      const decisions=TR.decisionGate(project,req);
+      if(!decisions.ok)throw new Blocked('Open hitl decision(s) without a default: '+decisions.blocking.map(r=>r.id).join(', '));
+      preflightPending=true;
+      const file=PF.filename(dir,req);
+      const reuse=!opts.preflightOnly && fs.existsSync(file);
+      const consult=async points=>{
+        baseline.check();
+        if(!bcq?.knowledge || !crew.roles.knowledge || !(limits.questions>0)){
+          note('preflight-knowledge',{result:'not-run',reason:bcq?.reason||'al-knowledge unavailable or disabled'});
+          return [];
+        }
+        // Keep pre-approval advice apart from later research and its cache.
+        const folder=fs.mkdtempSync(path.join(dir,'preflight-knowledge-'));
+        const queries=points.slice(0,limits.questions).map(p=>({domain:'al',
+          question:'Which Business Central AL constraints or edge cases should acceptance criteria check for this behavior? '+p.asked}));
+        await bcqKnowledge({req,dir:folder,project,bcq:{...bcq,requireRoot:true},queries,limits,ask:step,note,by:'ALDC preflight'});
+        const advice=[];
+        for(const [i,p] of points.slice(0,queries.length).entries()){
+          const id='K-'+String(i+1).padStart(2,'0');
+          const k=JSON.parse(read(path.join(folder,'knowledge',id+'.json')));
+          if(k.kept && k.response?.answer && k.response.references?.length)
+            advice.push({req:p.id,answer:clip(k.response.answer,750),articles:k.response.references.map(x=>x.path).slice(0,4)});
+        }
+        note('preflight-knowledge',{folder:path.basename(folder),version:bcq.version,consulted:queries.length,used:advice.length});
+        return advice;
+      };
+      let result;
+      try {
+        result=reuse ? PF.verify(baseline,file) :
+          await PF.run({base:baseline,dir,req,host:host.name,ask:step,consult});
+      } catch(e) {throw new Blocked('Preflight: '+e.message);}
+      note('preflight',{file:path.basename(file),ok:result.ok,reused:reuse,gaps:result.gaps.length,errors:result.errors});
+      if(!result.ok)throw new Blocked('Preflight: '+result.gaps.length+' gaps. '+(result.errors[0]||result.gaps[0]?.why||'')+' See '+path.basename(file));
+    } else note('coherence-inputs',{result:'not-run',reason:'Legacy plan without REQ rows or original request'});
+    // 6.0.4: an open hitl decision without a default is not a mode, it is a missing approval (S1).
+    const g = TR.gate(project, req, request);
+    if(g.preflightError) throw new Blocked(g.preflightError);
+    note('spec-gate', g.gated ? { blocking: g.blocking.map((r) => r.id), defaulted: g.defaulted.map((r) => r.id) } : { result: 'not-gated', reason: g.note });
+    if (!g.ok) throw new Blocked(`the spec is not approvable: open hitl decision(s) without a default: ${g.blocking.map((r) => `${r.id} (${r.decision})`).join('; ')}. Record them in decisions.md or give them a default`);
+    if(opts.preflightOnly){run.outcome='ready-for-approval';return run;}
+    if(baseline){
+      if(/^\*\*Status:\*\*\s*(Draft|Pending)\b/im.test(read(baseline.files.spec)))
+        throw new Blocked('Preflight passed but the specification still needs approval.');
+      run.approvedInputs=baseline.manifest;
       note('coherence-inputs',{source:baseline.manifest.source});
       archive(proofFile);
       archive(path.join(dir,req+'-complete.md'));
-    } else note('coherence-inputs',{result:'not-run',reason:'Legacy plan without REQ rows or original request'});
-    // 6.0.4: an open hitl decision without a default is not a mode, it is a missing approval (S1).
-    const g = TR.gate(project, req);
-    note('spec-gate', g.gated ? { blocking: g.blocking.map((r) => r.id), defaulted: g.defaulted.map((r) => r.id) } : { result: 'not-gated', reason: g.note });
-    if (!g.ok) throw new Blocked(`the spec is not approvable: open hitl decision(s) without a default: ${g.blocking.map((r) => `${r.id} (${r.decision})`).join('; ')}. Record them in decisions.md or give them a default`);
+      preflightPending=false;
+    }
     // 6.0.9: the build command is tried once on the untouched checkout, before any role spends money.
     // A command that cannot run, or a build that is already red, would be charged to the crew's code.
     // A command the runner found itself is tried on a resumed run too, and dropped when it cannot
@@ -1561,7 +1608,7 @@ async function runLocked(opts) {
       } catch (error) { note('blocked-report',{reason:error.message}); }
       archive(path.join(dir,req+'-complete.md'));
     }
-    if (!run.steps.some(s=>s.role==='retro')) await retro();
+    if (!preflightPending && !opts.preflightOnly && !run.steps.some(s=>s.role==='retro')) await retro();
   } finally {
     run.seconds = Math.round((Date.now() - started) / 1000); run.cost = metered ? +spent().toFixed(4) : null; save();
     // 6.0.11: the report is written before the run closes, so its cost left out the reporter and the
@@ -1590,7 +1637,7 @@ async function main(argv) {
   const only = opt('--step'), base = opt('--base'), files = opt('--files'), out = opt('--out'), minutes = opt('--minutes'), questions = opt('--questions'), domains = opt('--domains');
   const [req] = args;
   if (req && (/[\\/\x00-\x1f:]/.test(req) || /^\.{1,2}$/.test(req))) { console.error('Invalid requirement name'); return 3; }
-  if (!req && !only) { console.error(`usage: factory.js <req> [--project .] [--host ${hosts().join('|')}] [--crew crew.json] [--budget USD|unmetered] [--hours H] [--parallel N] [--verify cmd] [--test cmd] [--certified cmd] [--minor fix|report] [--whitespace fix|report|off] [--bcquality on|off]\n       factory.js [<req>] --step probe|knowledge|review|whitespace [--project .] [--host …] [--base <commit>] [--files a.al,b.al] [--questions N] [--domains N] [--out file] [--fix]`); return 3; }
+  if (!req && !only) { console.error(`usage: factory.js <req> [--project .] [--host ${hosts().join('|')}] [--crew crew.json] [--budget USD|unmetered] [--hours H] [--parallel N] [--verify cmd] [--test cmd] [--certified cmd] [--minor fix|report] [--whitespace fix|report|off] [--bcquality on|off]\n       factory.js [<req>] --step probe|knowledge|review|whitespace|preflight [--request file] [--project .] [--host …] [--base <commit>] [--files a.al,b.al] [--questions N] [--domains N] [--out file] [--fix]`); return 3; }
   if (!hosts().includes(hostName)) { console.error('factory: no host adapter '+hostName); return 3; }
   if (hostName === 'codex' && (budget && budget !== 'unmetered' || hours && !(+hours > 0 && Number.isFinite(+hours)))) {
     console.error('Codex needs a positive time limit and cannot enforce a USD budget'); return 3;
@@ -1614,7 +1661,7 @@ async function main(argv) {
     console.log(JSON.stringify({ step: 'whitespace', requirement: req || null, base: base || 'HEAD', result: !found.length ? 'clean' : changed.length ? 'fixed' : 'found', lines: found.map((x) => ({ file: x.file, line: x.line, kinds: x.kinds, text: x.text, fix: true })), ...(changed.length ? { files: changed, next: 'build, then commit' } : {}) }));
     return 0;
   }
-  if (only) {
+  if (only && only!=='preflight') {
     // 6.0.12: one BCQuality step alone. Exit 0 when it ran or had nothing to do, 1 when it failed.
     try {
       const limits = { ...(questions != null ? { questions: +questions } : {}), ...(domains != null ? { domains: +domains } : {}) };
@@ -1627,12 +1674,12 @@ async function main(argv) {
   if (budget) caps.budgetUsd = hostName === 'codex' && budget === 'unmetered' ? null : +budget;
   if (hours) caps.hours = +hours;
   try {
-    const run = await runFactory({ project, req, host, crew: crewFile ? JSON.parse(fs.readFileSync(crewFile, 'utf8')) : undefined, caps, parallel, verify, test, certified, request, minor, whitespace, findVerify: () => verifyCommand(findVerify(undefined,{...process.env,ALDC_FACTORY_HOST:hostName})),
+    const run = await runFactory({ project, req, host, preflightOnly:only==='preflight', crew: crewFile ? JSON.parse(fs.readFileSync(crewFile, 'utf8')) : undefined, caps, parallel, verify, test, certified, request, minor, whitespace, findVerify: () => verifyCommand(findVerify(undefined,{...process.env,ALDC_FACTORY_HOST:hostName})),
       // 6.0.12: the test command the project configured, and BCQuality as installed on this machine.
       findTest: () => { const rt = pluginRuntime(); return rt ? rt.testRunner(path.resolve(project)) : null; },
       bcquality: bcquality_ });
     console.log(JSON.stringify({ outcome: run.outcome, reason: run.reason, cost: run.cost, seconds: run.seconds, steps: run.steps.length, ...(run.signoff?.length ? { signoff: run.signoff.map((x) => `${x.domain}: ${x.check} (${x.objects.join(', ') || 'objects not named'})`) } : {}) }));
-    return run.outcome === 'finished' ? 0 : 1;
+    return ['finished','ready-for-approval'].includes(run.outcome) ? 0 : 1;
   } catch (e) { console.error(`factory: ${e.message}`); return 3; }
 }
 

@@ -42,6 +42,9 @@ const VALIDATION = (rows = [{ req: 'REQ-01', verdict: 'covered' }]) => `Checked.
 /** The default crew script: every role does its job. `tweak(call)` may override one call. */
 function script(tweak = () => null) {
   return async (call) => {
+    if (call.role==='article-review') return {cost:0,text:JSON.stringify({articles:
+      [...call.prompt.matchAll(/^BEGIN (A\d+) /gm)].map(([,id])=>({id,ref:'E1',status:'not-applicable',
+        quote:'Check the actions on the selected page',reason:'The changed object declaration supplies no action.'}))})};
     const t = tweak(call);
     if (t) return t;
     const plans = '.github/plans/demo';
@@ -1203,7 +1206,9 @@ function bcqHome() {
   put('custom/skills/review/al-style-review.md', '---\nid: al-style-review\n---\n');
   put(ARTICLE, '---\ndomain: ui\n---\n# Promoted groups\n');
   put(TESTFIELD, '---\ndomain: error-handling\n---\n# TestField\n');
-  put('microsoft/knowledge/style/one.md', '---\ndomain: style\n---\n# One\n');
+  for (const leaf of ['style/one','style/two','ui/a','ui/b','ui/c','privacy/x','web-services/a','web-services/b',
+    'security/x','performance/a','performance/b','style/a','style/b','data-modeling/a','security/a'])
+    put('microsoft/knowledge/'+leaf+'.md', '# Rule\nCheck the actions on the selected page.\n');
   return root;
 }
 /** The plugin runtime, as far as the runner uses it: three ui articles, one style and one privacy article selected. */
@@ -1247,7 +1252,7 @@ test('6.0.12: the runner reads what BCQuality offers on this machine, and the qu
   assert.strictEqual(p.leaf('privacy'), null);
   assert.deepStrictEqual(p.select(['App/src/A.Page.al']), [{ domain: 'ui', articles: 3 }, { domain: 'privacy', articles: 1 }, { domain: 'style', articles: 1 }]);
   assert.deepStrictEqual(p.select([]), []);
-  assert.deepStrictEqual(F.knowledgeDomains(home), ['error-handling', 'style', 'ui']);
+  assert.deepStrictEqual(F.knowledgeDomains(home), ['data-modeling', 'error-handling', 'performance', 'privacy', 'security', 'style', 'ui', 'web-services']);
   // Not installed, turned off in the project, or no runtime beside the runner: the reason is kept.
   assert.match(F.bcqProvider(root, {}, runtimeStub()).reason, /not installed/);
   assert.match(F.bcqProvider(root, { BCQUALITY_HOME: path.join(home, 'gone') }, null).reason, /does not exist; the runner does not fall back to another BCQuality copy/);
@@ -1276,9 +1281,9 @@ test('6.0.12: the runner consults al-knowledge before the cut and runs the revie
   const home = bcqHome();
   const { run, calls } = await factory(root, withBcq(), { bcquality: () => F.bcqProvider(root, { BCQUALITY_HOME: home }, runtimeStub()) });
   assert.strictEqual(run.outcome, 'finished', run.reason);
-  assert.deepStrictEqual(calls.map((c) => c.role).filter((r, i, a) => a.indexOf(r) === i), ['researcher', 'knowledge', 'cutter', 'implementer', 'integrator', 'standards', 'spec-reviewer', 'validator', 'reporter', 'retro']);
+  assert.deepStrictEqual(calls.map((c) => c.role).filter((r, i, a) => a.indexOf(r) === i), ['researcher', 'knowledge', 'cutter', 'implementer', 'integrator', 'standards', 'article-review', 'spec-reviewer', 'validator', 'reporter', 'retro']);
   // Research is asked for the questions, with BCQuality's own domains.
-  assert.match(calls.find((c) => c.role === 'researcher').prompt, /"## Knowledge questions": up to 3 lines .*<domain> is one of: error-handling, style, ui\./);
+  assert.match(calls.find((c) => c.role === 'researcher').prompt, /"## Knowledge questions": up to 3 lines .*<domain> is one of: data-modeling, error-handling, performance, privacy, security, style, ui, web-services\./);
   // One consultation per question, with the consultant agent, the question verbatim and both routes to the skill.
   const asked = calls.filter((c) => c.role === 'knowledge');
   assert.strictEqual(asked.length, 2);
@@ -1304,7 +1309,11 @@ test('6.0.12: the runner consults al-knowledge before the cut and runs the revie
   assert.deepStrictEqual(run.steps.filter((x) => x.kind === 'role' && x.role === 'standards').map((x) => x.domain).sort(), ['style', 'ui']);
   const file = JSON.parse(fs.readFileSync(path.join(dir, 'demo-bcquality-review.json'), 'utf8'));
   assert.deepStrictEqual(file.selectedArticles,runtimeStub().bcqualitySelection().articles.map(a=>a.path));
-  assert.ok(calls.filter(c=>c.role==='spec-reviewer').every(c=>c.prompt.includes(JSON.stringify(file.selectedArticles))));
+  assert.ok(calls.filter(c=>c.role==='spec-reviewer').every(c=>c.prompt.includes('Verified selection report:')));
+  const proof=JSON.parse(fs.readFileSync(path.join(dir,'demo-article-review.json')));
+  assert.deepStrictEqual(proof.articles.map(a=>a.path),file.selectedArticles);
+  assert.ok(proof.ok && proof.articles.every(a=>a.sha256 && a.evidence));
+  assert.equal(proof.commit,git(root,'rev-parse','HEAD').trim());
   assert.deepStrictEqual([file.provider.executed, file.provider.execution, file.provider.version, file['skills-run']], [true, 'runner-domain-scoped', '1.10.0', ['al-ui-review', 'al-style-review']]);
   assert.deepStrictEqual(file.domains.map((d) => [d.domain, d.articles, d.skill, d.outcome, d.findings]), [['ui', 3, 'al-ui-review', 'completed', 3], ['style', 1, 'al-style-review', 'no-knowledge', 0]]);
   assert.deepStrictEqual(file.counts, { blocker: 0, major: 1, minor: 2, info: 0 });
@@ -1557,7 +1566,7 @@ test('6.0.13: security and privacy review first when they match, and a domain th
   // A crew may set its own order, or none.
   const plain = await F.bcqStep({ project: root, req: 'plain', host, step: 'review', files: 'App/src/One.Page.al', limits: { domains: 2, priority: [] }, bcquality: () => F.bcqProvider(root, { BCQUALITY_HOME: home }, rt) });
   assert.deepStrictEqual(Object.keys(plain.domains), ['ui', 'style']);
-  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'tools', 'factory', 'crew.json'), 'utf8')).bcquality, { questions: 3, domains: 5, priority: ['security', 'privacy'] });
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'tools', 'factory', 'crew.json'), 'utf8')).bcquality, { articleParallel: 3, questions: 3, domains: 5, priority: ['security', 'privacy'] });
 });
 
 test('6.0.13: a lone step finds its host: Copilot CLI sets COPILOT_CLI in its agents\' shell', () => {

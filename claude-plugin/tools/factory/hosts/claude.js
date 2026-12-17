@@ -36,6 +36,10 @@ function create(options = {}) {
   function argsFor(call) {
     const prompt = call.agent && mode === 'delegate' ? delegated(call) : call.prompt;
     const args = ['-p', prompt, '--model', model, '--output-format', 'json', '--permission-mode', 'bypassPermissions'];
+    if (call.role==='article-review') {
+      args[args.indexOf('--permission-mode')+1]='dontAsk';
+      args.push('--tools','','--strict-mcp-config','--no-session-persistence');
+    }
     if (call.agent && mode === 'agent') args.push('--agent', call.agent);
     if (call.budget) args.push('--max-budget-usd', String(Math.max(0.05, +call.budget.toFixed(2))));
     for (const d of pluginDirs) args.push('--plugin-dir', d);

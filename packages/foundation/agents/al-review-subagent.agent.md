@@ -27,7 +27,8 @@ this invocation's provider loading or execution. Validate supplied event signatu
 against actual referenced declarations or current compiler evidence; do not enumerate
 symbols again when the specific evidence already answers the question.
 Whatever the provider covered, fill `review.security` against `al-security.instructions.md`
-and give every article of the BCQuality selection a disposition in
+and give every article of the BCQuality selection a disposition based on its
+complete body, a literal excerpt and concrete AL file and line in
 `review.bcquality.articles`; when Conductor passed no selection, make it as the pipeline says.
 
 Return [the Review-Report JSON](../docs/templates/review-report-contract.md) with

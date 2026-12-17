@@ -54,6 +54,8 @@ Return one fenced JSON block headed `### Review-Report (JSON)`:
   by the requirement", "out of scope" or "future work" are **not** valid reasons: an applicable
   article the code does not follow is a finding. A selected article with no entry makes the
   review `partial`.
+  A title-only decision, missing body quote or unsupported AL line also leaves it partial.
+  The factory merges verified batch entries and records their SHA-256 in `selectionEvidence`.
   `review.bcquality.outcome` is `selection-completed` when every selected article has a
   disposition and the provider's Entry flow was not run, `completed` when the provider
   flow completed, and `not-applicable` when BCQuality is not installed or is disabled. Neither

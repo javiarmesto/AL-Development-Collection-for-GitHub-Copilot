@@ -89,7 +89,9 @@ Always run the five security checks of `review.security` against
 agent-built app audited in October 2026 failed the same points (MCP with writes for
 everything, wide permission sets, unencrypted keys, `var` events that skip a check).
 
-Reading an article is not applying it. Open each article of the *BCQuality selection*
+For a verified ALDC batch report, inspect the attached evidence and let the factory merge
+those rows. Never exempt a domain or infer compliance from a title. Otherwise open each
+article of the *BCQuality selection* in full, cite its body and a concrete AL file and line
 and give it a disposition in `review.bcquality.articles` (`applied`, `not-applicable`
 with reason, or `dismissed` with a technical reason citing `file:line`). The requirement
 not asking for something is never a reason to dismiss an applicable article: report it
@@ -116,7 +118,8 @@ not been measured. So:
    (`al-code-review`) as described above. If it completes, keep its sub-results verbatim
    and set `outcome: "completed"`. If it does not complete, record that in
    `provider.detail` and keep the selection result; it is not a failure.
-A selected article without a disposition is the only BCQuality reason for `partial`.
+An unread selected article, missing disposition, unsupported code reference or invalid
+article quote makes the selection partial. Block closure until the missing evidence is supplied.
 
 When the app extends `Agent Metadata Provider`, also fill `review.agent-sdk` from the
 *Completeness checklist* in `al-agent-toolkit.instructions.md`.

@@ -68,6 +68,8 @@ owner; static scope does not certify compilation or execution.
 Whatever the provider covered, fill `review.security` against `al-security.instructions.md`.
 No Conductor passes you a BCQuality selection: make it yourself as the pipeline says and
 give every selected article a disposition in `review.bcquality.articles`.
+Use the complete text and cite a body excerpt with a concrete AL file and line.
+An unread article or title-only decision leaves the review partial.
 
 Return [the Review-Report JSON](.agents/skills/aldc/references/templates/review-report-contract.md), with
 `skill.id: al-developer-reviewer` and `review.phase: {plan: "direct", number: 0}`.

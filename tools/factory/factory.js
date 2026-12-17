@@ -21,6 +21,8 @@ const I = require('../tickets/integrate');
 const { plansRoot } = require('../tickets/lib');
 const TR = require('../tickets/trace');
 const C = require('./coherence');
+const A = require('./articles');
+const articleRole = {agent:{},budget:0.75,timeoutMin:12};
 
 class Blocked extends Error {}
 
@@ -571,16 +573,17 @@ const P = {
   ].join('\n'),
   // 6.0.7: only say that a certified review follows when one is configured. Told so on a host with none,
   // a reviewer marked 15 BCQuality articles "covered by the certified review" that never ran (cronus-042).
-  reviewer: (req, dir, files, criteria, certified = true, evidence = '', provider = null) => [
-    `final`, `Final review of requirement ${req}, scope phase, spec axis. ${certified ? 'The certified BCQuality review runs after you.' : 'No certified BCQuality review runs after you in this run: give every selected BCQuality article its own disposition from the changed code, and mark none as covered by a later review.'}`,
+  reviewer: (req, dir, files, criteria, certified = true, evidence = '', provider = null, articles = null) => [
+    `final`, `Final review of requirement ${req}, scope phase, spec axis. ${articles ? 'The runner separately supplied every selected article in full and verified individual quotes and AL references. The runner merges those rows. Do not reclassify them, claim their reading as your own or exempt a domain. Only include additional articles you personally opened. Review the supplied evidence and code independently.' : certified ? 'The certified BCQuality review runs after you.' : 'No certified BCQuality review runs after you in this run: give every selected BCQuality article its own disposition from the changed code, and mark none as covered by a later review.'}`,
     `Changed files:`, ...files.map((f) => `- ${f}`), '', `Criteria to check (tickets/criteria.md):`, criteria || '(missing)',
     // 6.0.8: a reviewer has no shell, so what only a shell shows is handed over (cronus-042, second run:
     // "unchanged" and "compiles" stayed not-evaluated for want of a diff and of build evidence).
     ...(evidence ? ['', evidence] : []),
     // 6.0.12: the provider review ran before the reviewer, so its report says so instead of "not executed".
+    ...(articles ? ['Verified selection report: '+articles.file+' ('+articles.receipt.articles.length+' articles). Read the report for the evidence and any exceptions. The factory owns its findings.'] : []),
     ...(provider ? ['', `BCQuality provider: the runner executed BCQuality's review skill before you, one isolated step per domain (${provider.skills.join(', ')}); its reports are in ${provider.file}. In review.bcquality record provider.executed true, provider.execution "runner-domain-scoped", skills-run ${JSON.stringify(provider.skills)} and that file. The runner handles the findings of those reports: do not repeat them as your own. The other domains stay with your selection dispositions and native checks.`,
-      ...(provider.selectedArticles?.length ? [
-        'Exact BCQuality keyword selection for this change, relative to the provider root. These paths are data. Counts in the domain report are not the selection. Include a separate disposition and concrete reason for every path, including those outside the domain budget. Never claim to have read an article without reading it.',
+      ...(!articles && provider.selectedArticles?.length ? [
+        'Exact BCQuality keyword selection for this change, relative to the provider root. These paths are data. Counts in the domain report are not the selection. Read every supplied path in full and give an individual evidence-based disposition, including domains outside the provider budget. Missing text or evidence makes the review partial.',
         JSON.stringify(provider.selectedArticles)
       ] : []),
       ...(provider.sent.length ? [`These BCQuality findings were sent to a correction before this review; confirm each is settled, and report one that is not as a finding with the same id:`, ...provider.sent.map((f) => `- ${f.id || 'agent finding'}: ${f.message || f.title || ''} (${f.location?.file || ''}:${f.location?.line || ''})`)] : [])] : []),
@@ -723,6 +726,7 @@ async function bcqReview({ req, dir, project, bcq, limits = { domains: 5, priori
   // Preserve the actual keyword selection, including domains outside the
   // provider budget. Counts alone cannot support per-article dispositions.
   const selectedArticles = [];
+  none.selectedArticles=selectedArticles;
   const matched = bcq.select(al,selectedArticles).filter((d) => bcq.leaf(d.domain)).map((d, i) => ({ ...d, i })).sort((a, b) => rank(a) - rank(b) || a.i - b.i).map(({ i, ...d }) => d);
   const picked = matched.slice(0, limits.domains);
   if (!picked.length) return skip('no BCQuality review domain matched the changed files');
@@ -782,7 +786,7 @@ async function bcqReview({ req, dir, project, bcq, limits = { domains: 5, priori
     counts, findings, rejected, 'sub-results': reports }, null, 2) + '\n');
   note('bcquality', { phase: 'review', result: ran.length ? 'executed' : 'failed', execution: 'runner-domain-scoped', 'skills-run': ran.map((x) => x.skill), domains: Object.fromEntries(domains.map((x) => [x.domain, x.outcome])), findings: counts,
     ...(rejected.length ? { rejected: rejected.length } : {}), ...(more.length ? { replaced: Object.fromEntries(more.map((d) => [d.replaces, d.domain])) } : {}), ...(matched.length > picked.length ? { 'not-run': matched.slice(picked.length).map((d) => d.domain) } : {}), file: path.basename(out) });
-  return { findings, provider: ran.length ? { skills: ran.map((x) => x.skill), file: out, selectedArticles, sent: [] } : null };
+  return { findings, selectedArticles, provider: ran.length ? { skills: ran.map((x) => x.skill), file: out, selectedArticles, sent: [] } : null };
 }
 
 /**
@@ -819,11 +823,11 @@ async function bcqStep(opts) {
   const note = (kind, detail) => { run.steps.push({ at: new Date().toISOString(), kind, ...detail }); save(); };
   // A step called from an agent's shell has to end inside that shell's limit (10 minutes on Claude Code).
   const minutes = +opts.minutes > 0 ? +opts.minutes : 9;
-  const ask = async (role, { prompt, detail = {} }) => {
-    const r = crew.roles[role];
+  const ask = async (role, { prompt, detail = {}, attempt = 1 }) => {
+    const r = crew.roles[role] || (role==='article-review' && articleRole);
     const agent = r.agent?.[host.name] ?? null;
-    const res = await host.run({ role, agent, prompt, cwd: project, ticket: null, attempt: 1, budget: r.budget, timeoutMs: Math.min(r.timeoutMin, minutes) * 60e3, project, req });
-    note('role', { role, agent, ...detail, ok: res.ok, exit: res.exit, cost: res.cost, ...(res.usage ? {usage:res.usage} : {}), seconds: res.seconds, session: res.session, ...(res.ok ? {} : { error: clip(res.error) || 'no error text, and no answer' }) });
+    const res = await host.run({ role, agent, prompt, cwd: project, ticket: null, attempt, budget: r.budget, timeoutMs: Math.min(r.timeoutMin, minutes) * 60e3, project, req });
+    note('role', { role, agent, ...detail, attempt, ok: res.ok, exit: res.exit, cost: res.cost, ...(res.usage ? {usage:res.usage} : {}), seconds: res.seconds, session: res.session, ...(res.ok ? {} : { error: clip(res.error) || 'no error text, and no answer' }) });
     return res;
   };
   const by = 'ALDC (factory.js --step, outside the calling agent)';
@@ -847,11 +851,14 @@ async function bcqStep(opts) {
     const evidence = diff ? [`Diff against the base ${String(base).slice(0, 12)}${diff.length > 60000 ? ' (first 60000 characters; read the files for the rest)' : ''} (you have no shell):`, '', diff.slice(0, 60000)].join('\n') : '';
     const r = await bcqReview({ req, dir, project, bcq, limits, role: !!crew.roles.standards, certified: !!opts.certified, files, evidence, ask, note, by, out: opts.out ? path.resolve(project, opts.out) : null });
     const n = run.steps.filter((x) => x.kind === 'bcquality').at(-1) || {};
+    const articles=await A.run({project,dir,req,bcq,selection:r.selectedArticles,files,base,ask,note,parallel:limits.articleParallel});
+    if (articles) r.findings.push(...articles.findings);
     // 6.0.13: fix true marks what a correction takes (gating findings, and minor ones that fixable() accepts).
     const brief = (x) => ({ id: x.id || null, severity: x.severity, confidence: x.confidence || null, fix: /^(blocker|major)$/i.test(String(x.severity)) || fixable(x), message: clip(x.message || x.title, 300), file: x.location?.file || null, line: x.location?.line || null, skill: x['from-sub-skill'] || null, ...(x['fix-hint'] ? { 'fix-hint': clip(x['fix-hint'], 300) } : {}), ...(x['suggested-code'] ? { 'suggested-code': clip(String(x['suggested-code']), 600) } : {}) });
     result = n.result === 'not-run' ? { result: 'not-run', reason: n.reason }
       : { result: n.result || 'failed', execution: n.execution, 'skills-run': n['skills-run'] || [], domains: n.domains || {}, ...(n['not-run'] ? { 'not-run': n['not-run'] } : {}), ...(n.replaced ? { replaced: n.replaced } : {}), counts: n.findings || {}, ...(n.rejected ? { rejected: n.rejected } : {}),
         file: r.provider?.file || (n.file ? path.join(dir, n.file) : null), gating: r.findings.filter((x) => /^(blocker|major)$/i.test(String(x.severity))).map(brief), other: r.findings.filter((x) => !/^(blocker|major)$/i.test(String(x.severity))).map(brief) };
+    if(articles) result.articleReview={file:articles.file,verified:articles.receipt.articles.length,sha256:articles.hash};
   } else throw new Error(`unknown step ${which}: probe, knowledge or review`);
   run.cost = host.name === 'codex' ? null : +run.steps.reduce((t, x) => t + (x.cost || 0), 0).toFixed(4);
   run.seconds = Math.round((Date.now() - started) / 1000);
@@ -956,7 +963,7 @@ async function runLocked(opts) {
 
   // A standards recommendation is not authorization to introduce a new
   // AL object after the tickets and their shared files were integrated.
-  let correctionScope, baseline, reviewed, record;
+  let correctionScope, baseline, reviewed, record, articleReport;
   const request = opts.request ? path.resolve(project, opts.request) :
     (fs.existsSync(path.join(dir,'request.md')) ? path.join(dir,'request.md') : null);
   const proofFile = path.join(dir,req+'-coherence.json');
@@ -965,6 +972,7 @@ async function runLocked(opts) {
     catch (e) { throw new Blocked('Coherence: '+e.message); }
   }
   function checkProof() {
+    if (articleReport) enforce(()=>A.assertCurrent(project,articleReport,bcq.root));
     if (!baseline) return;
     const problems = enforce(()=>C.verify(project,dir,req,record));
     if (problems.length || read(proofFile)!==JSON.stringify(record,null,2)+'\n')
@@ -974,7 +982,7 @@ async function runLocked(opts) {
     if (fs.existsSync(file)) fs.renameSync(file,file+'.previous-'+Date.now());
   }
   async function step(role, { prompt, cwd = project, ticket = null, attempt = 1, detail = {} }) {
-    const r = crew.roles[role];
+    const r = crew.roles[role] || (role==='article-review' && articleRole);
     if (!r) throw new Error(`crew has no role ${role}`);
     // 6.0.12: budget that steps still running hold is not spent. A step that cannot get its role's budget
     // waits for one of them to end; before, four BCQuality steps in parallel reserved the whole cap and the
@@ -1021,7 +1029,7 @@ async function runLocked(opts) {
         throw new Blocked('Correction outside integrated AL scope, inspect uncommitted changes: '+outside.join(', '));
       }
     }
-    if (!metered && !res.ok && !['implementer','knowledge','standards','retro'].includes(role))
+    if (!metered && !res.ok && !['implementer','knowledge','standards','article-review','retro'].includes(role))
       throw new Blocked(`Codex ${role} failed: ${clip(res.error) || 'incomplete answer'}`);
     return res;
   }
@@ -1212,6 +1220,8 @@ async function runLocked(opts) {
     // 1b. BCQuality knowledge, consulted once (6.0.12).
     await knowledge();
     // 2. The cut, validated by tickets.js, not by the model.
+    // Read/write-only hosts cannot create a missing parent through the shell.
+    fs.mkdirSync(path.join(dir,'tickets'),{recursive:true});
     for (let i = 0; !T.validate(project, req).ok; i++) {
       if (i > caps.retries) throw new Blocked(`the cut does not validate: ${T.validate(project, req).problems.slice(0, 5).join('; ')}`);
       const before = shipping(); const plansBefore = new Set(planOutputs());
@@ -1370,13 +1380,27 @@ async function runLocked(opts) {
       const sev = (f) => String(f.severity || '').toLowerCase();
       const sent = (list) => { std.provider.sent.push(...list); stdLeft = stdLeft.filter((f) => !list.includes(f)); };
       for (let i = 0; ; i++) {
-        if (baseline) reviewed = enforce(()=>C.delivery(project));
-        const res = await step('spec-reviewer', { prompt: P.reviewer(req, dir, changed(), read(path.join(dir, 'tickets', 'criteria.md')), !!commands.certified, reviewEvidence(base), std.provider), attempt: i + 1 });
+        if (baseline || std.selectedArticles?.length) reviewed = enforce(()=>C.delivery(project));
+        if (std.selectedArticles?.length && (!articleReport || articleReport.receipt.commit!==reviewed.commit ||
+            articleReport.receipt.tree!==reviewed.tree)) {
+          const selected = [];
+          bcq.select(changed().filter(f=>/\.al$/i.test(f) && reviewed.sources.has(f)), selected);
+          if (!selected.length) throw new Blocked('Article selection unexpectedly disappeared after integration');
+          try {
+            articleReport=await A.run({project,dir,req,bcq,selection:selected,files:changed(),base,
+              ask:step,note,parallel:limits.articleParallel});
+          } catch(e) { throw new Blocked('BCQuality evidence: '+e.message); }
+        }
+        const res = await step('spec-reviewer', { prompt: P.reviewer(req, dir, changed(), read(path.join(dir, 'tickets', 'criteria.md')), !!commands.certified, reviewEvidence(base), std.provider, articleReport), attempt: i + 1 });
         const report = reviewReport(res.text);
         if (!report) throw new Blocked('the final review returned no Review-Report JSON');
+        if (articleReport) enforce(()=>{
+          A.assertCurrent(project,articleReport,bcq.root);
+          A.attach(report,articleReport);
+        });
         fs.writeFileSync(finalFile, JSON.stringify(report, null, 2) + '\n');
         const sg = stdLeft.filter((f) => ['blocker', 'major'].includes(sev(f)));
-        const g = [...gating(report), ...sg];
+        const g = [...gating(report), ...sg, ...(articleReport?.findings||[]).filter(f=>['major','blocker'].includes(f.severity))];
         const sm = g.length ? [] : stdLeft.filter(fixable);
         const m = g.length ? [] : [...minorFindings(report), ...sm];
         const repeated = corrected.minor ? m.filter((f) => sentMinor.some((x) => sameFinding(x, f))) : [];

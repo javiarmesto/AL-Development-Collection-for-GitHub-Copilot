@@ -106,6 +106,10 @@ function create(options = {}) {
 
   function argsFor(call, usageFile) {
     const args = ['-p', delegates(call) ? delegated(call) : call.prompt, '--output-format', 'json', '--allow-all', '--no-ask-user', '--no-auto-update'];
+    if (call.role==='article-review') {
+      args.splice(args.indexOf('--allow-all'),1);
+      args.push('--disable-builtin-mcps','--deny-tool=write','--deny-tool=shell');
+    }
     for (const d of deny) args.push(`--deny-tool=${d}`);
     if (model) args.push('--model', model);
     if (call.agent && !delegates(call)) args.push('--agent', call.agent);

@@ -158,6 +158,8 @@ function compare(project,dir,req,points,source,delivery,matrix) {
   const result = evaluate({points,request:text(source),rows:matrix.rows,review:body.review,
     validation:JSON.parse(text(path.join(dir,req+'-validation.json'))),sources:delivery.sources});
   const before = result.problems.length;
+  try { require('./articles').checkBinding(project,dir,req,body.review,delivery); }
+  catch(e) { result.problems.push(e.message); }
   const findings = [...list(body.findings),...list(body.review?.findings)];
   if ((body.outcome && body.outcome!=='completed') || findings.some(f=>/^(major|blocker)$/i.test(f?.severity)))
     result.problems.push('Unresolved or incomplete independent review');

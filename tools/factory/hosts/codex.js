@@ -4,7 +4,7 @@
 const fs = require('node:fs'), path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 const writable = new Set(['cutter','implementer','integrator','reporter','retro']);
-const roles = new Set([...writable,'researcher','knowledge','standards','spec-reviewer','validator']);
+const roles = new Set([...writable,'researcher','knowledge','standards','article-review','spec-reviewer','validator']);
 function launch(bin) {
   if (/\.[cm]?js$/i.test(bin)) return [process.execPath,bin];
   if (process.platform !== 'win32' || /\.exe$/i.test(bin)) return [bin];
@@ -148,7 +148,7 @@ function create(options = {}) {
       read('docs/codex-runtime.md'),bindReading(contract).replaceAll('${CLAUDE_PLUGIN_ROOT}',root),
       ...(rules ? ['<!-- aldc-rules -->',rules] : []),
       ...(rules ? ['Existing AL files keep their local indentation and line endings, including four spaces when used by adjacent declarations.'] : []),
-      '--- Assigned step ---',limited ? bindReading(prompt) : prompt,
+      '--- Assigned step ---',limited && role!=='article-review' ? bindReading(prompt) : prompt,
       ...(limited ? [readScope] : []),
       ...(role === 'spec-reviewer' ? [
         'List exact criterion IDs in review.criteria.met, unmet and not-evaluated. Supply evidence for each reviewed criterion in review.coverage.'

@@ -126,6 +126,18 @@ function finalReportProblems(cwd, reportText, { requireReview = false, planDir =
     const req = path.basename(planDir);
     const spec = path.join(planDir,req+'.spec.md');
     const evidence = path.join(planDir,req+'-coherence.json');
+    const selected = path.join(planDir,req+'-article-review.json');
+    const provider = runtime.readState(path.join(planDir,req+'-bcquality-review.json'));
+    if (fs.existsSync(selected) || provider?.selectedArticles?.length) {
+      try {
+        const report=JSON.parse(fs.readFileSync(path.join(planDir,req+'-review-final.json'),'utf8'));
+        const articles=require('../tools/factory/articles');
+        const root=runtime.bcqualityRoot();
+        if (!root) throw Error('BCQuality installation unavailable for article verification');
+        const receipt=articles.verify(cwd,selected,root);
+        articles.checkBinding(cwd,planDir,req,(report['Review-Report']||report).review,receipt);
+      } catch(e) { problems.push('Article evidence: '+e.message); }
+    }
     if (fs.existsSync(evidence) || fs.existsSync(path.join(planDir,'request.md')) ||
         (fs.existsSync(spec) && /^\s*\|\s*REQ-\d+\s*\|/im.test(fs.readFileSync(spec,'utf8')))) {
       try {

@@ -54,7 +54,10 @@ Return one fenced JSON block headed `### Review-Report (JSON)`:
   or `dismissed` (it applies and the code does not follow it, with a technical reason citing
   `file:line`). "Not requested by the requirement", "out of scope" or "future work" are **not**
   valid reasons: an applicable article the code does not follow is a finding. A selected
-  article with no entry makes the review `partial`.
+  article with no entry makes the review `partial`. An unread article, title-only judgment or unverified
+  reference also makes it partial. The factory supplies complete texts in batches and merges the checked
+  entries (including sha256, quote and a code reference) with selectionEvidence. When supplied with that
+  report, inspect it and return only additional articles that you read in full.
   `review.bcquality.outcome` is `selection-completed` when every selected article has a
   disposition and the provider's Entry flow was not run, `completed` when the provider
   flow completed, and `not-applicable` when BCQuality is not installed. Neither of the

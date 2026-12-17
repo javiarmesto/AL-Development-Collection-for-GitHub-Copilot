@@ -1,6 +1,8 @@
 # Getting Started with ALDC
 
-Start with [installation by surface](start.md) ([castellano](start-es.md)) to choose VS Code, Copilot CLI, Claude Code or Codex. Published and candidate channels have different capabilities.
+[Install ALDC](start.md) · [Español](start-es.md)
+
+For Claude Code, GitHub Copilot CLI or Codex CLI, follow the [6.1.0 factory setup](preview-6-1.md). This guide covers the stable 5.3.0 toolkit for Copilot Chat in VS Code.
 
 Welcome to the **AL Development Collection**.
 This guide helps you start developing Business Central extensions

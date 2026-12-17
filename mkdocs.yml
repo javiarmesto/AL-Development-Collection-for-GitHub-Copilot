@@ -202,6 +202,7 @@ nav:
     - Por qué la fábrica: learn/why-the-factory-es.md
     - Inicio rápido de Copilot Chat: quick-start-es.md
     - Diagnóstico: doctor-es.md
+    - Historial de cambios: CHANGELOG-es.md
 
 # Product documentation only.
 exclude_docs: |

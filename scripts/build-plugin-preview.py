@@ -82,7 +82,7 @@ def build(output):
     # The repository catalog also serves a standalone legacy package outside this ZIP.
     copilot["plugins"] = [core]
     files[".github/plugin/marketplace.json"] = (json.dumps(copilot, indent=2, ensure_ascii=False) + "\n").encode()
-    for rel in [".claude-plugin/marketplace.json", "LICENSE", "CHANGELOG.md", "docs/preview-6-1.md",
+    for rel in [".claude-plugin/marketplace.json", "LICENSE", "CHANGELOG.md", "CHANGELOG-es.md", "docs/preview-6-1.md",
                 "docs/preview-6-1-es.md", "docs/codex-6-es.md", "docs/cronus-042-regenerado-es.md",
                 "docs/control-previo-especificacion-es.md", "docs/control-coherencia-es.md",
                 "docs/codex-6.md", "docs/two-hosts.md", "docs/migrate-from-5.3.md", "docs/cronus-042-regenerado.md",

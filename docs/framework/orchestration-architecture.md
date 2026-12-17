@@ -1,5 +1,7 @@
 # 🎭 Arquitectura de Orquestación Multi-Agente
 
+[English](../agents/al-conductor.agent.md) · **Español**
+
 > Guía completa para entender y configurar el sistema de orquestación de agentes en VS Code con GitHub Copilot.
 
 ## Índice

@@ -69,8 +69,7 @@ Un flujo de trabajo se ejecuta con las herramientas del agente que lo invoca. Gr
 LSP, profiling y las operaciones de snapshot siguen siendo opcionales y
 dependen de las herramientas disponibles en el host. BC28 sigue siendo el
 perfil por defecto. Consulta los [comandos de flujo de trabajo (EN)](prompts/index.md), el
-[changelog (EN)](CHANGELOG.md) con las notas completas de cada versión, incluido lo
-que no se verificó en un host, y la
+[historial de cambios](CHANGELOG-es.md) con las notas disponibles en español y la
 [guía de herramientas nativas (EN)](framework/native-al-tools.md).
 
 ## Del diseño a una implementación revisable { #que-es .section-title }
@@ -155,9 +154,9 @@ Todo lo de ALDC está aquí. Elige tu camino.
     <span class="resource-arrow">→</span>
   </a>
 
-  <a class="resource-card" href="../CHANGELOG/">
+  <a class="resource-card" href="../CHANGELOG-es/">
     <span class="resource-kicker">Historial</span>
-    <h3>Historial de cambios (EN)</h3>
+    <h3>Historial de cambios</h3>
     <p>Versiones y correcciones de la colección.</p>
     <span class="resource-arrow">→</span>
   </a>

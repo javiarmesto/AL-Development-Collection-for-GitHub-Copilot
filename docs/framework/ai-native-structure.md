@@ -263,6 +263,6 @@ With all primitives in place, you now have a complete foundation for systematic 
 
 **Want to understand the theory better?** Return to [Core Concepts](./ai-native-concepts.md) for deeper theoretical understanding.
 
-**Ready to jump ahead?** After the Collection Guide, review the [Orchestration Architecture](./orchestration-architecture.md) and the [Complete Development Flow](../workflows/complete-development-flow.md) for execution strategies and team-friendly implementation patterns.
+**Ready to jump ahead?** After the Collection Guide, review the [orchestration cycle](../agents/al-conductor.agent.md#orchestration-cycle) and the [Complete Development Flow](../workflows/complete-development-flow.md) for execution strategies and team-friendly implementation patterns.
 
 *You now have complete Agent Primitives and your first Agentic Workflow. The next step is understanding the infrastructure that makes these primitives executable, shareable, and production-ready.*

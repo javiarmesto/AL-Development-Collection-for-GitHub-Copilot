@@ -69,10 +69,14 @@ node $factory $req --project "$app" --host codex --step review --base $base
 **Ejecución autónoma opcional.** Usa el checkout principal limpio de una aplicación de prueba, una especificación ya aprobada y autorización para llamadas a modelo y commits locales. Esta orden cambia a la rama `aldc/<req>`, crea worktrees temporales y puede consumir saldo. La fábrica rechaza límites numéricos en dólares en Codex. `unmetered` acepta explícitamente que el coste monetario es desconocido. Hay límites de tiempo y reintentos, y se registran los tokens comunicados por la CLI. El tiempo limita las llamadas a roles, sin garantizar un plazo estricto para todos los comandos externos. El proceso no publica ni fusiona con la rama base.
 
 ```powershell
-node $factory $req --project "$app" --host codex --budget unmetered --hours 1 --parallel 2
+node $factory $req --project "$app" --host codex --budget unmetered --hours 1 --parallel 2 --request "$app/.claude/plans/$req/request.md"
 ```
 
 El adaptador usa `codex exec` efímero por rol, instrucciones por entrada estándar y salida JSONL. Envía las reglas AL a los roles de código. Usa `read-only` para investigación y evaluación y `workspace-write` para los roles que generan archivos. En este piloto la revisión certificada completa está desactivada en Codex. La revisión por dominio se registra con su alcance real.
+
+## Coherencia del encargo
+
+[El control compartido de coherencia](control-coherencia.md) compara el documento original, las filas REQ de la especificación aprobada, los criterios de aceptación y el código integrado en los tres anfitriones. Si el encargo está fuera del plan, indica su ruta real en `--request`. Un bloqueo conserva el motivo en `blocked.md` y la comparación, si llegó a ejecutarse, en `<req>-coherence.json`.
 
 ## Prueba con modelos reales
 

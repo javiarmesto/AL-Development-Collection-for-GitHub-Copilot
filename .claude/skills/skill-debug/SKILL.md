@@ -3,6 +3,8 @@ name: skill-debug
 description: AL debugging and diagnostics for Business Central. Use when performing snapshot debugging, CPU profiling, analyzing telemetry, or troubleshooting runtime issues.
 ---
 
+**Codex only.** Read [Codex bindings](${CLAUDE_PROJECT_DIR}/claude-plugin/docs/codex-runtime.md) first for paths, delegation, checks and host selection.
+
 # Skill: AL Debugging & Diagnostics
 
 ## Purpose

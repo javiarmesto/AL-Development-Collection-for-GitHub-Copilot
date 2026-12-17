@@ -3,6 +3,8 @@ name: skill-performance
 description: AL performance optimization patterns for Business Central. Use when optimizing queries with SetLoadFields, working with FlowFields and CalcFields, profiling codeunits, or resolving performance issues.
 ---
 
+**Codex only.** Read [Codex bindings](${CLAUDE_PROJECT_DIR}/claude-plugin/docs/codex-runtime.md) first for paths, delegation, checks and host selection.
+
 # Skill: AL Performance Optimization
 
 ## Purpose

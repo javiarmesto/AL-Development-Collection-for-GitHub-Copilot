@@ -1,4 +1,4 @@
-# ALDC on Codex (preview)
+# ALDC 6.1.0 on Codex (Public Preview)
 
 When running in Codex, follow the shared ALDC domain contracts with these host bindings.
 Use the installed skill directory to locate the plugin root, two levels above SKILL.md.

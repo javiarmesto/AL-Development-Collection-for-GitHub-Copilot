@@ -93,6 +93,13 @@ test('tampered plugin fails before creating project files; CRLF locked checkout 
  write(pluginRoot,p,'tampered');assert.throws(()=>initialize({project,pluginRoot,apply:true}),/integrity/);assert.equal(fs.existsSync(project),false);
 });
 test('Claude session hook is silent outside AL and read-only in an AL project',t=>{
+ // Simulate the invoking client even when a developer runs npm test inside Codex.
+ const previous = process.env.CLAUDECODE;
+ process.env.CLAUDECODE = '1';
+ t.after(() => {
+   if (previous === undefined) delete process.env.CLAUDECODE;
+   else process.env.CLAUDECODE = previous;
+ });
  const r=temp(t),{context}=require('../claude-plugin/hooks/session-context');assert.equal(context({cwd:r}),null);assert.equal(context({}),null);
  write(r,'.github/plans/note.md','unrelated plan');assert.equal(context({cwd:r}),null);
  write(r,'App/app.json','{"expo":{}}');assert.equal(context({cwd:r}),null);

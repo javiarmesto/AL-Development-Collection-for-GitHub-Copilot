@@ -2,8 +2,17 @@
 
 > **Collection (5.x): maintenance only since 2026-12-12.** The collection for VS Code Copilot Chat
 > is frozen at 5.3.0 and gets security and bug fixes only (5.3.x). New work goes into the `aldc`
-> plugin for Claude Code and GitHub Copilot CLI (entries headed "Claude Code plugin 6.0.x").
-> See [Collection 5.3.0: maintenance only](README.md#collection-530-maintenance-only).
+> plugin for Claude Code, GitHub Copilot CLI and Codex CLI.
+> See [Collection 5.3.0: maintenance only](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/README.md#collection-530-maintenance-only).
+
+## [ALDC plugin 6.1.0 Public Preview] - 2026-12-17
+
+- Run the same factory through Claude Code, GitHub Copilot CLI or Codex CLI. Resume a reviewed plan from the same checkout after stopping the previous runner.
+- Compare the original request with linked acceptance criteria before approval. Recheck approved inputs and implementation evidence at delivery.
+- Check BCQuality article citations against supplied full texts and changed AL lines. Share repeated paths in large reviews without dropping evidence.
+- Keep the 5.3.0 toolkit and the VS Code 5.4.x migration path separate. Select the shared aldc catalog entry on all three clients.
+
+[Install the preview](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/docs/preview-6-1.md) · [Evaluation and known limits](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/docs/cronus-042-regenerado.md). Runtime tests in Business Central and certified review remain pending.
 
 ## [Docs: Learn ALDC 6.0] - 2026-12-14
 
@@ -44,7 +53,7 @@ A rehearsal on Copilot CLI 1.0.125 (Windows, ALDC 6.0.11, BCQuality 1.11.0) show
 ### Added
 - **Knowledge index in plugin mode.** `tools/bcquality/index-state.js status` no longer says `unobserved` in plugin mode: it reports the root and its source, the index a step would use (`--index-path`, `ALDC_BCQ_INDEX_PATH`, or the root's `knowledge-index.json`), whether it is valid and fresh for that root and the layers (checked in Node the way BCQuality checks it, and against the disk), whether this machine can generate one, and the fallback. A fresh index is `reusable`, not `prebuilt`. `build` runs BCQuality's generator with `-IndexPath` and `-EnabledLayers`, refuses a path inside the project, validates the output, keeps the old index when it fails, and writes the run's evidence to `<index>.aldc-evidence.json`; only that run is `generated`. The runner checks the index before its BCQuality steps, builds it only when `ALDC_BCQ_INDEX_PATH` names a runner-owned file, and records its preparation in `provider.index`; the steps, with no shell, record `not-attempted` and use path-based discovery.
 - **Role activation, full reading and delegation** (runtime doc, and every role skill): activating a role does not launch its subagent; the contract is read to the end, with the remaining ranges read when a read stops early and any gap declared; a second opinion runs only on request, is logged in `decisions.md` and stays apart from the original report; a delegation names what the specialist opens itself and what it receives as evidence. `/aldc:review` and `/aldc:audit` pass the diff and name their fallback when the host has no subagents.
-- Docs: [One BCQuality copy per session](docs/bcquality.md#one-bcquality-copy-per-session-6016), with a launcher that gives `--plugin-dir` and `BCQUALITY_HOME` the same folder and restores the variable on exit, and [Knowledge index in plugin mode](docs/bcquality.md#knowledge-index-in-plugin-mode-6016).
+- Docs: [One BCQuality copy per session](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/docs/bcquality.md#one-bcquality-copy-per-session-6016), with a launcher that gives `--plugin-dir` and `BCQUALITY_HOME` the same folder and restores the variable on exit, and [Knowledge index in plugin mode](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/docs/bcquality.md#knowledge-index-in-plugin-mode-6016).
 
 ### What changes for you
 - If you load BCQuality with `--plugin-dir`, set `BCQUALITY_HOME` to the same folder. A launcher that clears `BCQUALITY_HOME` while it passes `--plugin-dir` leaves Copilot CLI with no candidates (it no longer borrows Claude Code's copy).
@@ -67,8 +76,8 @@ The collection for VS Code Copilot Chat is frozen at 5.3.0, and this release hel
 
 ### Added
 - **The initializer warns when `plans.root` is not the plugin's.** `/aldc:al-initialize` (`scripts/init.js`) reads the project's `aldc.yaml` and, when `plans.root` is not `.claude/plans`, says so and how to fix it: move the requirement folders, then set `plans.root` and `audits.root`. It changes nothing by itself.
-- **Migration guide:** [Move a project from 5.3.0 to the plugin](docs/migrate-from-5.3.md), with the mapping of commands and agents, the steps, what to do with requirements in progress, and how to undo.
-- **The collection's maintenance policy** in the README: [Collection 5.3.0: maintenance only](README.md#collection-530-maintenance-only).
+- **Migration guide:** [Move a project from 5.3.0 to the plugin](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/docs/migrate-from-5.3.md), with the mapping of commands and agents, the steps, what to do with requirements in progress, and how to undo.
+- **The collection's maintenance policy** in the README: [Collection 5.3.0: maintenance only](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/README.md#collection-530-maintenance-only).
 
 ### What changes for you
 - In a project that used 5.3.0, run `/aldc:al-initialize` and follow the guide.
@@ -80,7 +89,7 @@ The collection for VS Code Copilot Chat is frozen at 5.3.0, and this release hel
 
 ### En castellano
 
-La colección para VS Code Copilot Chat queda congelada en la 5.3.0 y esta versión ayuda a pasar un proyecto al plugin. Un proyecto 5.3.0 conserva su `aldc.yaml` con `plans.root: ".github/plans"`: las herramientas del plugin leen esa ruta y sus agentes escriben en `.claude/plans`, así que no se encontrarían. Ahora `/aldc:al-initialize` lo avisa y dice cómo arreglarlo, sin cambiar nada por su cuenta. Nueva guía: [Move a project from 5.3.0 to the plugin](docs/migrate-from-5.3.md). `aldc` y `aldc-extras` pasan a la 6.0.15.
+La colección para VS Code Copilot Chat queda congelada en la 5.3.0 y esta versión ayuda a pasar un proyecto al plugin. Un proyecto 5.3.0 conserva su `aldc.yaml` con `plans.root: ".github/plans"`: las herramientas del plugin leen esa ruta y sus agentes escriben en `.claude/plans`, así que no se encontrarían. Ahora `/aldc:al-initialize` lo avisa y dice cómo arreglarlo, sin cambiar nada por su cuenta. Nueva guía: [Move a project from 5.3.0 to the plugin](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/docs/migrate-from-5.3.md). `aldc` y `aldc-extras` pasan a la 6.0.15.
 
 ## [Claude Code plugin 6.0.14] - 2026-12-12
 
@@ -99,7 +108,7 @@ Stray whitespace is removed by code, the review by domain follows the changed fi
 - Nothing to configure. `crew.json` gains `"whitespace": "fix"`.
 - After the update, run `/aldc:al-initialize` once in each project. If it lists files, read its advice before you apply.
 - Update on Claude Code: `claude plugin marketplace update aldc-marketplace`, then `claude plugin update aldc@aldc-marketplace`. On Copilot CLI: `copilot plugin update aldc`. Then open a new session.
-- If you use both hosts in one repository, read [Using both hosts in one repository](docs/two-hosts.md).
+- If you use both hosts in one repository, read [Using both hosts in one repository](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/docs/two-hosts.md).
 
 ### Measured
 - **Windows, Copilot CLI, GitHub's models, plugin 6.0.13, BCQuality 1.11.0, a new project** (the reason for this release): finished, 44 steps, 880 seconds, 3.61 USD. The review by domain completed security, privacy, ui, performance and style. `style` found two minor findings at medium confidence, both runs of spaces in edited lines, each with a location and a fix hint; 6.0.13's rule sent both to the correction, and the second review approved. Knowledge: three questions, one answer kept. Validation partial: no test runner was configured.
@@ -121,7 +130,7 @@ Los espacios de más se quitan por código, la revisión por dominio sigue los t
 - **La revisión por dominio sigue los tipos de fichero**: tras seguridad y privacidad van los dominios que marcan los ficheros cambiados (una tabla → `data-modeling`, un permission set → `security`, un informe → `reporting`).
 
 **Qué cambia para ti**
-- Nada que configurar. Tras actualizar, ejecuta `/aldc:al-initialize` una vez en cada proyecto y lee sus avisos. Si usas los dos anfitriones en un repositorio, lee [Using both hosts in one repository](docs/two-hosts.md).
+- Nada que configurar. Tras actualizar, ejecuta `/aldc:al-initialize` una vez en cada proyecto y lee sus avisos. Si usas los dos anfitriones en un repositorio, lee [Using both hosts in one repository](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/docs/two-hosts.md).
 
 **Medido**
 - La ejecución en Windows descrita arriba, y sin conexión qué ficheros de instrucciones carga cada anfitrión. `npm test` pasa con las pruebas nuevas.
@@ -144,7 +153,7 @@ BCQuality's findings reach the correction, security and privacy are reviewed, an
 - Nothing to configure. `crew.json` now reads `"bcquality": { "questions": 3, "domains": 5, "priority": ["security", "privacy"] }`; `"priority": []` keeps the plain order by articles, a lower `"domains"` saves cost (about 0.4 USD per domain).
 - Update on Claude Code: `claude plugin marketplace update aldc-marketplace`, then `claude plugin update aldc@aldc-marketplace`, and open a new session.
 - Update on Copilot CLI: `copilot plugin update aldc` (or install again from `javiarmesto/ALDC-AL-Development-Collection:claude-plugin`), and open a new session.
-- The guide is in [BCQuality by phase](docs/bcquality.md#bcquality-by-phase): which phase calls which skill, in the factory and in the interactive roles, and what happens to each finding.
+- The guide is in [BCQuality by phase](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/docs/bcquality.md#bcquality-by-phase): which phase calls which skill, in the factory and in the interactive roles, and what happens to each finding.
 
 ### Measured
 - **Windows, Copilot CLI, GitHub's models, plugin 6.0.12, BCQuality 1.11.0, a new project** (the reason for this release): finished, 43 steps, 1167 seconds, 3.52 USD. Three `al-knowledge` consultations of 50 to 60 seconds (two kept, five and one references; one `no-knowledge`). Review by domain: `ui`, `performance` and `style` completed, `web-services` not applicable; `al-style-review` left two minor findings at medium confidence, each with a location and a `fix-hint`, which were reported and not corrected; security and privacy were left out by the limit. Final review `APPROVED_WITH_RECOMMENDATIONS`. With 6.0.13's rule both findings are marked `fix: true` (checked against that run's report).
@@ -169,7 +178,7 @@ Los hallazgos de BCQuality llegan a la corrección, seguridad y privacidad se re
 **Qué cambia para ti**
 - No hay nada que configurar. `crew.json` pasa a `"domains": 5, "priority": ["security", "privacy"]`; `"priority": []` mantiene el orden por artículos y un `"domains"` menor ahorra coste (unos 0,4 USD por dominio).
 - Para actualizar en Claude Code: `claude plugin marketplace update aldc-marketplace` y `claude plugin update aldc@aldc-marketplace`. En Copilot CLI: `copilot plugin update aldc`. Después, una sesión nueva.
-- La guía está en [BCQuality by phase](docs/bcquality.md#bcquality-by-phase).
+- La guía está en [BCQuality by phase](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/docs/bcquality.md#bcquality-by-phase).
 
 **Medido**
 - En Windows con la 6.0.12 y los modelos de GitHub, la ejecución completa descrita arriba: los dos hallazgos que quedaron sin corregir quedan marcados `fix: true` con la regla de la 6.0.13 (comprobado sobre su informe).

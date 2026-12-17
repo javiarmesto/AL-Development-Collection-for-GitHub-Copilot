@@ -106,7 +106,7 @@ Instructions are **Markdown Prompt Engineering** (Layer 1) files that customize 
 
 **Agentic Workflows** are complete execution processes for specific AL development tasks. They ship as skills that run only when invoked as a slash command (`/al-[task]`). VS Code Copilot sessions do not load `.prompt.md` files, so ALDC no longer ships them.
 
-📖 **See [skills/index.md](./skills/index.md) for the existing workflows.**
+📖 **See [skills/index.md](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/skills/index.md) for the existing workflows.**
 
 1. **Create a folder** `skills/al-[task]/` with a `SKILL.md` file
 2. **Name rules**: lowercase letters, digits and hyphens only (no dots); `name` must match the folder

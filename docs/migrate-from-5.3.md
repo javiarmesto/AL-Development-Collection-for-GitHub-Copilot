@@ -1,10 +1,10 @@
 # Move a project from the 5.3.0 collection to the aldc plugin
 
 The collection for VS Code Copilot Chat is frozen at 5.3.0 (security and bug fixes only).
-New work goes into the `aldc` plugin, which runs on Claude Code and on GitHub Copilot CLI.
+The [shared factory](preview-6-1.md) runs on Claude Code, GitHub Copilot CLI and Codex CLI. For a Copilot Chat project, migrate to the **aldc** plugin on Copilot CLI.
 This guide moves one AL project from the collection to the plugin without losing its
 requirements, specs or memory. If you only want to read plugin plans, open **ALDC Visor** in VS Code extension
-5.4.0. You can skip the migration.
+[5.4.0 or 5.4.1](https://marketplace.visualstudio.com/items?itemName=JavierArmestoGonzalez.al-development-collection). Both retain toolkit 5.3.0. You can skip the migration.
 
 ## What changes
 
@@ -34,7 +34,7 @@ The plan files keep their names: `<req>.architecture.md`, `<req>.spec.md`,
 | `@AL Pre-Sales & Project Estimation Specialist` | the `aldc-extras` plugin |
 | BC Agent Builder (`/al-agent-create`, `/al-agent-task`, `/al-agent-instructions`, `/al-agent-test`) | the `aldc-extras` plugin |
 
-## Move with VS Code extension 5.4.0
+## Move with VS Code extension 5.4.x
 
 Use this route **or** the manual steps below. Updating the extension alone keeps toolkit 5.3.0 in place.
 

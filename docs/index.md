@@ -7,9 +7,9 @@ hide:
 # ALDC
 
 <div class="hero">
-<a class="hero-banner" href="#whats-new">
+<a class="hero-banner" href="preview-6-1/">
   <span class="hero-banner__badge">NEW</span>
-  <span class="hero-banner__text">VS Code extension 5.4.x · Follow plugin tickets in Visor</span>
+  <span class="hero-banner__text">ALDC 6.1.0 Public Preview · Three clients, one factory</span>
   <span class="hero-banner__arrow">→</span>
 </a>
 <div class="hero-eyebrow">ALDC · AL Agentic Engineering System · Business Central · <a href="index-es/">Español</a></div>
@@ -21,7 +21,7 @@ hide:
   <a class="md-button" href="#whats-new">Explore what is new</a>
   <a class="md-button" href="https://github.com/javiarmesto/ALDC-AL-Development-Collection">GitHub</a>
 </div>
-<p class="hero-subnote">VS Code extension 5.4.x reads plans from both editions. The Copilot Chat toolkit stays at 5.3.0 and receives security and bug fixes. The aldc plugin for Claude Code and GitHub Copilot CLI is at 6.0.16. See <a href="https://github.com/javiarmesto/ALDC-AL-Development-Collection#readme">versions by channel</a>.</p>
+<p class="hero-subnote">Claude Code, Copilot CLI and Codex CLI share the 6.1.0 factory. VS Code extension 5.4.x lets Copilot Chat users follow tickets and preview a move to Copilot CLI. The toolkit stays at 5.3.0.</p>
 <div class="hero-pills">
   <span class="pill">Architect → Spec → Conductor</span>
   <span class="pill pill--accent">Copilot Chat · CLI · Claude Code · Codex</span>
@@ -92,9 +92,9 @@ BCQuality is optional and installed separately. Choose plugin or external-worksp
 <p class="section-lead">Choose where you work. Get the installation steps, checks and a first request for that surface.</p>
 <div class="aldc-install-grid">
 <a class="aldc-install-card" href="start/?surface=vscode"><span class="resource-kicker">Published extension</span><h3>GitHub Copilot</h3><p>VS Code</p><span class="resource-arrow">→</span></a>
-<a class="aldc-install-card" href="start/?surface=copilot-cli"><span class="resource-kicker">From source</span><h3>GitHub Copilot</h3><p>CLI</p><span class="resource-arrow">→</span></a>
-<a class="aldc-install-card" href="start/?surface=claude"><span class="resource-kicker">Marketplace · 6.0.16</span><h3>Claude Code</h3><p>Plugin</p><span class="resource-arrow">→</span></a>
-<a class="aldc-install-card" href="start/?surface=codex"><span class="resource-kicker">From source</span><h3>Codex</h3><p>Project setup</p><span class="resource-arrow">→</span></a>
+<a class="aldc-install-card" href="start/?surface=copilot-cli"><span class="resource-kicker">Public Preview · 6.1.0</span><h3>GitHub Copilot</h3><p>CLI · Plugin</p><span class="resource-arrow">→</span></a>
+<a class="aldc-install-card" href="start/?surface=claude"><span class="resource-kicker">Public Preview · 6.1.0</span><h3>Claude Code</h3><p>Plugin</p><span class="resource-arrow">→</span></a>
+<a class="aldc-install-card" href="start/?surface=codex"><span class="resource-kicker">Public Preview · 6.1.0</span><h3>Codex</h3><p>Plugin</p><span class="resource-arrow">→</span></a>
 </div>
 <p class="hero-subnote">The VSIX updates the VS Code extension. Each project toolkit and each terminal plugin has its own update step.</p>
 

@@ -3,6 +3,8 @@ name: skill-copilot
 description: AL Copilot capability development for Business Central. Use when implementing PromptDialog pages, AI generation features, or integrating with the Copilot toolkit.
 ---
 
+**Codex only.** Read [Codex bindings](${CLAUDE_PROJECT_DIR}/claude-plugin/docs/codex-runtime.md) first for paths, delegation, checks and host selection.
+
 # Skill: AL Copilot Development (Full Lifecycle)
 
 ## Purpose

@@ -1,14 +1,11 @@
-# ALDC for GitHub Copilot CLI
+# Standalone aldc-cli 5.3.0 for GitHub Copilot CLI
 
 This is the terminal CLI distribution, independent of Copilot Chat, Claude Code,
 Codex and the VSIX. Sources are `scripts/sync-copilot-cli.js`,
 `scripts/copilot-cli-adapter.js` and `scripts/copilot-cli-bootstrap.js`.
 `copilot-cli-plugin/` is generated. Never patch its files directly.
 
-> The Claude Code edition (`claude-plugin/`) also runs on Copilot CLI, with the unattended
-> factory, tickets and BCQuality by phase. Install and run it as described in
-> [On GitHub Copilot CLI](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/claude-plugin/README.md#on-github-copilot-cli-preview);
-> this page covers the `aldc-cli` distribution only.
+> For the shared factory, install [aldc 6.1.0 Public Preview](preview-6-1.md) and keep `aldc-cli` disabled. This page documents the separate 5.3.0 distribution.
 
 ## Architecture and format decision
 
@@ -43,7 +40,7 @@ Reviewers keep read-only grants; Spec does not gain execution or delegation.
 AL compilation can use the explicitly granted official AL MCP operations or a
 verified project command; tests require a real test runner. Native AL LSP is
 configured separately, and its availability inside restricted agents must be
-verified. See [AL tooling](copilot-cli-al-tooling.md) for setup, role grants,
+verified. See [AL tooling](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/copilot-cli-plugin/docs/copilot-cli-al-tooling.md) for setup, role grants,
 optional Triage captures and Dredd's separate report-persistence step.
 `${PLUGIN_ROOT}` in a Markdown contract denotes the installed package root;
 resolve it from the host source path, not the consumer's current directory.

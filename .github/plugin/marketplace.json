@@ -5,14 +5,14 @@
     "url": "https://github.com/javiarmesto"
   },
   "metadata": {
-    "description": "ALDC \u2014 AI-Native AL Development Collection for Microsoft Dynamics 365 Business Central. Agents, skills, workflows, and coding standards for extension-only development."
+    "description": "ALDC — AI-Native AL Development Collection for Microsoft Dynamics 365 Business Central. Agents, skills, workflows, and coding standards for extension-only development."
   },
   "plugins": [
     {
       "name": "aldc",
-      "source": ".",
-      "description": "AL agents (incl. on-demand triage + dredd audit) + TDD subagents, skills, and workflows for BC extension development with TDD, BCQuality-cited review, event-driven architecture, and HITL gates.",
-      "version": "5.3.0"
+      "source": "./claude-plugin",
+      "description": "ALDC 6.1 Public Preview. Multi-agent AL development for Business Central with Claude Code, GitHub Copilot CLI and Codex. Review requirements, implement tickets in parallel and check delivery evidence.",
+      "version": "6.1.0"
     },
     {
       "name": "aldc-cli",

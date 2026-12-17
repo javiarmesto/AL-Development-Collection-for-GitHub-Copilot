@@ -17,6 +17,9 @@ function check(value, message) { assert.ok(value, message); checks++; }
 const generated = expected();
 const manifest = JSON.parse(generated.get('copilot-cli-plugin/plugin.json'));
 const catalog = JSON.parse(read('.github/plugin/marketplace.json'));
+const shared = catalog.plugins.find(p => p.name === 'aldc');
+const core = JSON.parse(read('claude-plugin/.claude-plugin/plugin.json'));
+check(shared?.source === './claude-plugin' && shared.version === core.version, 'Copilot CLI installs the shared factory at its declared version');
 check(catalog.plugins.find(p => p.name === manifest.name)?.source === './copilot-cli-plugin', 'CLI catalog resolves dedicated distribution');
 for (const component of ['agents', 'skills', 'commands']) {
   check([...generated.keys()].some(p => p.startsWith('copilot-cli-plugin/' + manifest[component])), `Manifest ${component} resolves`);

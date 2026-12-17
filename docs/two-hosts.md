@@ -1,10 +1,12 @@
-# Using both hosts in one repository
+# Using three hosts in one repository
 
-The `aldc` plugin (6.0.16) runs on **Claude Code** and on **GitHub Copilot CLI**. One
-team can use both on the same AL repository: one person in Claude Code, another in
-Copilot CLI, or the factory on one host and the interactive roles on the other. This
-page says what the two hosts share, where they differ, and how to set up the repository
-so that both read the same rules.
+ALDC 6.1.0 Public Preview shares a single factory across Claude Code, GitHub Copilot CLI and Codex CLI. Use the same checkout, including its local plans. Stop one runner before starting another. Review blocked.md, decisions and pending tests before resuming. Never remove an active lock.
+
+[Installation](preview-6-1.md) · [Codex project setup, permissions and costs](codex-6.md) · [Three-host evaluation](cronus-042-regenerado.md)
+
+## Claude Code and Copilot CLI
+
+The comparison below covers the two clients measured in the original setup study. Codex has its own instructions and hook trust model. Consult the Codex setup guide above before changing clients.
 
 ![What each host loads in one repository](assets/images/aldc-two-hosts.svg)
 

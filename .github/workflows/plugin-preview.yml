@@ -1,0 +1,40 @@
+name: Build ALDC plugin preview
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:surface-isolation
+      - run: python3 -B scripts/test-doctor.py
+      - run: python3 -B scripts/test-codex.py
+      - run: node scripts/check-conformance.js
+      - run: node scripts/sync-foundation.js --check
+      - run: node scripts/sync-claude-workspace.js --check
+      - name: Build and verify plugin archive
+        run: |
+          python3 scripts/build-plugin-preview.py --out dist/plugin
+          cd dist/plugin
+          sha256sum --check *.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aldc-plugin-preview
+          path: |
+            dist/plugin/*.zip
+            dist/plugin/*.zip.sha256
+          if-no-files-found: error

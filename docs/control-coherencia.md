@@ -43,7 +43,7 @@ node $control verify $req --project .
 
 El código de salida 0 significa que las evidencias del control siguen siendo válidas. El código 1 identifica un bloqueo, datos ausentes o una entrega que ha cambiado. Consulta la validación y el archivo de coherencia para distinguir los motivos.
 
-En una ejecución interactiva sin el ejecutor, usa `node $control snapshot $req --project . --request $original` después de integrar y antes de la revisión independiente. Guarda la revisión, genera la matriz y guarda la validación según el [contrato](../claude-plugin/docs/templates/validation-contract.md). Ejecuta `node $control check $req --project .` y finalmente `verify`. Tras cualquier corrección vuelve a obtener evidencia independiente contra el código corregido.
+En una ejecución interactiva sin el ejecutor, usa `node $control snapshot $req --project . --request $original` después de integrar y antes de la revisión independiente. Guarda la revisión, genera la matriz y guarda la validación según el [contrato](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/claude-plugin/docs/templates/validation-contract.md). Ejecuta `node $control check $req --project .` y finalmente `verify`. Tras cualquier corrección vuelve a obtener evidencia independiente contra el código corregido.
 
 ## Límites
 

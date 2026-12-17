@@ -3,6 +3,8 @@ name: skill-events
 description: AL event-driven architecture for Business Central. Use when creating EventSubscribers, IntegrationEvents, BusinessEvents, or implementing publisher/subscriber patterns in extensions.
 ---
 
+**Codex only.** Read [Codex bindings](${CLAUDE_PROJECT_DIR}/claude-plugin/docs/codex-runtime.md) first for paths, delegation, checks and host selection.
+
 # Skill: AL Event-Driven Architecture
 
 ## Purpose

@@ -108,11 +108,11 @@
     "tools/context-doctor/aldc_context_doctor.py": "8792be3dd86d3716c5fe08afc6477e21bed90f4855828046f1b11e5915660d5a"
   },
   "outputs": {
-    ".claude-plugin/marketplace.json": "5ba2a08c9b8be171c30b008a389d272943f673a6c0191a247e4daec98898ea05",
-    ".claude-plugin/plugin.json": "a976ff7e184666a2df8feb8d48b706a58acd82e3db9c6668fc0631748739672f",
+    ".claude-plugin/marketplace.json": "3712ceacb3307e4f5a98e553b1ae398e73ae535c65603b30fd3253c6ea68f481",
+    ".claude-plugin/plugin.json": "099240a551d80be75f8f935013e0e4d8ec1266f22c29a5843c934ec0665b0406",
     ".mcp.json": "085c9a97ebd647d44dd6dc6f82c3cc79a57afcf53438f4d0251d7054bcb4522b",
     "CLAUDE.md": "0f9f41140675e3ee5c6791f9318e0f59bf0df6b700a698571835f1a11dc4591a",
-    "README.md": "d9cf8e25ab6c97d3c4e2abb57a87b18757d6cdf29a04795905b203ec64bd0963",
+    "README.md": "487cb3b1c1560d1646d8e3d621308b26c23223cd05e1c4cf0d7af94634d53ad5",
     "SURFACE.md": "42cf5c8f6bad74534fc19b2a4b5ef9243f736eda7ad07d6bbebf7136c142de12",
     "agents/al-architect.md": "327d61377076c5f623a069d2f5b3d4c957a13adc89dd2c7b26a125a820553d3d",
     "agents/al-conductor.md": "9ac060c93ccf982bbd72ddce5e67b19785cf15fda20d710cab6d7c1a8130fbdf",
@@ -125,7 +125,7 @@
     "aldc.yaml": "54b2e4c1da01033d10e5cfe4495937686340e0a0989864867b04e4a3a982b7a9",
     "docs/claude-al-tooling.md": "b487fd13f8313c3c70ed5e0fbcb14518608dd6c6befe8182e3472b3c351bfc7d",
     "docs/claude-runtime.md": "e16e19b4ed147f5691043632ca39537a7d8326525abfdd9434e36591fdc79a1d",
-    "docs/codex-runtime.md": "77ef3973eb621def1a8145e1c1b51ec07dfc7b2822e5b7af097cff861c7b583b",
+    "docs/codex-runtime.md": "7db0222ceda33ce983cac87f9eac7e1a09b5a8ff04c96414c9d6364e744af289",
     "docs/templates/architecture-template.md": "0e22277d5a8bbf6f466845f4ac9f5bc662d7e35ab52779ffcdeb9a38a724c3f1",
     "docs/templates/bcquality-design-guidance.md": "e57f8dd79bebbd22a9ae8a60478f0d327b3b5003f49f7b59a33348d773849439",
     "docs/templates/bcquality-provider-contract.md": "b410948e1d28177b27307a086379c1704fc5c52cefe46bbb0ac8996163cb669e",

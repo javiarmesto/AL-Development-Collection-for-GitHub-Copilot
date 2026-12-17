@@ -1,13 +1,10 @@
-# ALDC — AL Development Collection for Claude Code
+# ALDC 6.1.0 · Public Preview
 
-**Codex preview** — [Installation and compatibility](../docs/codex-6.md) · [Runtime bindings](docs/codex-runtime.md)
+One multi-agent factory for Microsoft Dynamics 365 Business Central on Claude Code, GitHub Copilot CLI and Codex CLI. A reviewer compares the original request and draft specification before approval. After approval, the factory cuts tickets, integrates changes and checks the delivery against the original request. A blocked run is a result to inspect, never a deployment approval.
 
-AI-Native development toolkit for Microsoft Dynamics 365 Business Central.
-This directory is maintained directly as the Claude Code edition of ALDC (see
-[SURFACE.md](SURFACE.md)); runtime rules are in [docs/claude-runtime.md](docs/claude-runtime.md).
+[Install and test the preview](../docs/preview-6-1.md) · [Codex setup](../docs/codex-6.md) · [Codex runtime](docs/codex-runtime.md) · [Claude runtime](docs/claude-runtime.md) · [Changelog](../CHANGELOG.md)
 
-**Current version: 6.0.16.** It is the version installed from the marketplace below and the
-one the local factory runs. See the [changelog](../CHANGELOG.md).
+For a local preview, extract the release archive and follow the instructions in the guide. Repository installation commands track the published branch. Confirm version 6.1.0 before running the factory. The VS Code extension 5.4.x helps Copilot Chat users migrate from toolkit 5.3.0 to the Copilot CLI plugin.
 
 ## Prerequisites
 
@@ -33,7 +30,7 @@ analyzer brakes, listed in this marketplace from `javiarmesto/aldc-verify-plugin
 **bcquality** (Microsoft's BCQuality, from its own marketplace). Add BCQuality's
 marketplace first, or the install stops with *"Is the bcquality marketplace added?"*.
 
-<img src="../docs/assets/images/claude-code-install-en.svg" alt="Install ALDC for Claude Code 6.0.16 in four steps" width="760">
+<img src="../docs/assets/images/claude-code-install-en.svg" alt="Install ALDC for Claude Code 6.1.0 in four steps" width="760">
 
 ### 1. From the marketplace (recommended)
 
@@ -65,7 +62,7 @@ claude plugin marketplace update aldc-marketplace
 claude plugin update aldc@aldc-marketplace
 ```
 
-Open a new session and check that `/plugin` shows `aldc` 6.0.16. The project files copied by
+Open a new session and check that `/plugin` shows `aldc` 6.1.0. The project files copied by
 `/aldc:al-initialize` (rules, `CLAUDE.md`) are updated separately: run it again and review
 the preview.
 
@@ -146,7 +143,7 @@ load as well, such as ALDC 5.3.0 files left in `.github/` or an `AGENTS.md`. Sin
 also warns when the project's own `aldc.yaml` points `plans.root` somewhere other than
 `.claude/plans` (as a 5.3.0 project does): the plugin's tools read `plans.root`, while its
 agents write to `.claude/plans`. It never deletes anything; each warning says why it matters
-and what to do. See [Using both hosts in one repository](../docs/two-hosts.md) and
+and what to do. See [Sharing a repository across hosts](../docs/two-hosts.md) and
 [Move a project from 5.3.0 to the plugin](../docs/migrate-from-5.3.md).
 
 ## Layout
@@ -233,7 +230,7 @@ When a session stops partway, the next one is told at start which requirement is
 
 ## Unattended factory
 
-**Status (6.0.16).** The local factory (`factory.js`) is available, with human review and sign-off: a person approves the spec, checks the `signoff` list and reviews the branch before it is merged. Without a test command (`--test`, or the one the project configured), tests are compiled but not run. The GitHub issue-label trigger is still a preview: it has not run on GitHub yet.
+**Status (6.1.0).** The local factory (`factory.js`) is available, with human review and sign-off: a person approves the spec, checks the `signoff` list and reviews the branch before it is merged. Without a test command (`--test`, or the one the project configured), tests are compiled but not run. The GitHub issue-label trigger is still a preview: it has not run on GitHub yet.
 
 `tools/factory/factory.js <req>` takes an approved spec to an integrated, reviewed branch with no human in between. It is a dependency-free Node runner that decides the order and enforces the caps. It never calls a model itself.
 
@@ -247,7 +244,7 @@ When a session stops partway, the next one is told at start which requirement is
 - **Tests.** The runner runs the command given with `--test`, or else the one the project configured (`ALDC_TEST_RUNNER`, or `testing.runner` in `aldc.yaml`), and logs which. With none, tests are not run and the report says so. Two routes fit an unattended run. With AL-Go for GitHub, the repository's pipeline builds and runs the test apps when the factory's branch is pushed, so the result is in the pull request's checks and not in `factory-run.json`. With Microsoft's AL tool, `al runtests` runs test codeunits against a Business Central server and prints the result as JSON, so it can be the `--test` command; Microsoft documents it for 2026 release wave 2 and later, and it has not been tried with the factory.
 - **Retro on close.** Every run that launched a role ends with a retro role, finished or blocked. It reads `factory-run.json`, the results and the reviews, and writes `retro.md` with proposals for rules, skills, `crew.json` and `memory.md`. It never applies them: the runner puts back any tracked file the retro changed, and the retro never changes the outcome.
 - **Trigger by issue label (preview).** `templates/github/aldc-factory.yml` is a GitHub workflow to copy into your project. Labelling an issue `aldc-factory` runs the factory for the `req: <name>` the issue body gives, on a GitHub-hosted runner, and opens a draft PR from `aldc/<req>`. The approved spec must already be committed. The workflow installs the Claude Code CLI and the plugins itself instead of using `claude-code-action`, because the runner already starts one `claude -p` per role. The compile and test commands come from repository variables; without them, the run reports the build and the tests as not-run.
-- **Other hosts.** The `fake` adapter runs the whole flow in tests, with no model. The `copilot` adapter runs each role with GitHub Copilot CLI (preview, below). A codex adapter shares the same contract and comes later.
+- **Other hosts.** The `fake` adapter runs the whole flow in tests, with no model. The `copilot` adapter runs each role with GitHub Copilot CLI (preview, below). The `codex` adapter runs Codex CLI with explicit approval of unmetered model costs. See the [Codex guide](../docs/codex-6.md).
 
 ```
 node tools/factory/factory.js <req> --project . --host claude --verify "<compile command>"
@@ -270,7 +267,7 @@ copilot plugin install bcquality@bcquality
 
 `copilot plugin list` then shows `aldc`, `aldc-verify` and `bcquality`. To update them, `copilot plugin update aldc` (and the same for `aldc-verify` and `bcquality`), then open a new session. The CLI warns that an install by repository is deprecated in favour of `plugin@marketplace`. The factory plugin is not in the marketplace Copilot CLI reads from this repository (`.github/plugin/marketplace.json`): its `aldc` entry is the 5.3.0 collection, and Copilot CLI names a plugin's agents after its marketplace entry, so another entry name would not give the `aldc:` agents the factory asks for. To try the plugin without installing it, set `ALDC_FACTORY_PLUGIN_DIRS` to `<clone>/claude-plugin` and a checkout of `aldc-verify-plugin` (separated by `;` on Windows, `:` elsewhere).
 
-**One BCQuality copy (6.0.16).** On Copilot CLI the plugin's hooks look for BCQuality only beside this plugin, never in Claude Code's cache: in a rehearsal on 12 Dec 2026 the session loaded BCQuality 1.11.0 while the hook briefed the architect from Claude Code's 1.9.0 copy. When you load BCQuality with `--plugin-dir`, set `BCQUALITY_HOME` to the same folder; a `BCQUALITY_HOME` that does not exist is reported, never replaced by another copy. `tools/bcquality/index-state.js status .` shows which BCQuality and which knowledge index a step would use. See [One BCQuality copy per session](../docs/bcquality.md#one-bcquality-copy-per-session-6016).
+**One BCQuality copy (since 6.0.16).** On Copilot CLI the plugin's hooks look for BCQuality only beside this plugin, never in Claude Code's cache: in a rehearsal on 12 Dec 2026 the session loaded BCQuality 1.11.0 while the hook briefed the architect from Claude Code's 1.9.0 copy. When you load BCQuality with `--plugin-dir`, set `BCQUALITY_HOME` to the same folder; a `BCQUALITY_HOME` that does not exist is reported, never replaced by another copy. `tools/bcquality/index-state.js status .` shows which BCQuality and which knowledge index a step would use. See [One BCQuality copy per session](../docs/bcquality.md#one-bcquality-copy-per-session-6016).
 
 Run the factory from the plugin's folder: a clone (`<clone>/claude-plugin`) or the installed copy under the CLI's `installed-plugins/_direct/`.
 
@@ -285,15 +282,9 @@ With no `--verify`, the runner looks for `aldc-verify` installed beside this plu
 - `ALDC_FACTORY_AGENT_MODE=agent` makes the role's agent the session instead of delegating to it.
 - `ALDC_FACTORY_COPILOT` names the executable (default `copilot`). On Windows an npm install leaves a `copilot.cmd` shim, which cannot take a prompt with line breaks; the adapter then runs the package's launcher script with Node. That lookup was checked with a simulated layout. On the Windows run above the CLI did start; which of the two routes it took was not recorded.
 
-## One repository, two hosts
+## One repository, three hosts
 
-The same `aldc` plugin runs on Claude Code and on Copilot CLI, and both can work on one
-repository: they read the same `.claude/plans/` and `.claude/rules/`. They do not load the
-same instruction files, though. Copilot CLI's main session also loads `AGENTS.md` and the
-files under `.github/`, and its subagents load none. Keep the project's rules in `CLAUDE.md`
-and `.claude/rules/`, remove what ALDC 5.3.0 left in `.github/`, and use the same plugin
-version on both hosts. The measured table and the checklist are in
-[Using both hosts in one repository](../docs/two-hosts.md).
+Use the same plugin version and the same checkout with its local .claude/plans/ folder. Stop the previous runner before switching clients. Inspect blocked.md and resolve the cause before resuming. Keep the approved inputs intact. Each client handles project instructions, hooks and permissions differently. Follow the [shared project guide](../docs/two-hosts.md) and [Codex setup](../docs/codex-6.md). Preview migration before moving a Copilot Chat project.
 
 ## Removed in 6.0.0
 
@@ -329,7 +320,7 @@ CI-gated steps.
 
 ## En castellano
 
-**Versión actual: 6.0.16**, la que instala el marketplace y la que ejecuta la fábrica local.
+**6.1.0 Public Preview** · [Instalación para Claude Code, Copilot CLI y Codex](../docs/preview-6-1.md).
 
 **Requisitos.** Claude Code CLI reciente (2.1.278 o posterior), Node.js 20+ en el `PATH`, Git,
 un compilador AL (`alc.exe` de la extensión AL Language de VS Code en Windows, o la
@@ -337,7 +328,7 @@ herramienta dotnet `al` en cualquier plataforma), un proyecto AL con `app.json` 
 símbolos en `.alpackages`, y el marketplace de BCQuality. Opcionales: Python 3.9+ para
 Doctor y un sandbox de Business Central. ALDC no instala ninguno de ellos.
 
-<img src="../docs/assets/images/claude-code-install-es.svg" alt="Instala ALDC para Claude Code 6.0.16 en cuatro pasos" width="760">
+<img src="../docs/assets/images/claude-code-install-es.svg" alt="Instala ALDC para Claude Code 6.1.0 en cuatro pasos" width="760">
 
 **Instalación desde el marketplace (recomendada):**
 
@@ -406,7 +397,7 @@ quita el código antes de la revisión (`--step whitespace`, sin modelo ni coste
 por dominio sigue los tipos de fichero cambiados (una tabla → `data-modeling`) y
 `/aldc:al-initialize` avisa de los ficheros de instrucciones que Copilot CLI cargaría además
 de `CLAUDE.md`, como los que dejó ALDC 5.3.0 en `.github/` o un `AGENTS.md`. Para usar los dos
-anfitriones en un mismo repositorio, ver [Using both hosts in one repository](../docs/two-hosts.md).
+anfitriones en un mismo repositorio, ver [Sharing a repository across hosts](../docs/two-hosts.md).
 La colección 5.3.0 para VS Code queda congelada (solo correcciones); para pasar un proyecto
 al plugin, ver [Move a project from 5.3.0 to the plugin](../docs/migrate-from-5.3.md). Desde la
 6.0.15 `/aldc:al-initialize` avisa si el `aldc.yaml` del proyecto deja los planes fuera de

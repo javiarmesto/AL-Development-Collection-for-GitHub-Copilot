@@ -3,6 +3,8 @@ name: skill-translate
 description: AL translation and localization for Business Central. Use when working with XLF files, NAB tools, or implementing multi-language support in extensions.
 ---
 
+**Codex only.** Read [Codex bindings](${CLAUDE_PROJECT_DIR}/claude-plugin/docs/codex-runtime.md) first for paths, delegation, checks and host selection.
+
 # Skill: AL Translation Management
 
 ## Purpose

@@ -93,11 +93,12 @@ the integration build and test evidence, and what ran of BCQuality's provider re
 - The standards axis is BCQuality's own review skill, run outside you. The brief says which case holds:
   - **By domain, before you** ("BCQuality provider: ... executed ... one isolated step per domain"): record
     `provider.executed: true`, `provider.execution: "runner-domain-scoped"`, the `skills-run` and the report
-    file the brief names, and do not repeat those reports' findings. A selected article of a domain that ran
-    is `not-applicable` with the reason "covered by the provider review by domain"; give every other selected
-    article its own disposition.
-  - **Certified, after you** ("The certified BCQuality review runs after you"): give each selected article
-    `not-applicable`, with the reason "covered by the certified review of the integrated branch".
+    file the brief names, and do not repeat those reports' findings. Provider coverage never excuses a selected article.
+    When the runner supplies a verified selection report, inspect its evidence. The runner merges those rows.
+    Report only extra articles you personally read. Otherwise open each selected article in full and supply a
+    separate technical reason, exact body quote and concrete AL file and line. Missing evidence makes the review partial.
+  - **Certified, after you** ("The certified BCQuality review runs after you"): never claim coverage in advance.
+    A selected article still requires an individual disposition based on the complete article and actual code.
   - **Neither** ("No BCQuality provider review ran", or nothing said): give every selected article its own
     disposition from the changed code, and mark none as covered by a review that did not run.
   In every case, assess yourself an article that bears on a criterion.

@@ -4,6 +4,8 @@ description: 'Reactive support for EXISTING Business Central AL code — reprodu
 argument-hint: The symptom / error / bug report (+ reproduction steps or environment, if known). E.g., "posting throws Conflict for customer X intermittently"
 ---
 
+**Codex only.** Read [Codex bindings](${CLAUDE_PROJECT_DIR}/claude-plugin/docs/codex-runtime.md) first for paths, delegation, checks and host selection.
+
 # /aldc:triage
 
 Read `${CLAUDE_PROJECT_DIR}/claude-plugin/agents/al-triage.md` in full (if a read stops before the end of the file, read the rest with offset/limit and state the line ranges you read; a part you could not read is a declared gap) and act as that agent for the rest of this session. The runtime line at the top of that file and `${CLAUDE_PROJECT_DIR}/claude-plugin/docs/claude-runtime.md` are binding. This skill changes session instructions, not host permissions; for an enforced agent tool list launch `claude --agent aldc:al-triage` and verify its effective tools. Activating the role is not a delegation: do not launch `aldc:al-triage` for it. A second opinion from that subagent is a separate act, only on request, and follows *Role activation, full reading and delegation* in `${CLAUDE_PROJECT_DIR}/claude-plugin/docs/claude-runtime.md`.

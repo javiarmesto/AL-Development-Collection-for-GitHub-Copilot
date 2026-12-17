@@ -1,0 +1,124 @@
+"""Build the three-client ALDC plugin ZIP locally. Never publish or package credentials."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+VERSION = "6.1.0"
+NAME = f"aldc-{VERSION}-public-preview"
+PACKAGES = {"aldc": "claude-plugin", "aldc-extras": "claude-plugin-extras"}
+
+
+def load(file):
+    return json.loads((ROOT / file).read_text(encoding="utf-8"))
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def entry(catalog, name):
+    matches = [p for p in catalog["plugins"] if p["name"] == name]
+    require(len(matches) == 1, f"Expected one catalog entry for {name}")
+    return matches[0]
+
+
+def verify_payload(folder):
+    subprocess.run(["node", "-e", "require('./scripts/package-provenance').verify(process.argv[1])",
+                    str(folder)], cwd=ROOT, check=True)
+
+
+def check_extracted(archive):
+    """Check the actual download without using a developer's BCQuality installation."""
+    with tempfile.TemporaryDirectory() as temp:
+        archive.extractall(temp)
+        base = Path(temp) / NAME
+        for folder in PACKAGES.values():
+            verify_payload(base / folder)
+        factory = base / PACKAGES["aldc"] / "tools/factory/factory.js"
+        env = dict(os.environ, BCQUALITY_HOME=str(base / "absent-provider"))
+        for client in ("claude", "copilot", "codex"):
+            run = subprocess.run(["node", str(factory), "preview", "--step", "probe", "--host",
+                                  client, "--project", temp], cwd=temp, env=env, check=True,
+                                 capture_output=True, encoding="utf-8", timeout=60)
+            result = json.loads(run.stdout)
+            require(result["step"] == "probe" and result["result"] == "not-available", client)
+
+
+def build(output):
+    catalog = load(".claude-plugin/marketplace.json")
+    copilot = load(".github/plugin/marketplace.json")
+    files = {}
+
+    def add(rel):
+        source = ROOT / rel
+        require(source.resolve().is_relative_to(ROOT) and not source.is_symlink(), rel)
+        data = source.read_bytes()
+        require(b"\x00" not in data, f"Unexpected binary payload: {rel}")
+        files[rel] = data.replace(b"\r\n", b"\n")
+
+    require(catalog["name"] == copilot["name"] == "aldc-marketplace", "Catalog name")
+    for name, folder in PACKAGES.items():
+        plugin = load(folder + "/.claude-plugin/plugin.json")
+        item = entry(catalog, name)
+        require(item["source"] == "./" + folder and plugin["name"] == name, name)
+        require(plugin["version"] == item["version"] == VERSION, "Version mismatch")
+        # Only files covered by the maintained package integrity record can ship.
+        verify_payload(ROOT / folder)
+        lock = folder + "/provenance.json"
+        add(lock)
+        for rel in load(lock)["outputs"]:
+            add(folder + "/" + rel)
+    for client in ("claude", "copilot", "codex"):
+        require(f"claude-plugin/tools/factory/hosts/{client}.js" in files, client)
+    core = entry(copilot, "aldc")
+    require(core["source"] == "./claude-plugin" and core["version"] == VERSION, "Copilot catalog")
+    # The repository catalog also serves a standalone legacy package outside this ZIP.
+    copilot["plugins"] = [core]
+    files[".github/plugin/marketplace.json"] = (json.dumps(copilot, indent=2, ensure_ascii=False) + "\n").encode()
+    for rel in [".claude-plugin/marketplace.json", "LICENSE", "CHANGELOG.md", "docs/preview-6-1.md",
+                "docs/codex-6.md", "docs/two-hosts.md", "docs/migrate-from-5.3.md", "docs/cronus-042-regenerado.md",
+                "docs/cronus-042-p2.md", "docs/cronus-042-articulos.md", "docs/evidencia-articulos.md",
+                "docs/paridad-cronus-042.md", "docs/coherencia-cronus-042.md", "docs/doctor.md",
+                "docs/control-previo-especificacion.md", "docs/control-coherencia.md",
+                "docs/assets/images/aldc-6-1-es.svg", "docs/assets/images/aldc-editions.svg",
+                "docs/assets/images/claude-code-install-en.svg", "docs/assets/images/claude-code-install-es.svg",
+                "docs/assets/images/aldc-two-hosts.svg", "docs/assets/images/aldc-factory-flow.svg"]:
+        add(rel)
+    files["README.md"] = (
+        "# ALDC 6.1.0 Public Preview\n\n"
+        "[Instalación y límites · Installation and limitations](docs/preview-6-1.md)\n\n"
+        "Claude Code · GitHub Copilot CLI · Codex CLI\n\n"
+        "Extract the full archive, including hidden directories. Keep this folder in place. "
+        "Check the version in the selected client before running the factory.\n\n"
+        "Extrae también las carpetas ocultas y conserva la ruta de instalación. "
+        "Verifica la versión en el cliente elegido antes de ejecutar la factoría.\n"
+    ).encode()
+    output.mkdir(parents=True, exist_ok=True)
+    target = output / (NAME + ".zip")
+    with zipfile.ZipFile(target, "w") as archive:
+        for rel, data in sorted(files.items()):
+            info = zipfile.ZipInfo(NAME + "/" + rel, (2026, 12, 17, 0, 0, 0))
+            info.create_system = 3
+            info.external_attr = (0o100755 if rel.endswith(".sh") else 0o100644) << 16
+            archive.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED)
+    with zipfile.ZipFile(target) as archive:
+        require(len(archive.namelist()) == len(files) and not archive.testzip(), "ZIP integrity")
+        for rel, data in files.items():
+            require(archive.read(NAME + "/" + rel) == data, rel)
+        check_extracted(archive)
+    sha = hashlib.sha256(target.read_bytes()).hexdigest()
+    target.with_suffix(".zip.sha256").write_text(f"{sha}  {target.name}\n", encoding="ascii")
+    print(f"{target}  {len(files)} files  {sha}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True)
+    build(parser.parse_args().out)

@@ -4,6 +4,8 @@ description: Cut an approved Business Central AL specification into vertical tic
 argument-hint: Requirement name (the folder under .claude/plans/)
 ---
 
+**Codex only.** Read [Codex bindings](${CLAUDE_PROJECT_DIR}/claude-plugin/docs/codex-runtime.md) first for paths, delegation, checks and host selection.
+
 # /aldc:tickets
 
 > **Claude Code runtime:** `${CLAUDE_PROJECT_DIR}/claude-plugin/docs/claude-runtime.md` is binding (gates, delegation, paths). You run in the main session.

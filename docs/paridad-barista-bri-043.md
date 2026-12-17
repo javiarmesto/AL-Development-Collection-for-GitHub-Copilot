@@ -6,7 +6,7 @@
 
 ## Condiciones del ensayo
 
-Usé el [requisito BRI-043](../scripts/fixtures/barista/BRI-043.md) en tres copias de Barista Incidents, versión 1.0.0.0, extraídas del commit `5046d1397e8b5dcd26afdd8734d432d82a2402b2` de FactoriaBarista7. Las tres partieron de los mismos 26 archivos AL, el mismo `app.json` y los cinco paquetes de símbolos BC 28.0 de esa revisión. La exportación de Windows dejó las fuentes en CRLF. Verifiqué el mismo árbol Git inicial de `src` en las copias (`0387d266a60bf721edd697a1a7c9874ffeaa25a3`).
+Usé el [requisito BRI-043](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/scripts/fixtures/barista/BRI-043.md) en tres copias de Barista Incidents, versión 1.0.0.0, extraídas del commit `5046d1397e8b5dcd26afdd8734d432d82a2402b2` de FactoriaBarista7. Las tres partieron de los mismos 26 archivos AL, el mismo `app.json` y los cinco paquetes de símbolos BC 28.0 de esa revisión. La exportación de Windows dejó las fuentes en CRLF. Verifiqué el mismo árbol Git inicial de `src` en las copias (`0387d266a60bf721edd697a1a7c9874ffeaa25a3`).
 
 A cada cliente le pedí implementar el escalado a prioridad crítica y su registro de auditoría. El mismo texto limitó la edición a tres archivos. Cada cliente ejecutó el rol implementador en una sesión nueva con un modelo real. El evaluador reservó la compilación, CodeCop y las pruebas para después de la respuesta. Ningún modelo recibió la solución de otro. Se excluyeron la ejecución de BCQuality, la publicación y la delegación. Las instrucciones propias de cada cliente y el contexto de su cuenta pueden variar.
 
@@ -50,7 +50,7 @@ El compilador AL 18.0.43.1464 con CodeCop produjo 26 mensajes informativos AA024
 
 ## Cómo comprobar los parches
 
-En el paquete de evidencias cada parche se aplica por separado a una copia limpia de la semilla indicada. Usa los archivos `src` y `app.json` del proyecto y sus propios símbolos. El script [Verify.ps1](../scripts/fixtures/barista/Verify.ps1) compila la aplicación con CodeCop y una aplicación de pruebas independiente. Requiere PowerShell, el compilador AL y los cinco paquetes de Microsoft. El directorio de resultados debe ser nuevo.
+En el paquete de evidencias cada parche se aplica por separado a una copia limpia de la semilla indicada. Usa los archivos `src` y `app.json` del proyecto y sus propios símbolos. El script [Verify.ps1](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/scripts/fixtures/barista/Verify.ps1) compila la aplicación con CodeCop y una aplicación de pruebas independiente. Requiere PowerShell, el compilador AL y los cinco paquetes de Microsoft. El directorio de resultados debe ser nuevo.
 
 ```powershell
 git -C $proyecto apply --check --ignore-space-change $parche
@@ -58,6 +58,6 @@ git -C $proyecto apply --ignore-space-change $parche
 & ./scripts/fixtures/barista/Verify.ps1 -Project $proyecto -Alc $compilador
 ```
 
-El proyecto [Test](../scripts/fixtures/barista/Test/) incluye cuatro pruebas. Cubren las 28 combinaciones de estados y prioridades, el número vacío y dos valores de extensiones, el escalado y su repetición, el rechazo de una incidencia cerrada y la activación de la acción desde la ficha. Las pruebas se compilaron contra cada paquete. **No se ejecutaron en Business Central**. No había un servidor local ni un ejecutor de pruebas configurado para la semilla. No se conectó ni publicó nada en un tenant.
+El proyecto [Test](https://github.com/javiarmesto/ALDC-AL-Development-Collection/tree/main/scripts/fixtures/barista/Test/) incluye cuatro pruebas. Cubren las 28 combinaciones de estados y prioridades, el número vacío y dos valores de extensiones, el escalado y su repetición, el rechazo de una incidencia cerrada y la activación de la acción desde la ficha. Las pruebas se compilaron contra cada paquete. **No se ejecutaron en Business Central**. No había un servidor local ni un ejecutor de pruebas configurado para la semilla. No se conectó ni publicó nada en un tenant.
 
 La evidencia acredita este cambio en modo directo. La fábrica completa con modelos reales, la revisión certificada y el comportamiento en una sesión interactiva de cada cliente quedan fuera de la comparación.

@@ -2,6 +2,8 @@
 name: skill-al-review-pipeline
 description: Review an AL increment or audit scope using the configured BCQuality provider and evidence-based native coverage. Shared by every scope of al-reviewer (phase, increment, audit); does not implement fixes or run builds.
 ---
+
+**Codex only.** Read [Codex bindings](${CLAUDE_PROJECT_DIR}/claude-plugin/docs/codex-runtime.md) first for paths, delegation, checks and host selection.
 # AL review pipeline
 
 Read [the provider contract](${CLAUDE_PROJECT_DIR}/claude-plugin/docs/templates/bcquality-provider-contract.md)
@@ -90,6 +92,10 @@ because every agent-built app audited in October 2026 failed the same points (MC
 writes for everything, wide permission sets, unencrypted keys, `var` events that skip a
 check).
 
+A verified ALDC batch report supplies the selected articles' individual decisions. Inspect its evidence and
+leave these rows for the runner to merge. Never replace them with a title-based classification, a domain-wide
+exemption or a promise of later review. The runner records source hashes and checks literal article excerpts
+and AL line references. In an interactive review retain these verified rows with the same evidence.
 Reading an article is not applying it. When the brief carries a *BCQuality selection*,
 open each listed article and give it a disposition in `review.bcquality.articles`
 (`applied`, `not-applicable` with reason, or `dismissed` with a technical reason citing
@@ -123,8 +129,7 @@ factory run with a real model: four domain skills completed). So:
    certified review.
 
 A design-stage `knowledge-response` (`*.bcq-selection.json`, or the factory's
-`knowledge.md`) is design context, never review coverage. A selected article without a disposition is the only BCQuality
-reason for `partial`.
+`knowledge.md`) is design context, never review coverage. A missing disposition, unread article, invalid quote or unsupported reference makes a selection partial.
 
 When the app extends `Agent Metadata Provider`, also fill `review.agent-sdk` from the
 *Completeness checklist* in `${CLAUDE_PROJECT_DIR}/.claude/rules/al-agent-toolkit.md`.

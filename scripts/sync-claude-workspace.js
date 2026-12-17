@@ -29,6 +29,8 @@ const MAP = [
 // plugin instalado, así que las reglas y skills espejadas apuntan a .claude/ y el
 // resto del árbol del plugin a claude-plugin/ dentro del propio proyecto.
 const WORKSPACE_PATHS = [
+  // The workspace mirrors skills, but the runtime guides live in the plugin.
+  [/\]\(\.\.\/\.\.\/docs\//g, '](${CLAUDE_PROJECT_DIR}/claude-plugin/docs/'],
   [/\$\{CLAUDE_PLUGIN_ROOT\}\/rules\//g, '${CLAUDE_PROJECT_DIR}/.claude/rules/'],
   [/\$\{CLAUDE_PLUGIN_ROOT\}\/skills\//g, '${CLAUDE_PROJECT_DIR}/.claude/skills/'],
   [/\$\{CLAUDE_PLUGIN_ROOT\}\//g, '${CLAUDE_PROJECT_DIR}/claude-plugin/'],

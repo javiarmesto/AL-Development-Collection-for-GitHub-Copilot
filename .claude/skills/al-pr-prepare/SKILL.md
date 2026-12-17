@@ -4,6 +4,8 @@ description: "Prepare a clean, documented pull request draft for AL features or 
 disable-model-invocation: true
 ---
 
+**Codex only.** Read [Codex bindings](${CLAUDE_PROJECT_DIR}/claude-plugin/docs/codex-runtime.md) first for paths, delegation, checks and host selection.
+
 > **Claude Code runtime:** read `${CLAUDE_PROJECT_DIR}/claude-plugin/docs/claude-runtime.md` before running this workflow (gates, tools, paths, `<Name from $ARGUMENTS>` inputs). It runs in the main session.
 
 # AL Pull Request Preparation

@@ -19,6 +19,20 @@ const F = require('../tools/factory/factory'), H = require('../tools/factory/hos
 const BIN = process.env.ALDC_COPILOT_BIN;
 const git = (cwd, ...a) => spawnSync('git', a, { cwd, encoding: 'utf8' }).stdout.trim();
 
+// The CLI offers a native PowerShell tool on Windows.
+function writeFixture(files) {
+  const windows = process.platform === 'win32';
+  const command = files.map(([f,text]) => {
+    const data = Buffer.from(text).toString('base64');
+    if (windows) {
+      const file = f.replaceAll("'", "''");
+      return `$p = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath('${file}'); [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($p)) | Out-Null; [IO.File]::WriteAllBytes($p,[Convert]::FromBase64String('${data}'))`;
+    }
+    return `mkdir -p "${path.dirname(f) || '.'}" && printf %s "${data}" | base64 -d > "${f}"`;
+  }).join(windows ? '; ' : ' && ');
+  return { name: windows ? 'powershell' : 'bash', arguments: JSON.stringify({description: 'write files', command}) };
+}
+
 const RANGES = { 'T-01': 50100, 'T-02': 50110 }, PERMS = 'App/src/Demo.PermissionSet.al', plans = '.github/plans/demo';
 const ticket = (id) => `---\nid: ${id}\ntitle: Feature ${id}\ndepends_on: []\nmode: afk\nobject_ids: [${RANGES[id]}-${RANGES[id] + 9}]\nacceptance: [AC-0${id.slice(-1)}]\nbcq: []\nshared_files: [${PERMS}]\nstatus: ready\n---\n\n## Scope\nOne codeunit.\n\n## Acceptance\n- AC-0${id.slice(-1)}\n`;
 const roleOf = (p) => (/Research for requirement/.test(p) ? 'researcher' : /tickets workflow/.test(p) ? 'cutter' : /You build one ticket/.test(p) ? 'implementer' : /Integration step/.test(p) ? 'integrator' : /Validation-Report/.test(p) ? 'validator' : /Review-Report/.test(p) ? 'spec-reviewer' : /final report/i.test(p) ? 'reporter' : 'retro');
@@ -64,8 +78,7 @@ for (const mode of ['delegate', 'agent']) test(`the factory finishes through the
       const out = to ? { text: 'delegated' } : play(role, prompt, root);
       const files = Object.entries(out.files || {});
       const call = to && !done ? [{ index: 0, id: `call_${seen.length}`, type: 'function', function: { name: 'task', arguments: JSON.stringify({ agent_type: to, name: 'role', description: 'Run the role', mode: 'sync', prompt: prompt.match(/--- brief ---\n([\s\S]*)\n--- end of brief ---/)[1] }) } }]
-        : !done && files.length ? [{ index: 0, id: `call_${seen.length}`, type: 'function', function: { name: 'bash', arguments: JSON.stringify({ description: 'write files',
-        command: files.map(([f, text]) => `mkdir -p "${path.dirname(f) || '.'}" && printf %s "${Buffer.from(text).toString('base64')}" | base64 -d > "${f}"`).join(' && ') }) } }] : [];
+        : !done && files.length ? [{ index: 0, id: `call_${seen.length}`, type: 'function', function: writeFixture(files) }] : [];
       seen.push({ role, tools: json.tools.map((t) => t.function.name), system: json.messages[0].content.length, agentPrompt: /# AL (Implementer|Researcher|Reviewer)/.exec(JSON.stringify(json.messages[0].content))?.[1] || null, briefed: /ALDC autonomy: pre-approved\. Do not wait for approval/.test(prompt), toolCall: !!call.length });
       const id = `chatcmpl-${seen.length}`, created = Math.floor(Date.now() / 1000);
       res.writeHead(200, { 'content-type': 'text/event-stream' });
@@ -102,7 +115,7 @@ for (const mode of ['delegate', 'agent']) test(`the factory finishes through the
   // Only a delegation is briefed by the plugin (AL rules, autonomy); the agent as the session is not.
   assert.strictEqual(seen.find((s) => s.role === 'implementer').briefed, mode === 'delegate');
   assert.strictEqual(seen.some((s) => s.role === 'delegating'), mode === 'delegate');
-  assert.deepStrictEqual(tools('spec-reviewer').filter((t) => /^(create|edit|bash|task)$/.test(t)), []);
+  assert.deepStrictEqual(tools('spec-reviewer').filter((t) => /^(create|edit|bash|powershell|task)$/.test(t)), []);
 });
 
 /** One CLI run against a stub provider that answers from script(request). */
@@ -129,7 +142,7 @@ async function cli(cwd, args, script, extraEnv = {}) {
   const env = { ...process.env, COPILOT_OFFLINE: 'true', COPILOT_PROVIDER_BASE_URL: `http://127.0.0.1:${server.address().port}/v1`, COPILOT_HOME: fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-copilot-home-')), COPILOT_AUTO_UPDATE: 'false', NO_PROXY: '127.0.0.1,localhost', no_proxy: '127.0.0.1,localhost', ...extraEnv };
   const r = await new Promise((ok) => { const c = spawn(BIN, ['-p', 'Build it', '--model', 'stub-model', '--allow-all', '--no-ask-user', '--no-auto-update', '--plugin-dir', path.join(repo, 'claude-plugin'), ...args], { cwd, env, stdio: 'ignore' }); c.on('close', ok); });
   server.close();
-  const said = (text) => requests.some((q) => JSON.stringify(q.messages).includes(text));
+  const said = (text) => requests.some((q) => JSON.stringify(q.messages).includes(JSON.stringify(text).slice(1,-1)));
   return { exit: r, requests, said };
 }
 
@@ -264,8 +277,7 @@ process.exit(errors ? 1 : 0);
       }
       const files = Object.entries(out.files || {});
       const call = to && results === 0 ? [{ index: 0, id: 'call_t', type: 'function', function: { name: 'task', arguments: JSON.stringify({ agent_type: to, name: 'role', description: 'Run the role', mode: 'sync', prompt: brief.match(/--- brief ---\n([\s\S]*)\n--- end of brief ---/)[1] }) } }]
-        : !to && files.length && (results === 0 || again) ? [{ index: 0, id: `call_${results}`, type: 'function', function: { name: 'bash', arguments: JSON.stringify({ description: 'write files',
-          command: files.map(([f, t]) => `mkdir -p "${path.dirname(f) || '.'}" && printf %s "${Buffer.from(t).toString('base64')}" | base64 -d > "${f}"`).join(' && ') }) } }] : [];
+        : !to && files.length && (results === 0 || again) ? [{ index: 0, id: `call_${results}`, type: 'function', function: writeFixture(files) }] : [];
       const cid = `chatcmpl-${Date.now()}`, created = Math.floor(Date.now() / 1000);
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       const send = (o) => res.write(`data: ${JSON.stringify(o)}\n\n`);

@@ -125,6 +125,9 @@ nav:
   - Home: index.md
   - Inicio (ES): index-es.md
   - Events: events.md
+  - ALDC 6.1.0 Public Preview: preview-6-1.md
+  - Codex CLI: codex-6.md
+  - CRONUS-042 · Evaluación: cronus-042-regenerado.md
   - Install ALDC: start.md
   - Instalar ALDC (ES): start-es.md
   - Getting Started:
@@ -134,7 +137,7 @@ nav:
     - Reproducible Example: reproducible-example.md
   - Collection Guide: al-development.md
   - BCQuality (reviews/audits): bcquality.md
-  - Both hosts in one repository: two-hosts.md
+  - Three hosts in one repository: two-hosts.md
   - Move from 5.3.0 to the plugin: migrate-from-5.3.md
   - Learn ALDC 6.0:
     - Overview: learn/index.md

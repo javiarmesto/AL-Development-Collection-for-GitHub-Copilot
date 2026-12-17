@@ -10,8 +10,8 @@
 
 [![ALDC Core](https://img.shields.io/badge/ALDC%20Core-v1.2%20Compliant-0891B2.svg?style=flat-square&labelColor=0F172A)](docs/framework/ALDC-Core-Spec-v1.2.md)
 [![GitHub Release](https://img.shields.io/github/v/release/javiarmesto/ALDC-AL-Development-Collection?style=flat-square&labelColor=0F172A&color=D946EF&label=GitHub%20release)](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases)
-[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/javierarmestogonzalez.al-development-collection?style=flat-square&labelColor=0F172A&color=0891B2&label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=javierarmestogonzalez.al-development-collection)
-[![aldc plugin](https://img.shields.io/badge/aldc%20plugin-6.0.16-38BDF8.svg?style=flat-square&labelColor=0F172A)](claude-plugin/)
+[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/javierarmestogonzalez.al-development-collection?style=flat-square&labelColor=0F172A&color=0891B2&label=Marketplace)](https://marketplace.visualstudio.com/items?itemName=JavierArmestoGonzalez.al-development-collection)
+[![aldc plugin](https://img.shields.io/badge/aldc%20plugin-6.1.0-38BDF8.svg?style=flat-square&labelColor=0F172A)](claude-plugin/)
 [![License](https://img.shields.io/badge/license-MIT-0891B2?style=flat-square&labelColor=0F172A)](./LICENSE)
 
 </div>
@@ -22,22 +22,22 @@ criteria. You approve the design and spec, then review the implementation and te
 
 ## Choose your edition
 
-**[Codex preview · Instalación y pruebas](docs/codex-6.md)** — This branch adds Codex to the shared 6.0.16 plugin. Keep the legacy Codex distribution separate.
+**[ALDC 6.1.0 Public Preview](docs/preview-6-1.md)** · One multi-agent factory for **Claude Code, GitHub Copilot CLI and Codex CLI**. Compare the original request with the draft before approval, build tickets in separate Git worktrees and review the delivery before sign-off. [Real-model evaluation and limits](docs/cronus-042-regenerado.md).
 
-Use the **`aldc` plugin** for Claude Code or GitHub Copilot CLI. Choose the **collection**
-for VS Code Copilot Chat. You can follow either edition's plans in VS Code.
-
-<img src="docs/assets/images/aldc-editions.svg" alt="Two editions of ALDC: the aldc plugin 6.0.16 for Claude Code and GitHub Copilot CLI, and toolkit 5.3.0 for Copilot Chat. VS Code extension 5.4.x reads both editions" width="900">
+<img src="docs/assets/images/aldc-editions.svg" alt="ALDC 6.1.0 Public Preview. Three clients share the factory. VS Code 5.4.x provides a migration path for Copilot Chat users." width="900">
 
 | Where you work | What to install | Get started |
 | --- | --- | --- |
-| Claude Code | `aldc` plugin 6.0.16 | [Install from aldc-marketplace](claude-plugin/README.md) |
-| GitHub Copilot CLI | `aldc` plugin 6.0.16 | [Install from this repository](claude-plugin/README.md#on-github-copilot-cli-preview) |
-| VS Code with Copilot Chat | Extension 5.4.x · Toolkit 5.3.0 | [Marketplace](https://marketplace.visualstudio.com/items?itemName=javierarmestogonzalez.al-development-collection) · [Setup](#vs-code-with-copilot-chat-collection-530) |
+| Claude Code | `aldc` plugin 6.1.0 | [Install from aldc-marketplace](claude-plugin/README.md) |
+| GitHub Copilot CLI | `aldc` plugin 6.1.0 | [Install from this repository](claude-plugin/README.md#on-github-copilot-cli-preview) |
+| Codex CLI | `aldc` plugin 6.1.0 | [Installation and controls](docs/codex-6.md) |
+| VS Code with Copilot Chat | Extension 5.4.x · Toolkit 5.3.0 | [Marketplace](https://marketplace.visualstudio.com/items?itemName=JavierArmestoGonzalez.al-development-collection) · [Setup](#vs-code-with-copilot-chat-collection-530) |
+
+The [VS Code extension 5.4.0 and 5.4.1](https://marketplace.visualstudio.com/items?itemName=JavierArmestoGonzalez.al-development-collection) lets Copilot Chat users preview a move to the Copilot CLI plugin while keeping toolkit 5.3.0 projects intact.
 
 ### What can I do with extension 5.4.x?
 
-Check the [Marketplace version](https://marketplace.visualstudio.com/items?itemName=javierarmestogonzalez.al-development-collection) before you start. The features below require extension 5.4.0 or later.
+Check the [Marketplace version](https://marketplace.visualstudio.com/items?itemName=JavierArmestoGonzalez.al-development-collection) before you start. The features below require extension 5.4.0 or later.
 
 Run **AL Collection: Open Project Manager** and check **ALDC edition**. It shows
 which files identify the collection, the plugin or both in the selected solution.
@@ -53,7 +53,7 @@ Visor follows `plans.root` in `aldc.yaml`. When unset, it looks in `.claude/plan
 `.agents/plans/` and `.github/plans/`, in that order, with a branch for each folder it finds.
 
 The plugin supports tickets, parallel implementation in Git worktrees, BCQuality checks
-and the local factory. To use it from both terminal hosts, see [Using both hosts in one repository](docs/two-hosts.md).
+and the local factory. To use it from both terminal hosts, see [Using three clients in one repository](docs/two-hosts.md).
 
 ### Collection 5.3.0: maintenance only
 
@@ -70,7 +70,7 @@ The [VS Code extension](https://github.com/javiarmesto/aldc-vscode-extension/rel
 
 Other distributions in this repository, generated from the same sources: `aldc-cli`
 (the 5.3.0 roles for Copilot CLI, in [`copilot-cli-plugin/`](copilot-cli-plugin/)) and the
-Codex plugin (in `plugins/aldc-codex/`). For Copilot CLI, prefer the `aldc` plugin above.
+Codex plugin (in `plugins/aldc-codex/`). These are separate 5.x packages. Select `aldc` for the 6.1 factory.
 The [architecture and distribution map](ARCHITECTURE.md) shows what is source and what is
 generated.
 
@@ -78,11 +78,12 @@ generated.
 
 | Edition | Commands | Then |
 | --- | --- | --- |
-| Plugin on Claude Code | `claude plugin marketplace update aldc-marketplace`<br>`claude plugin update aldc@aldc-marketplace` | Open a new session; `/plugin` shows `aldc` 6.0.16 |
+| Plugin on Claude Code | `claude plugin marketplace update aldc-marketplace`<br>`claude plugin update aldc@aldc-marketplace` | Open a new session; `/plugin` shows `aldc` 6.1.0 |
 | Plugin on Copilot CLI | `copilot plugin update aldc` (and `aldc-verify`, `bcquality`) | Open a new session; `copilot plugin list` |
+| Plugin on Codex CLI | [Use the 6.1 setup guide](docs/codex-6.md) | Confirm `aldc` 6.1.0 and review hook trust |
 | Collection in VS Code | Update the extension. Run **AL Collection: Update Toolkit** only for toolkits older than 5.3.0 | If updating the toolkit, review collisions, verify and reload |
 
-After a plugin update, run `/aldc:al-initialize` once in each project. It refreshes the
+After a Claude Code or Copilot CLI plugin update, run `/aldc:al-initialize` once in each project. It refreshes the
 project's rules and, since 6.0.14, lists instruction files that another host would also load.
 Updating one edition never updates the other. See [installation and recovery](docs/plugin-packaging.md).
 
@@ -127,7 +128,7 @@ ALDC (AL Development Collection) replaces ad-hoc code generation with **structur
 contract-driven development**: specialist agents, composable skills and human approval at
 each gate. It has host-specific distributions:
 
-- **Claude Code and GitHub Copilot CLI**: the `aldc` plugin in `claude-plugin/`.
+- **Claude Code, GitHub Copilot CLI and Codex CLI**: the `aldc` plugin in `claude-plugin/`.
 - **VS Code Copilot Chat**: the collection's agents, skills (workflows included) and
   instructions, installed into `.github/`.
 - **Generated distributions**: `aldc-cli` in `copilot-cli-plugin/` and the Codex plugin in
@@ -139,9 +140,9 @@ each gate. It has host-specific distributions:
 
 [Installation guide for every host](https://javiarmesto.github.io/ALDC-AL-Development-Collection/start/) · [Guía en castellano](https://javiarmesto.github.io/ALDC-AL-Development-Collection/start-es/)
 
-### Claude Code (plugin 6.0.16)
+### Claude Code (plugin 6.1.0)
 
-<img src="docs/assets/images/claude-code-install-en.svg" alt="Install ALDC for Claude Code 6.0.16 in four steps" width="760">
+<img src="docs/assets/images/claude-code-install-en.svg" alt="Install ALDC for Claude Code 6.1.0 in four steps" width="760">
 
 ([en castellano](docs/assets/images/claude-code-install-es.svg))
 
@@ -160,7 +161,7 @@ path-scoped rules to `.claude/rules/`, generates a project `CLAUDE.md` and confi
 workspace. Updating, installing from a clone and cloud sessions are covered in
 [`claude-plugin/README.md`](claude-plugin/README.md#installation).
 
-### GitHub Copilot CLI (plugin 6.0.16)
+### GitHub Copilot CLI (plugin 6.1.0)
 
 Copilot CLI loads the same plugin. It does not install a plugin's dependencies, so install
 the three plugins:
@@ -176,6 +177,10 @@ copilot plugin install bcquality@bcquality
 `/aldc:al-initialize` in your AL project. See
 [On GitHub Copilot CLI](claude-plugin/README.md#on-github-copilot-cli-preview) for the factory
 on this host and what has been measured.
+
+### Codex CLI (plugin 6.1.0)
+
+Install the shared plugin using the [preview guide](docs/preview-6-1.md). Check [client permissions, cost controls and project initialization](docs/codex-6.md) before calling a model.
 
 ### VS Code with Copilot Chat (collection 5.3.0)
 
@@ -437,11 +442,10 @@ The architect analyzes requirements, designs the solution, and recommends the ap
 
 ---
 
-## The aldc plugin (Claude Code and Copilot CLI)
+## The aldc plugin (Claude Code, Copilot CLI and Codex CLI)
 
-The plugin (`claude-plugin/`, version **6.0.16**) is installed from the `aldc-marketplace`
-plugin marketplace on Claude Code, or from this repository on Copilot CLI, and its commands
-are namespaced as `aldc:*`. It brings **aldc-verify** (compile and analyzer checks) and
+The plugin (`claude-plugin/`, version **6.1.0**) is installed from the `aldc-marketplace`
+catalog. The [preview guide](docs/preview-6-1.md) covers each host and its dependency setup. The plugin declares **aldc-verify** (compile and analyzer checks) and
 **bcquality** (Microsoft BCQuality) as dependencies. The full guide is
 [`claude-plugin/README.md`](claude-plugin/README.md).
 
@@ -569,7 +573,7 @@ ALDC-AL-Development-Collection/
 │   └── settings.json                     # Hooks + permissions
 │
 │── Claude Code Plugin ─────────────────────────────────
-├── claude-plugin/                        # the aldc plugin (Claude Code and Copilot CLI)
+├── claude-plugin/                        # the aldc plugin (Claude Code, Copilot CLI and Codex CLI)
 │   ├── .claude-plugin/plugin.json        # Plugin manifest
 │   ├── agents/                           # 13 agents (auto-discovered)
 │   ├── skills/                           # 9 role entries + 10 workflows + 16 knowledge
@@ -633,7 +637,7 @@ See the [plugin and collection changelog](CHANGELOG.md) and the [VS Code extensi
 
 | Edition | Latest | Recent highlights |
 | --- | --- | --- |
-| `aldc` plugin | 6.0.16 | One BCQuality copy per session; knowledge index checked in plugin mode; YAML reader shipped; full contract reading |
+| `aldc` plugin | 6.1.0 Public Preview | Three-host factory, pre-approval coverage and independent delivery review |
 | | 6.0.15 | Initializer warns when `aldc.yaml` points plans elsewhere; migration guide from 5.3.0 |
 | | 6.0.14 | Stray whitespace fixed by code; BCQuality review follows the changed file types; initializer warns about other instruction files |
 | | 6.0.13 | BCQuality minor findings reach the correction; security and privacy reviewed first; the interactive roles on Copilot CLI |
@@ -668,6 +672,6 @@ MIT — See [LICENSE](LICENSE) for details.
 
 <div align="center">
 
-**Status:** ALDC Core v1.2 COMPLIANT · **aldc plugin (Claude Code, Copilot CLI):** 6.0.16 · **VS Code extension** 5.4.x · **Collection (VS Code Copilot Chat):** 5.3.0, maintenance only
+**Status:** ALDC Core v1.2 COMPLIANT · **aldc plugin (Claude Code, Copilot CLI, Codex CLI):** 6.1.0 Public Preview · **VS Code extension** 5.4.x · **Collection (VS Code Copilot Chat):** 5.3.0, maintenance only
 
 </div>

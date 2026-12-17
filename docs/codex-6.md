@@ -1,6 +1,6 @@
-# ALDC en Codex · Piloto sobre 6.0.16
+# ALDC en Codex CLI · 6.1.0 Public Preview
 
-La rama `codex/aldc-6-parity` comparte `aldc@aldc-marketplace` con Claude Code y Copilot CLI. El paquete mantenido está en `claude-plugin/`. Conserva la versión 6.0.16 para el piloto local. Usa el archivo de esta rama en un entorno separado. Puedes consultar el [plan inicial](plan-paridad-codex-6.0.16.md) y las [reglas de ejecución](../claude-plugin/docs/codex-runtime.md).
+El plugin compartido se instala como **aldc@aldc-marketplace** en los tres clientes. Descomprime el ZIP de la [Public Preview](preview-6-1.md) y conserva el directorio. La distribución aldc-codex 5.x sigue su propio ciclo. Consulta los [resultados con modelos reales](cronus-042-regenerado.md) y las [reglas de ejecución](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/claude-plugin/docs/codex-runtime.md).
 
 ## Primera prueba en Windows
 
@@ -16,7 +16,7 @@ codex plugin add aldc@aldc-marketplace
 codex plugin list --marketplace aldc-marketplace --json
 ```
 
-El perfil empieza sin credenciales ni confianza concedida. Los comandos locales siguientes funcionan sin inferencia. Una sesión con modelo requiere configurar el acceso de ese perfil. El catálogo incluye dependencias. Comprueba por separado la disponibilidad de BCQuality, ALDC Verify y los servidores MCP. Revisa cada hook antes de decidir si lo habilitas. Si siguen sin confianza, usa la verificación independiente.
+El perfil empieza sin credenciales ni confianza concedida. Los comandos locales siguientes funcionan sin inferencia. Una sesión con modelo requiere configurar el acceso de ese perfil. El catálogo incluye dependencias. Si necesitas BCQuality, sigue los [pasos de instalación en Codex](preview-6-1.md#codex-cli). Comprueba por separado la disponibilidad de BCQuality, ALDC Verify y los servidores MCP. Revisa cada hook antes de decidir si lo habilitas. Si siguen sin confianza, usa la verificación independiente.
 
 Apunta `$app` a la raíz del repositorio Git de una extensión AL de prueba. Debe estar fuera de la carpeta de ALDC. Usa una copia con el trabajo guardado. Para comprobar la instalación sin tocar el proyecto ejecuta lo siguiente.
 
@@ -80,11 +80,11 @@ El adaptador usa `codex exec` efímero por rol, instrucciones por entrada están
 
 ## Prueba con modelos reales
 
-[Barista BRI-043 · Comparativa de Claude Code, Copilot CLI y Codex](paridad-barista-bri-043.md) recoge los modelos, los cambios y los resultados de compilación. En Codex, si el modelo de la aplicación no está disponible en la CLI, selecciona uno del catálogo de esa cuenta con `ALDC_FACTORY_MODEL` para el proceso. El adaptador conserva la selección explícita.
+[Barista BRI-043 · Comparativa de Claude Code, Copilot CLI y Codex](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/docs/paridad-barista-bri-043.md) recoge los modelos, los cambios y los resultados de compilación. En Codex, si el modelo de la aplicación no está disponible en la CLI, selecciona uno del catálogo de esa cuenta con `ALDC_FACTORY_MODEL` para el proceso. El adaptador conserva la selección explícita.
 
 [CRONUS-042 · Fábrica multirrol con modelos reales](paridad-cronus-042.md) documenta la comparación desde la misma especificación, el fallo inicial de lectura y las repeticiones. En Codex, los roles sin escritura pueden usar el terminal para leer y buscar archivos locales. El ejecutor conserva las operaciones de Git, compilación y validación. Si una corrección posterior a la integración toca rutas AL ajenas a las integradas, la fábrica deja esos cambios sin confirmar y registra el bloqueo. Inspecciona la diferencia y resuelve el alcance antes de reanudar.
 
-## Qué se comprobó en Windows
+## Evidencias previas en Windows (piloto 6.0.16)
 
 | Prueba | Resultado y alcance |
 | --- | --- |
@@ -92,12 +92,12 @@ El adaptador usa `codex exec` efímero por rol, instrucciones por entrada están
 | Continuidad y compilación | Proyecto inicializado con el instalador compartido. Dos tickets en paralelo y uno dependiente, permisos compartidos, fallo deliberado de validación, lectura del aviso con el formato de Copilot y reanudación sin volver a implementar. Git, ALDC Verify 0.4.2, compilador y símbolos BC 28.2 reales. Roles simulados. El catálogo referencia Verify 0.4.3, pendiente de verificar con esa versión. |
 | Controles | Parche múltiple, escritura sin hook, bloqueo concurrente, límite de tiempo, respuesta incompleta, proveedor ambiguo, artículo ausente, compilación roja u obsoleta, requisito omitido y afirmación de pruebas sin ejecutor. |
 | Otros clientes | Validación del plugin en Claude Code con aviso sobre el alcance de CLAUDE.md. Prueba de procedencia en Copilot CLI 1.0.127 con respuestas simuladas. |
-| Pendiente para publicar | Permisos y hooks efectivos en sesiones de confianza, uso de MCP, pruebas en un servidor BC, Linux y migración de proyectos 5.x reales. Validar revisión certificada y cualquier política de gasto antes de ofrecerlas. |
+| Pendiente de validación ampliada | Permisos y hooks efectivos en sesiones de confianza, uso de MCP, pruebas en un servidor BC, Linux y migración de proyectos 5.x reales. Validar revisión certificada y cualquier política de gasto antes de ofrecerlas. |
 
 Para repetir desde el código fuente ejecuta `npm ci` y `node --test scripts/test-codex-surface.js scripts/test-codex-factory.js`. Para activar las compilaciones de la prueba define `ALDC_TEST_SYMBOLS` con la carpeta de símbolos, `ALDC_VERIFY_ROOT` y, si hace falta, `ALDC_VERIFY_ALC` con el ejecutable. Para comprobar el cliente real define `ALDC_CODEX_BIN` con la ruta del ejecutable y ejecuta `node --test scripts/test-codex-live.js`. El servidor de prueba escucha solo en la interfaz local.
 
 ## English quick start
 
-Extract this branch, open a fresh PowerShell window at its root and run the first block above to create a disposable Codex home. Set `$app` to a clean AL repository outside the distribution. Preview, resolve conflicts, apply and verify with the setup blocks. Keep the same checkout and `.claude/plans` across clients. Review hook trust manually and run `check-codex.js` before handoff. Use the actual integration base. Review every missing check and every manual sign-off.
+Extract the 6.1.0 preview archive, open a fresh PowerShell window at its root and run the first block above to create a disposable Codex home. Set `$app` to a clean AL repository outside the distribution. Preview, resolve conflicts, apply and verify with the setup blocks. Keep the same checkout and `.claude/plans` across clients. Review hook trust manually and run `check-codex.js` before handoff. Use the actual integration base. Review every missing check and every manual sign-off.
 
 Model calls are optional and can incur charges. A full factory run requires prior approval, local commits and an explicit choice of `--budget unmetered`. USD cost is unknown. The pilot supports domain review. Certified review and end-to-end testing against a live Business Central service remain outstanding.

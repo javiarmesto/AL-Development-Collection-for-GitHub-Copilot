@@ -77,8 +77,12 @@ for (const { file, name, spec } of declared) {
 }
 
 // --- registry --------------------------------------------------------------
+function npmQuery(args, options) {
+  const cli = process.env.npm_execpath;
+  return cli ? execFileSync(process.execPath, [cli, ...args], options) : execFileSync('npm', args, options);
+}
 function reachable() {
-  try { execFileSync('npm', ['ping'], { stdio: 'ignore', timeout: 20000 }); return true; }
+  try { npmQuery(['ping'], { stdio: 'ignore', timeout: 20000 }); return true; }
   catch { return false; }
 }
 
@@ -93,7 +97,7 @@ if (!unique.length) {
   for (const pkg of unique) {
     let resolved = null;
     try {
-      resolved = execFileSync('npm', ['view', pkg, 'version'], { encoding: 'utf8', timeout: 60000 }).trim();
+      resolved = npmQuery(['view', pkg, 'version'], { encoding: 'utf8', timeout: 60000 }).trim();
     } catch (error) {
       const detail = `${error.stdout || ''}${error.stderr || ''}`;
       const missing = /E404|404 Not Found/.test(detail);

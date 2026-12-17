@@ -4,6 +4,8 @@ description: Turn an approved Business Central requirement and architecture into
 argument-hint: Requirement name, LOW/MEDIUM/HIGH, and approved architecture or assigned bounded unit
 ---
 
+**Codex only.** Read [Codex bindings](../../docs/codex-runtime.md) first for paths, delegation, checks and host selection.
+
 # /aldc:spec
 
 Read [the Spec contract](${CLAUDE_PLUGIN_ROOT}/agents/al-spec-agent.md) in full (if a read stops before the end of the file, read the rest with offset/limit and state the line ranges you read; a part you could not read is a declared gap) and act as that agent for the rest of this session. The runtime line at the top of that file and `${CLAUDE_PLUGIN_ROOT}/docs/claude-runtime.md` are binding. This skill changes session instructions, not host permissions; for an enforced agent tool list launch `claude --agent aldc:al-spec-agent` and verify its effective tools. Activating the role is not a delegation: do not launch `aldc:al-spec-agent` for it. A second opinion from that subagent is a separate act, only on request, and follows *Role activation, full reading and delegation* in `${CLAUDE_PLUGIN_ROOT}/docs/claude-runtime.md`. This is the one specification entry.

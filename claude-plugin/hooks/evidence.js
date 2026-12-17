@@ -36,6 +36,7 @@ function build(cwd) {
   const changed = newestAl(cwd);
   if (last.status === 'not-run' || last.status === 'no-projects') return { status: 'not-run', at: last.at, reason: last.reason || last.status };
   if (last.status !== 'green') return { status: 'red', at: last.at, reason: `last compile: ${last.status}` + (last.errorCodes ? ` (${last.errorCodes.join(', ')})` : '') };
+  if (!Number.isFinite(at)) return { status:'stale', at:last.at, reason:'invalid timestamp on the last green compile' };
   if (changed > at + 1000) return { status: 'stale', at: last.at, reason: `AL changed at ${new Date(changed).toISOString()}, after the last green compile at ${last.at}` };
   return { status: 'green', at: last.at };
 }

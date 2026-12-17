@@ -82,8 +82,16 @@ function leftover(cwd) {
 function resumeText(cwd) {
   let open = [];
   try { open = require('./stop-guard').pendingPlans(cwd, 0).filter((p) => p.tickets); } catch { return ''; }
+  const root = runtime.plansRoot(cwd);
+  let notices = '';
+  if (fs.existsSync(path.join(root,'.factory.lock')))
+    notices += 'ALDC: a factory lock exists. Check its owner before resuming or integrating.\n';
+  if (fs.existsSync(root)) for (const entry of fs.readdirSync(root,{withFileTypes:true})) {
+    if (entry.isDirectory() && fs.existsSync(path.join(root,entry.name,'blocked.md')))
+      notices += 'ALDC: blocked requirement '+JSON.stringify(entry.name)+'. Inspect blocked.md and factory-run.json before resuming.\n';
+  }
   const worktrees = open.length ? leftover(cwd) : 0;
-  return open.map((p) => `ALDC: requirement ${p.name} is in progress on tickets (${p.done}/${p.tickets} done` +
+  return notices + open.map((p) => `ALDC: requirement ${p.name} is in progress on tickets (${p.done}/${p.tickets} done` +
     `${p.open.length ? `, open: ${p.open.join(', ')}` : ', final report missing'}). To continue it, run /aldc:conduct ${p.name}: ` +
     'it resumes from the ticket files and does not redo research, the cut or done tickets' +
     (worktrees ? `; it also removes the ${worktrees} ticket worktree(s) left behind (integrate.js cleanup)` : '') + '.\n').join('');
@@ -94,6 +102,13 @@ function context(payload, pluginRoot = path.resolve(__dirname, '..')) {
   const cwd = payload.cwd;
   if (!fs.existsSync(path.join(cwd,'aldc.yaml')) && !hasApp(cwd)) return null;
   runtime.writeState(runtime.sessionFile(payload.session_id), { cwd, start: Date.now() });
+  if (require('./codex').active()) {
+    const bcq = runtime.bcqualityDisabled(cwd) ? null : runtime.bcqualityResolve();
+    const text = [runtime.pluginRootNote(process.env,pluginRoot), gateText(runtime.autonomy(cwd)), testText(runtime.testRunner(cwd)),
+      resumeText(cwd), bcq?.problem || bcq?.note, bcq?.root && 'BCQuality candidate: '+bcq.root,
+      'Check aldc-verify separately. Initialization is an explicit user action.'].filter(Boolean).join('\n');
+    return { hookSpecificOutput:{ hookEventName:'SessionStart', additionalContext:text } };
+  }
   const warn = warnings(cwd).map((w) => `⚠️ ALDC: ${w}\n`).join('');
   return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext:
     fs.readFileSync(path.join(pluginRoot,'project-guidance.md'),'utf8') + gateText(runtime.autonomy(cwd)) + testText(runtime.testRunner(cwd)) + resumeText(cwd) + warn + offerText() + waitText() +

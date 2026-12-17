@@ -14,6 +14,13 @@ const LIMIT = 400000;
 
 
 function scout(payload) {
+  if (payload?.tool_name === 'apply_patch') {
+    for (const edit of require('./codex').edits(payload)) {
+      const result = scout(edit);
+      if (result) return result;
+    }
+    return null;
+  }
   if (!payload?.tool_name) return null;
   const file = runtime.sessionFile(payload.session_id, 'scout'); // own file: never touches the session state
   const state = runtime.readState(file);

@@ -701,7 +701,7 @@ test('work.dir: project aldc.yaml and ALDC_WORK_DIR move the worktrees; the fold
   assert.deepStrictEqual(rec.files, ['App/src/T-01.Codeunit.al']);
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'tickets', 'T-02.integration.json'), 'utf8')).gate, { lastGreen: true, history: [{ ok: true }] }, 'the gate state aldc-verify leaves under .claude');
   assert.strictEqual(git(root, 'ls-files', '.factory', '.claude'), '', 'nothing of the working folder or the gate state is on the branch');
-  assert.deepStrictEqual(L.unshipped(root), ['.factory', '.github/plans', '.github/audits', '.claude', '.agents', '.aldc']);
+  assert.deepStrictEqual(L.unshipped(root), ['.factory', '.github/plans', '.github/audits', '.claude', '.agents', '.aldc', '.codex', '.aldc-install']);
   // The environment wins over the file, for one run.
   process.env.ALDC_WORK_DIR = '.run';
   try { assert.deepStrictEqual(L.workDir(root), { dir: '.run', source: 'ALDC_WORK_DIR' }); assert.strictEqual(I.worktreesRoot(root), path.join(root, '.run', 'worktrees')); }
@@ -1272,7 +1272,7 @@ test('6.0.12: the runner consults al-knowledge before the cut and runs the revie
   const asked = calls.filter((c) => c.role === 'knowledge');
   assert.strictEqual(asked.length, 2);
   const roles = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'tools', 'factory', 'crew.json'), 'utf8')).roles;
-  assert.deepStrictEqual([roles.knowledge.agent, roles.standards.agent], [{ claude: 'aldc:al-knowledge-consultant', copilot: 'aldc:al-knowledge-consultant' }, { claude: 'aldc:al-reviewer', copilot: 'aldc:al-reviewer' }]);
+  assert.deepStrictEqual([roles.knowledge.agent, roles.standards.agent], [{ claude: 'aldc:al-knowledge-consultant', copilot: 'aldc:al-knowledge-consultant', codex: 'al-knowledge-consultant' }, { claude: 'aldc:al-reviewer', copilot: 'aldc:al-reviewer', codex: 'al-reviewer' }]);
   assert.match(asked[0].prompt, /^question: How should a codeunit report a blank mandatory value to the user\?\ntechnologies: al\n/);
   assert.ok(asked[0].prompt.includes('`bcquality:al-knowledge`') && asked[0].prompt.includes(path.join(home, 'skills', 'al-knowledge', 'SKILL.md')));
   // An answer that cites an article BCQuality does not have is not kept, and the file the implementers read says so.

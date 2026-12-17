@@ -10,7 +10,7 @@ const runtime = require('./aldc-runtime');
 const { pendingPlans } = require('./stop-guard');
 
 function guard(payload) {
-  if (!payload?.cwd || payload.tool_name !== 'SendMessage') return null;
+  if (!payload?.cwd || !/^(SendMessage|send_input|send_message)$/.test(payload.tool_name)) return null;
   const state = runtime.readState(runtime.sessionFile(payload.session_id));
   if (!state.start || !pendingPlans(payload.cwd, state.start).length) return null;
   return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason:

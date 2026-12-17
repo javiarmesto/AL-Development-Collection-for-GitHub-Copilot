@@ -40,7 +40,7 @@ function otherInstructions(project, plansRoot = ".claude/plans") {
     action: `Move the requirement folders from ${norm(declared)}/ to ${plansRoot}/, then set plans.root: "${plansRoot}" (and audits.root: "${plansRoot.replace(/plans$/, "audits")}") in aldc.yaml.` });
   return warnings;
 }
-function initialize({ project, pluginRoot, apply = false, force = false, rollback = false, check = false }) {
+function initialize({ project, pluginRoot, host, apply = false, force = false, rollback = false, check = false }) {
   project = path.resolve(project); pluginRoot = path.resolve(pluginRoot);
   if (overlaps(project, pluginRoot)) throw Error('Choose a project outside the plugin source tree');
   const descriptor = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'surface.json'), 'utf8'));
@@ -84,9 +84,21 @@ function initialize({ project, pluginRoot, apply = false, force = false, rollbac
   const fragment = fs.readFileSync(path.join(pluginRoot, 'project-guidance.md'), 'utf8');
   // Only the ALDC block is managed; preserve surrounding text, including CRLF.
   put(guidance, tx.managedBlock(before, fragment, surface.toUpperCase()), { retain: true, merge: before === null || !before.toString('utf8').includes(`<!-- BEGIN ALDC ${surface.toUpperCase()} -->`) });
+  // Keep a single reversible transaction when CLIs take turns updating a shared project.
+  const previous = JSON.parse(tx.read(project,'.aldc-install/claude.json') || 'null');
+  const codex = host === 'codex' || previous?.files?.['.codex/agents/al-conductor.toml'];
+  let conflicts = [];
+  if (codex) {
+    const adapter = require('./codex-project');
+    conflicts = adapter.conflicts(project);
+    if (apply && conflicts.length) throw Error(conflicts.join('\n'));
+    adapter.addProfiles(project,pluginRoot,put);
+    const preview = tx.apply({root:project,surface,files,force,dryRun:true});
+    if (apply && preview.files.some(f=>f.action==='collision')) throw Error('Review Codex profile collisions before applying');
+  }
   const result = tx.apply({ root: project, surface, files, force, dryRun: !apply });
   const warnings = surface === 'claude' ? otherInstructions(project, plansRoot) : [];
-  return { ...result, surface, guidance, hostLoading: 'unverified', ...(warnings.length ? { warnings } : {}),
+  return { ...result, surface, guidance, ...(codex ? {host:'codex',conflicts} : {}), hostLoading: 'unverified', ...(warnings.length ? { warnings } : {}),
     note: 'Review collisions. Restart the host and inspect loaded sources; do not combine a Codex plugin install with its local bootstrap copies.' };
 }
 if (require.main === module) {
@@ -96,6 +108,7 @@ if (require.main === module) {
     for (let i=0; i<args.length; i++) {
       const arg = args[i];
       if (arg === '--project' && args[i+1]) opts.project = args[++i];
+      else if (arg === '--host' && args[i+1] === 'codex') opts.host = args[++i];
       else if (arg === '--apply') opts.apply = true;
       else if (arg === '--force') opts.force = true;
       else if (arg === '--rollback') opts.rollback = true;
@@ -103,7 +116,7 @@ if (require.main === module) {
       else throw Error(`Unknown or incomplete argument: ${arg}`);
     }
     const result = initialize(opts); console.log(JSON.stringify(result, null, 2));
-    if (result.drift?.length || result.files?.some(f => f.action === 'collision')) process.exitCode = 2;
+    if (result.conflicts?.length || result.drift?.length || result.files?.some(f => f.action === 'collision')) process.exitCode = 2;
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }
 module.exports = { initialize, overlaps, otherInstructions };

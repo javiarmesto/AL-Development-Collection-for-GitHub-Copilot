@@ -18,7 +18,7 @@
     ],
     "SubagentStart": [
       {
-        "matcher": "^aldc(-extras)?:",
+        "matcher": "^aldc(-extras)?:|^al-(architect|spec-agent|conductor|researcher|implementer|reviewer|knowledge-consultant|triage)$",
         "hooks": [
           {
             "type": "command",
@@ -41,7 +41,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Agent|Task",
+        "matcher": "Agent|Task|spawn_agent",
         "hooks": [
           {
             "type": "command",
@@ -51,7 +51,7 @@
         ]
       },
       {
-        "matcher": "Read|Grep|Glob|Agent|Task|Write|Edit|MultiEdit|mcp__.*|al-symbols-mcp-.*|microsoft-docs-.*|al-al_.*",
+        "matcher": "Read|Grep|Glob|Agent|Task|spawn_agent|apply_patch|Write|Edit|MultiEdit|mcp__.*|al-symbols-mcp-.*|microsoft-docs-.*|al-al_.*",
         "hooks": [
           {
             "type": "command",
@@ -61,7 +61,7 @@
         ]
       },
       {
-        "matcher": "SendMessage",
+        "matcher": "SendMessage|send_input|send_message",
         "hooks": [
           {
             "type": "command",
@@ -73,7 +73,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Write|Edit|MultiEdit",
+        "matcher": "Write|Edit|MultiEdit|apply_patch",
         "hooks": [
           {
             "type": "command",

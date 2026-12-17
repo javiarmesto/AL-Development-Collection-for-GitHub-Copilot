@@ -22,6 +22,8 @@ criteria. You approve the design and spec, then review the implementation and te
 
 ## Choose your edition
 
+**[Codex preview · Instalación y pruebas](docs/codex-6.md)** — This branch adds Codex to the shared 6.0.16 plugin. Keep the legacy Codex distribution separate.
+
 Use the **`aldc` plugin** for Claude Code or GitHub Copilot CLI. Choose the **collection**
 for VS Code Copilot Chat. You can follow either edition's plans in VS Code.
 

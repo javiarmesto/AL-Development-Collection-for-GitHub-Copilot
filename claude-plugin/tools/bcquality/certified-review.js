@@ -900,6 +900,10 @@ async function main(argv) {
   let opts;
   try { opts = parseArgs(argv); } catch (e) { console.error(`certified-review: ${e.message}`); return 3; }
   if (opts.help) { console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(13, 22).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')); return 0; }
+  if (require('../../hooks/codex').active() && !opts.dryRun && opts.wait === undefined) {
+    console.error('Codex: certified review requires metered isolated calls. Use factory.js --host codex --step review for domain review. No Claude calls launched.');
+    return 3;
+  }
   if (opts.detach) return detach(opts, argv);
   if (opts.wait !== undefined) return waitFor(opts);
 

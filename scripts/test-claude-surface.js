@@ -9,6 +9,9 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
+// These fixtures simulate Claude/Copilot even when launched from a Codex shell.
+delete process.env.CODEX_THREAD_ID;
+delete process.env.CODEX_SESSION_ID;
 const HOOKS = path.resolve(__dirname, '..', 'claude-plugin', 'hooks');
 const run = (hook, payload, env = {}) => {
   const r = spawnSync(process.execPath, [path.join(HOOKS, hook)], { input: JSON.stringify(payload), encoding: 'utf8', env: { ...process.env, ALDC_GATES: '', CLAUDE_CONFIG_DIR: '', ...env } });
@@ -131,7 +134,7 @@ test('5.5.0: SubagentStart briefs ALDC subagents no PreToolUse briefed (workflow
   assert.ok(start('aldc:al-implementer'), 'the claim is used once');
   assert.strictEqual(start('general-purpose'), null);
   const hooks = JSON.parse(fs.readFileSync(path.join(HOOKS, 'hooks.json'), 'utf8')).hooks;
-  assert.ok(hooks.SubagentStart.some((h) => h.matcher === '^aldc(-extras)?:' && h.hooks.some((c) => c.command.includes('agent-brief.js'))));
+  assert.ok(hooks.SubagentStart.some((h) => new RegExp(h.matcher).test('aldc:al-reviewer') && new RegExp(h.matcher).test('al-reviewer') && h.hooks.some((c) => c.command.includes('agent-brief.js'))));
 });
 
 test('5.5.0: aldc declares aldc-verify and bcquality as dependencies and the session flags a missing or doubled aldc-verify', () => {

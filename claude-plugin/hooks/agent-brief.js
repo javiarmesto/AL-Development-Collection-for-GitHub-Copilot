@@ -104,7 +104,17 @@ function sections(subagentType, cwd, prompt) {
 }
 
 /** PreToolUse on Agent/Task: forces the foreground and appends the context to the prompt (keyword selection sees it). */
+const codexRole = type => /^al-(architect|spec-agent|conductor|researcher|implementer|reviewer|knowledge-consultant|triage)$/.test(type) ? 'aldc:' + type : type;
 function brief(payload) {
+  if (payload?.tool_name === 'spawn_agent') {
+    const input = payload.tool_input;
+    const type = codexRole(input?.agent_type);
+    if (!type?.startsWith('aldc:') || typeof input.message !== 'string') return null;
+    const extra = sections(type, payload.cwd, input.message);
+    if (!extra.length) return null;
+    return { hookSpecificOutput: { hookEventName:'PreToolUse', permissionDecision:'allow',
+      updatedInput: { ...input, message:[input.message,...extra].join('\n\n') } } };
+  }
   const input = payload?.tool_input;
   const type = runtime.agentType(input);
   if (!input || typeof type !== 'string' || !/^aldc(-extras)?:/.test(type)) return null;
@@ -129,7 +139,7 @@ function brief(payload) {
  * workflow launches fire SubagentStart/SubagentStop but not PreToolUse on Agent, so they started without the AL rules.
  */
 function start(payload) {
-  const type = payload?.agent_type;
+  const type = codexRole(payload?.agent_type);
   if (typeof type !== 'string' || !/^aldc(-extras)?:/.test(type)) return null;
   if (payload.session_id) {
     const file = pendingFile(payload.session_id);

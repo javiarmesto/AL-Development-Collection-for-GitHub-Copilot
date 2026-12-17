@@ -2,6 +2,8 @@
 name: skill-al-review-pipeline
 description: Review an AL increment or audit scope using the configured BCQuality provider and evidence-based native coverage. Shared by every scope of al-reviewer (phase, increment, audit); does not implement fixes or run builds.
 ---
+
+**Codex only.** Read [Codex bindings](../../docs/codex-runtime.md) first for paths, delegation, checks and host selection.
 # AL review pipeline
 
 Read [the provider contract](${CLAUDE_PLUGIN_ROOT}/docs/templates/bcquality-provider-contract.md)

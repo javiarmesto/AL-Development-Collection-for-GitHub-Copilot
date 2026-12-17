@@ -6,6 +6,7 @@ const os = require('os');
 const crypto = require('crypto');
 const path = require('path');
 
+const codex = require('./codex');
 const PLUGIN_ROOT = path.resolve(__dirname, '..');
 const GATES = ['human', 'pre-approved'];
 
@@ -110,6 +111,7 @@ const agentType = (input) => input?.subagent_type ?? input?.agent_type;
  *  node "${CLAUDE_PLUGIN_ROOT}/tools/factory/factory.js" found no file there. Under Copilot CLI the hooks give the
  *  model the path; elsewhere this is empty. */
 function pluginRootNote(env = process.env, root = path.resolve(__dirname, '..')) {
+  if (codex.active(env)) return `ALDC on Codex: resolve CLAUDE_PLUGIN_ROOT as ${root}. Read ${path.join(root, 'docs/codex-runtime.md')} before acting. Use --host codex for factory steps.`;
   if (!env.COPILOT_CLI) return '';
   return `ALDC on Copilot CLI: this host does not expand \`\${CLAUDE_PLUGIN_ROOT}\` in ALDC's agent and skill instructions, and that variable is not set in your shell. Read it as ${root} and write that path in every command, for example node "${path.join(root, 'tools', 'factory', 'factory.js')}".`;
 }
@@ -163,10 +165,17 @@ function bcqualityResolve(env = process.env) {
     const none = { root: null, source: 'env', declared, note: null };
     if (!fs.existsSync(declared)) return { ...none, problem: `BCQUALITY_HOME names ${declared}, which does not exist. ALDC does not fall back to another BCQuality copy. ${fix}` };
     if (!isBcqualityRoot(declared)) return { ...none, problem: `BCQUALITY_HOME names ${declared}, which is not a BCQuality plugin (no skills/al-code-review/SKILL.md, or its plugin.json names another plugin). ALDC does not fall back to another BCQuality copy. ${fix}` };
-    const other = env.COPILOT_CLI ? null : bcqualityClaudeInstall();
+    const other = env.COPILOT_CLI || codex.active(env) ? null : bcqualityClaudeInstall();
     const note = other && !samePath(other.root, declared)
       ? `Claude Code also has BCQuality installed at ${other.root}. ALDC uses BCQUALITY_HOME; if this session loads the other copy, point BCQUALITY_HOME at it.` : null;
     return { root: declared, source: 'env', declared, problem: null, note };
+  }
+  if (codex.active(env)) {
+    const roots = codex.candidates('bcquality', isBcqualityRoot, env);
+    const root = roots.length === 1 ? roots[0] : null;
+    return { root, source: root ? 'codex-cache' : 'none', declared:null,
+      problem: roots.length > 1 ? 'Multiple BCQuality copies in Codex. Set BCQUALITY_HOME to the loaded version.' : null,
+      note: root ? 'Confirm this cached BCQuality path matches the active skill.' : 'Set BCQUALITY_HOME to the BCQuality plugin loaded by Codex.' };
   }
   if (env.COPILOT_CLI) {
     const beside = bcqualityBeside(PLUGIN_ROOT);
@@ -204,7 +213,7 @@ function bcqualityProvenance(root, env = process.env) {
   const session = bcqualityResolve(env);
   let rootSource = samePath(session.root, root) ? session.source : null;
   if (!rootSource) {
-    const claude = env.COPILOT_CLI ? null : bcqualityClaudeInstall();
+    const claude = env.COPILOT_CLI || codex.active(env) ? null : bcqualityClaudeInstall();
     rootSource = claude && samePath(claude.root, root) ? claude.source : (samePath(env.BCQUALITY_HOME, root) ? 'env' : 'given');
   }
   const manifest = readJson(path.join(root, 'plugin.json')) || readJson(path.join(root, '.claude-plugin', 'plugin.json'));

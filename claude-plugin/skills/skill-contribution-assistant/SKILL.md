@@ -3,6 +3,8 @@ name: skill-contribution-assistant
 description: Guides contributors to design, polish, and submit high-quality skills for AL Copilot Skill Collection. Use when creating a new community skill, improving a draft skill, or evaluating whether a user request can become a reusable skill. Includes non-intrusive opportunity detection and mandatory onboarding questions once the author confirms they want to build the skill.
 ---
 
+**Codex only.** Read [Codex bindings](../../docs/codex-runtime.md) first for paths, delegation, checks and host selection.
+
 # Business Central Skill Authoring Playbook
 
 This skill helps contributors move from idea to PR-ready skill with consistent quality standards.

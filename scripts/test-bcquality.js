@@ -285,7 +285,8 @@ try {
   for (const base of ['claude-plugin','copilot-cli-plugin','plugins/aldc-codex']) {
     const codex=base.includes('codex');
     const tool=codex ? 'skills/aldc/scripts/bcquality/config.js':'tools/bcquality/config.js';
-    let copy=fs.readFileSync(path.join(root,base,tool),'utf8');
+    const readText = rel => fs.readFileSync(path.join(root,rel),'utf8').replace(/\r\n/g,'\n');
+    let copy=readText(path.join(base,tool));
     // The maintained Claude copy differs only in its default roots (.claude/ instead of .github/)
     // and, since 6.0.16, in falling back to the js-yaml copy it ships (tools/vendor) on a clean install.
     if (base==='claude-plugin') {
@@ -300,9 +301,9 @@ try {
       .filter(l=>!l.includes('// Claude Code copy:') && !l.includes('roots (claude-plugin/aldc.yaml)')).join('\n')
       .replace("'.claude/plans', 'plans.root'","'.github/plans', 'plans.root'")
       .replace("'.claude/audits', 'audits.root'","'.github/audits', 'audits.root'");
-    assert.equal(copy,fs.readFileSync(path.join(root,'tools/bcquality/config.js'),'utf8'));
+    assert.equal(copy,readText('tools/bcquality/config.js'));
     const contract=codex?'skills/aldc/references/templates/bcquality-provider-contract.md':'docs/templates/bcquality-provider-contract.md';
-    assert.equal(fs.readFileSync(path.join(root,base,contract),'utf8'),fs.readFileSync(path.join(root,'docs/templates/bcquality-provider-contract.md'),'utf8'));
+    assert.equal(readText(path.join(base,contract)),readText('docs/templates/bcquality-provider-contract.md'));
   }
   console.log(`BCQuality: ${checks} command checks plus configuration/packaging assertions passed; synthetic fixtures only.`);
 } finally { fs.rmSync(temp,{recursive:true,force:true}); }

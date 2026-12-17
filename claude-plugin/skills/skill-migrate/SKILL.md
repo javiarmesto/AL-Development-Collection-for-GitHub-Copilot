@@ -3,6 +3,8 @@ name: skill-migrate
 description: AL version migration for Business Central. Use when upgrading extensions between BC versions, handling breaking changes, or implementing rollback strategies.
 ---
 
+**Codex only.** Read [Codex bindings](../../docs/codex-runtime.md) first for paths, delegation, checks and host selection.
+
 # Skill: AL Project Migration
 
 ## Purpose

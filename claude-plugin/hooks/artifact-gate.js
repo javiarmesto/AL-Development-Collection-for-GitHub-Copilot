@@ -44,6 +44,13 @@ function subscriberProblems(text) {
 }
 
 function gate(payload) {
+  if (payload?.tool_name === 'apply_patch') {
+    for (const edit of require('./codex').edits(payload)) {
+      const result = gate(edit);
+      if (result) return result;
+    }
+    return null;
+  }
   if (!/^(Write|Edit|MultiEdit)$/.test(payload?.tool_name || '')) return null;
   const file = runtime.toolFile(payload.tool_input);
   const text = runtime.read(file);

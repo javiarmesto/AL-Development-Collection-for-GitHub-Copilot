@@ -85,7 +85,7 @@ function workDir(project) {
   return { dir: '.aldc', source: 'default' };
 }
 
-const HOST_DIRS = ['.claude', '.agents', '.aldc'];
+const HOST_DIRS = ['.claude', '.agents', '.aldc', '.codex', '.aldc-install'];
 
 /** Project-relative folders (forward slashes) that are never integrated, outermost only. */
 function unshipped(project) {

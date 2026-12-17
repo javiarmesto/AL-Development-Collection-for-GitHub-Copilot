@@ -49,6 +49,7 @@ const writeState = (project, req, s) => { fs.mkdirSync(path.dirname(stateFile(pr
 
 /** Whether a relative path (forward slashes) is inside one of the folders that are never integrated. */
 function left(file, dirs) {
+  if (/^(?:AGENTS(?:\.override)?|CLAUDE(?:\.local)?)\.md$/i.test(file)) return true;
   const f = WIN ? file.toLowerCase() : file;
   return dirs.some((d) => { const w = WIN ? d.toLowerCase() : d; return f === w || f.startsWith(w + '/'); });
 }
@@ -193,7 +194,10 @@ function integrateTicket(project, req, id, worktree) {
   const save = (r) => { fs.writeFileSync(path.join(ticketsDir(project, req), `${ticket.data.id}.integration.json`), JSON.stringify({ ...record, ...r }, null, 2) + '\n'); return { ...record, ...r }; };
 
   // Commits the agent made anyway count too: check them like uncommitted files.
-  const committed = out(git(worktree, ['diff', '--name-only', `${branch}...HEAD`], { allowFail: true })).split(/\r?\n/).filter((f) => f && !left(f, skip));
+  const committed = git(worktree, ['diff','--name-only','--no-renames','-z',`${branch}...HEAD`]).stdout.split('\0').filter(Boolean);
+  const stagedPaths = git(worktree, ['diff','--cached','--name-only','--no-renames','-z']).stdout.split('\0').filter(Boolean);
+  const local = [...committed,...stagedPaths].filter(f=>left(f,skip));
+  if (local.length) return save({status:'refused', problems:local.map(f=>f+' is local host state and cannot be integrated')});
   if (!files.length && !committed.length) return save({ status: 'empty', problems: [`the worktree has no changes outside ${skip.join(', ')}: nothing to integrate`] });
   const toCheck = [...files, ...committed.filter((f) => !files.some((x) => x.file === f)).map((file) => ({ file, deleted: !fs.existsSync(path.join(worktree, file)) }))];
   const { problems, objects } = check(worktree, ticket, toCheck);
@@ -235,7 +239,10 @@ function commitIntegration(project, req, message) {
   if (!message) throw new Error('--message "<text>" is required');
   const branch = branchName(req);
   if (currentBranch(project) !== branch) throw new Error(`the main checkout is not on ${branch}`);
-  const files = changedFiles(project, unshipped(project));
+  const skip = unshipped(project);
+  const staged = git(project,['diff','--cached','--name-only','--no-renames','-z']).stdout.split('\0');
+  if (staged.some(f=>left(f,skip))) throw Error('Unstage host instructions and local state before integration');
+  const files = changedFiles(project, skip);
   if (!files.length) return { status: 'clean', files: [] };
   for (const { file, deleted } of files) git(project, deleted ? ['rm', '--cached', '--quiet', '--', file] : ['add', '--', file]);
   git(project, [...identity(project), 'commit', '--quiet', '-m', message]);
@@ -296,6 +303,8 @@ function main(argv) {
   const [cmd, req, id] = args;
   if (!cmd || !req) { console.error('usage: integrate.js <prepare|ticket|discard|commit|cleanup|status> <req> [T-NN] [--worktree <path>] [--message "<m>"] [--project .]'); return 3; }
   try {
+    if (cmd !== 'status' && fs.existsSync(path.join(plansRoot(project),'.factory.lock')))
+      throw Error('A factory holds this checkout. Finish it before interactive integration.');
     let r;
     if (cmd === 'prepare') r = prepare(project, req);
     else if (cmd === 'ticket') r = integrateTicket(project, req, id, worktree);

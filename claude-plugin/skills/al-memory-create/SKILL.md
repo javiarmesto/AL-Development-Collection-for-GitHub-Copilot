@@ -4,6 +4,8 @@ description: "Generate or update memory.md file tracking decisions, changes, and
 disable-model-invocation: true
 ---
 
+**Codex only.** Read [Codex bindings](../../docs/codex-runtime.md) first for paths, delegation, checks and host selection.
+
 > **Claude Code runtime:** read `${CLAUDE_PLUGIN_ROOT}/docs/claude-runtime.md` before running this workflow (gates, tools, paths, `<Name from $ARGUMENTS>` inputs). It runs in the main session.
 
 # AL Memory File Generator

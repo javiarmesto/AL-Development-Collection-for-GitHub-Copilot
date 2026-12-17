@@ -274,8 +274,15 @@ function sameFinding(a, b) {
 
 /** 6.0.13: the host a lone step runs on. Copilot CLI sets COPILOT_CLI in the shell of its agents (checked
  * with 1.0.124), so the Conductor and /aldc:review need no --host there. */
-function defaultHost(env = process.env) {
-  return env.ALDC_FACTORY_HOST || (env.COPILOT_CLI ? 'copilot' : 'claude');
+function defaultHost(env = process.env, dir = __dirname) {
+  if (env.ALDC_FACTORY_HOST) return env.ALDC_FACTORY_HOST;
+  if (env.COPILOT_CLI) return 'copilot';
+  if (env.CLAUDECODE) return 'claude';
+  const cache = env.CODEX_HOME && path.join(env.CODEX_HOME,'plugins','cache');
+  const inside = cache && path.relative(cache,dir);
+  const installed = /[\\/]\.codex[\\/]plugins[\\/]cache[\\/]/i.test(dir) ||
+    (inside && !path.isAbsolute(inside) && inside.split(path.sep)[0] !== '..');
+  return env.CODEX_THREAD_ID || env.CODEX_SESSION_ID || installed ? 'codex' : 'claude';
 }
 
 /** The last fenced JSON block of an answer that parses and that `accept` takes; null when there is none. */
@@ -326,7 +333,10 @@ function pluginRuntime(here = __dirname) {
  */
 function bcqRoot(env = process.env, rt = null) {
   const isRoot = (d) => fs.existsSync(path.join(d, 'skills', 'al-code-review', 'SKILL.md'));
-  const loaded = String(env.ALDC_FACTORY_PLUGIN_DIRS || '').split(path.delimiter).filter(Boolean).map((d) => path.resolve(d)).find(isRoot) || null;
+  const candidates = String(env.ALDC_FACTORY_PLUGIN_DIRS || '').split(path.delimiter).filter(Boolean).map((d) => path.resolve(d)).filter(isRoot);
+  if (defaultHost(env) === 'codex' && candidates.some(d=>otherRoot(candidates[0],d)))
+    return {root:null,source:'plugin-dir',problem:'Multiple BCQuality roots in ALDC_FACTORY_PLUGIN_DIRS'};
+  const loaded = candidates[0] || null;
   const same = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
   if (env.BCQUALITY_HOME) {
     const declared = path.resolve(String(env.BCQUALITY_HOME));
@@ -398,7 +408,7 @@ function bcqProvider(project, env = process.env, rt = pluginRuntime()) {
   const skill = (name) => { const f = path.join(root, 'skills', name, 'SKILL.md'); return fs.existsSync(f) ? f : null; };
   const LAYERS = ['custom', 'community', 'microsoft'];
   return {
-    root, source: resolved.source || null, index: bcqIndex(root, project, env, rt), version: manifest.version || null, knowledge: skill('al-knowledge'), review: skill('al-code-review'), runtime: !!rt,
+    root, requireRoot: defaultHost(env) === 'codex', source: resolved.source || null, index: bcqIndex(root, project, env, rt), version: manifest.version || null, knowledge: skill('al-knowledge'), review: skill('al-code-review'), runtime: !!rt,
     /** The review skill of a knowledge domain, in the layer that takes precedence; null when BCQuality has none. */
     leaf: (domain) => LAYERS.map((l) => path.join(root, l, 'skills', 'review', `al-${domain}-review.md`)).find((f) => fs.existsSync(f)) || null,
     /** Knowledge domains of the articles ALDC's keyword selection picks for these files, most articles first. */
@@ -467,7 +477,9 @@ function cannotRun(status, output, error) {
 function findVerify(root = path.resolve(__dirname, '..', '..'), env = process.env) {
   const script = (d) => path.join(d, 'scripts', 'al-verify.js');
   const ok = (d) => fs.existsSync(script(d));
-  if (env.ALDC_VERIFY_ROOT) return ok(env.ALDC_VERIFY_ROOT) ? script(env.ALDC_VERIFY_ROOT) : null;
+  if (env.ALDC_VERIFY_ROOT) return ok(env.ALDC_VERIFY_ROOT) ? script(path.resolve(env.ALDC_VERIFY_ROOT)) : null;
+  // A sibling cache is not authority to execute an arbitrary verifier.
+  if (defaultHost(env) === 'codex') return null;
   const list = (d) => { try { return fs.readdirSync(d).map((n) => path.join(d, n)); } catch { return []; } };
   const named = (p) => /aldc-verify/i.test(path.basename(p));
   const beside = list(path.dirname(root)).filter(named).filter(ok);
@@ -630,9 +642,11 @@ async function bcqKnowledge({ req, dir, project, bcq, limits = { questions: 3 },
     const r = parsed?.response || (parsed?.outcome ? parsed : null);
     const cited = (Array.isArray(r?.references) ? r.references : []).map((x) => String(x?.path || ''));
     const missing = r ? notInBcq(bcq.root, cited) : [];
-    const elsewhere = otherRoot(bcq.root, parsed?.invocation?.pluginRoot);
+    const reported = parsed?.invocation?.pluginRoot;
+    const elsewhere = bcq.requireRoot && (typeof reported !== 'string' || !path.isAbsolute(reported)) ? 'missing absolute pluginRoot' : otherRoot(bcq.root, reported);
     const why = !res.ok ? `the consultation failed: ${clip(res.error, 200) || 'no error text'}` : !r ? 'no knowledge-response JSON in the answer'
       : elsewhere ? `it ran on BCQuality at ${clip(elsewhere, 160)}, not on the run's root ${bcq.root}`
+      : bcq.requireRoot && (!cited.length || !r.answer?.trim?.()) ? 'no article-backed answer'
       : r.question !== q.question ? 'the answer does not repeat the question as asked' : missing.length ? `it cites ${missing.length} article(s) that are not in the installed BCQuality`
       : !['completed', 'partial'].includes(r.outcome) ? `outcome ${r.outcome || 'missing'}${r['outcome-reason'] ? `: ${clip(r['outcome-reason'], 200)}` : ''}` : null;
     fs.writeFileSync(path.join(dir, 'knowledge', `${id}.json`), JSON.stringify({ id, domain: q.domain, question: q.question, kept: !why, ...(why ? { reason: why } : {}), invocation: parsed?.invocation || null, response: r }, null, 2) + '\n');
@@ -717,10 +731,14 @@ async function bcqReview({ req, dir, project, bcq, limits = { domains: 5, priori
     const r = parsed?.report || null;
     const skill = r?.skill?.id || null;
     // Entry's own record (no-match, failed) has no findings; a failed report's findings are not reliable (DO).
-    const elsewhere = otherRoot(bcq.root, parsed?.invocation?.pluginRoot);
-    const usable = !!r && !elsewhere && skill !== 'entry' && ['completed', 'partial'].includes(r.outcome) && Array.isArray(r.findings);
-    const row = { domain: d.domain, articles: d.articles, ...(d.replaces ? { replaces: d.replaces } : {}), ...(priority.includes(d.domain) ? { priority: true } : touched.includes(d.domain) ? { touched: true } : {}), skill, outcome: !res.ok ? 'failed' : r ? (elsewhere ? 'other-root' : r.outcome || null) : 'unreadable',
-      ...(!res.ok ? { reason: clip(res.error, 200) || 'the step failed' } : !r ? { reason: 'no BCQuality-Report JSON in the answer' } : elsewhere ? { reason: `ran on BCQuality at ${clip(elsewhere, 160)}, not on the run's root` } : r['outcome-reason'] && !usable ? { reason: clip(r['outcome-reason'], 300) } : {}),
+    const reported = parsed?.invocation?.pluginRoot;
+    const elsewhere = bcq.requireRoot && (typeof reported !== 'string' || !path.isAbsolute(reported)) ? 'missing absolute pluginRoot' : otherRoot(bcq.root, reported);
+    const unverified = bcq.requireRoot && r && (!skill || !Array.isArray(r.findings) ||
+      !parsed.invocation?.dispatch?.includes?.(skill) || skill !== 'al-'+d.domain+'-review' ||
+      !Array.isArray(parsed.invocation?.articlesRead) || notInBcq(bcq.root,parsed.invocation.articlesRead.map(String)).length > 0);
+    const usable = res.ok && !!r && !elsewhere && !unverified && skill !== 'entry' && ['completed', 'partial'].includes(r.outcome) && Array.isArray(r.findings);
+    const row = { domain: d.domain, articles: d.articles, ...(d.replaces ? { replaces: d.replaces } : {}), ...(priority.includes(d.domain) ? { priority: true } : touched.includes(d.domain) ? { touched: true } : {}), skill, outcome: !res.ok ? 'failed' : r ? (elsewhere ? 'other-root' : unverified ? 'unverified' : r.outcome || null) : 'unreadable',
+      ...(!res.ok ? { reason: clip(res.error, 200) || 'the step failed' } : !r ? { reason: 'no BCQuality-Report JSON in the answer' } : elsewhere ? { reason: `ran on BCQuality at ${clip(elsewhere, 160)}, not on the run's root` } : unverified ? { reason: 'Missing domain dispatch, articles or findings' } : r['outcome-reason'] && !usable ? { reason: clip(r['outcome-reason'], 300) } : {}),
       route: parsed?.invocation?.route || null, index: parsed?.invocation?.index ? clip(parsed.invocation.index, 120) : null, articlesRead: (parsed?.invocation?.articlesRead || []).length, findings: 0 };
     if (usable) {
       reports.push(r);
@@ -782,7 +800,7 @@ async function bcqStep(opts) {
     const r = crew.roles[role];
     const agent = r.agent?.[host.name] ?? null;
     const res = await host.run({ role, agent, prompt, cwd: project, ticket: null, attempt: 1, budget: r.budget, timeoutMs: Math.min(r.timeoutMin, minutes) * 60e3, project, req });
-    note('role', { role, agent, ...detail, ok: res.ok, exit: res.exit, cost: res.cost, seconds: res.seconds, session: res.session, ...(res.ok ? {} : { error: clip(res.error) || 'no error text, and no answer' }) });
+    note('role', { role, agent, ...detail, ok: res.ok, exit: res.exit, cost: res.cost, ...(res.usage ? {usage:res.usage} : {}), seconds: res.seconds, session: res.session, ...(res.ok ? {} : { error: clip(res.error) || 'no error text, and no answer' }) });
     return res;
   };
   const by = 'ALDC (factory.js --step, outside the calling agent)';
@@ -812,7 +830,7 @@ async function bcqStep(opts) {
       : { result: n.result || 'failed', execution: n.execution, 'skills-run': n['skills-run'] || [], domains: n.domains || {}, ...(n['not-run'] ? { 'not-run': n['not-run'] } : {}), ...(n.replaced ? { replaced: n.replaced } : {}), counts: n.findings || {}, ...(n.rejected ? { rejected: n.rejected } : {}),
         file: r.provider?.file || (n.file ? path.join(dir, n.file) : null), gating: r.findings.filter((x) => /^(blocker|major)$/i.test(String(x.severity))).map(brief), other: r.findings.filter((x) => !/^(blocker|major)$/i.test(String(x.severity))).map(brief) };
   } else throw new Error(`unknown step ${which}: probe, knowledge or review`);
-  run.cost = +run.steps.reduce((t, x) => t + (x.cost || 0), 0).toFixed(4);
+  run.cost = host.name === 'codex' ? null : +run.steps.reduce((t, x) => t + (x.cost || 0), 0).toFixed(4);
   run.seconds = Math.round((Date.now() - started) / 1000);
   run.result = result.result;
   save();
@@ -848,12 +866,39 @@ function certifiedCommand(command, { base, left }) {
   return { command: c.replace(/certified-review\.js(["']?)/, `certified-review.js$1 --max-total-usd ${usd}`), capped: true };
 }
 
+// A checkout can only host one factory at a time: integration switches branches
+// and reclaims abandoned worktrees. Never silently steal a lock after a crash.
 async function runFactory(opts) {
+  const project = path.resolve(opts.project || '.');
+  if (!opts.req || /[\\/\x00-\x1f:]/.test(opts.req) || /^\.{1,2}$/.test(opts.req)) throw Error('Invalid requirement name');
+  if (opts.host.name === 'codex') {
+    if (opts.caps?.budgetUsd !== null) throw Error('Codex does not report USD. Explicit --budget unmetered is required. Time and retry limits still apply.');
+    if (offeredCertification(opts)) throw Error('Certified review needs metered, independently verified leaf calls. Use domain review on Codex.');
+    const rt = pluginRuntime();
+    if (!rt || plansRoot(project) !== path.resolve(project,'.claude/plans')) throw Error('Use claude-plugin/tools/factory/factory.js with shared .claude/plans');
+    const issues = require(path.join(rt.PLUGIN_ROOT,'scripts/codex-project')).conflicts(project);
+    if (issues.length) throw Error(issues.join('\n'));
+  }
+  const lock = path.join(plansRoot(project),'.factory.lock');
+  fs.mkdirSync(path.dirname(lock),{recursive:true});
+  try { fs.writeFileSync(lock, JSON.stringify({pid:process.pid, host:opts.host.name, req:opts.req, started:new Date().toISOString()}), {flag:'wx'}); }
+  catch (e) { if (e.code==='EEXIST') throw Error('Factory lock held. Check the owner before recovering '+lock); throw e; }
+  try { return await runLocked(opts); }
+  finally { fs.unlinkSync(lock); }
+}
+
+function offeredCertification(opts) {
+  return !/^(none|off)?$/i.test(opts.certified ?? opts.crew?.certified ?? '');
+}
+
+async function runLocked(opts) {
   const project = path.resolve(opts.project || '.');
   const req = opts.req;
   const crew = opts.crew || JSON.parse(read(path.join(__dirname, 'crew.json')));
   const host = opts.host;
   const caps = { ...crew.caps, ...(opts.caps || {}) };
+  const metered = host.name !== 'codex';
+  const ceiling = metered ? caps.budgetUsd : Infinity;
   // 6.0.9: with no verify command, the caller may offer one it found (the CLI offers aldc-verify's).
   const off = (v) => (typeof v === 'string' && /^(none|off)$/i.test(v.trim()) ? null : v);
   const own = opts.verify ?? crew.verify;
@@ -862,6 +907,7 @@ async function runFactory(opts) {
   // aldc.yaml testing.runner), which until now only the interactive roles read.
   const ownTest = opts.test ?? crew.test;
   const foundTest = ownTest == null && opts.findTest ? opts.findTest() : null;
+  if (!metered && off(opts.certified ?? crew.certified)) throw Error('Certified review is unavailable on Codex.');
   const given = { verify: off(own ?? found), test: off(ownTest ?? foundTest?.command), certified: off(opts.certified ?? crew.certified) };
   // 6.0.3: a Git Bash path in a command fails in cmd.exe on every try (pilot: 3 integrators fixed sound code).
   const commands = Object.fromEntries(Object.entries(given).map(([k, v]) => [k, nativePaths(v)]));
@@ -891,8 +937,8 @@ async function runFactory(opts) {
     // 6.0.12: budget that steps still running hold is not spent. A step that cannot get its role's budget
     // waits for one of them to end; before, four BCQuality steps in parallel reserved the whole cap and the
     // run stopped with "budget cap reached: 2.16 of 6 USD" (first run with a real model on Claude Code).
-    while (reserved > 0 && caps.budgetUsd - spent() - reserved < r.budget) await new Promise((ok) => waiting.push(ok));
-    const left = caps.budgetUsd - spent() - reserved;
+    while (reserved > 0 && ceiling - spent() - reserved < r.budget) await new Promise((ok) => waiting.push(ok));
+    const left = ceiling - spent() - reserved;
     const timeLeft = caps.hours * 3600e3 - (Date.now() - started);
     if (left <= 0) throw new Blocked(`budget cap reached: ${spent().toFixed(2)} of ${caps.budgetUsd} USD`);
     if (timeLeft <= 0) throw new Blocked(`time cap reached: ${caps.hours} h`);
@@ -903,9 +949,11 @@ async function runFactory(opts) {
     try { res = await host.run({ role, agent, prompt, cwd, ticket, attempt, budget, timeoutMs: Math.min(r.timeoutMin * 60e3, timeLeft), project, req }); }
     // The waiters resume after this function has logged the step's cost: nothing awaits in between.
     finally { reserved -= budget; waiting.splice(0).forEach((ok) => ok()); }
-    note('role', { role, agent, ticket, ...detail, attempt, cwd: path.relative(project, cwd).split(path.sep).join('/') || '.', ok: res.ok, exit: res.exit, cost: res.cost, seconds: res.seconds, session: res.session,
+    note('role', { role, agent, ticket, ...detail, attempt, cwd: path.relative(project, cwd).split(path.sep).join('/') || '.', ok: res.ok, exit: res.exit, cost: res.cost, ...(res.usage ? {usage:res.usage} : {}), seconds: res.seconds, session: res.session,
       // 6.0.6: a failed role says why in the log; before, only its exit code was kept.
       ...(res.ok ? {} : { error: clip(res.error) || 'no error text, and no answer' }) });
+    if (!metered && !res.ok && !['implementer','knowledge','standards','retro'].includes(role))
+      throw new Blocked(`Codex ${role} failed: ${clip(res.error) || 'incomplete answer'}`);
     return res;
   }
   function shell(kind, command, detail = {}) {
@@ -1056,6 +1104,8 @@ async function runFactory(opts) {
     // 0. The factory works on the main checkout: checked before any role spends money (6.0.3).
     const where = I.checkout(project);
     if (!where.ok) throw new Blocked(where.reason);
+    if (!metered && (shipping().size || spawnSync('git',['diff','--cached','--quiet'],{cwd:project}).status !== 0))
+      throw new Blocked('Commit or set aside unrelated changes before starting the Codex factory.');
     // An approved spec is the factory's input; everything before it stays human.
     if (!fs.existsSync(path.join(dir, `${req}.spec.md`))) throw new Blocked(`no approved spec: ${path.relative(project, path.join(dir, `${req}.spec.md`))}`);
     // 6.0.4: an open hitl decision without a default is not a mode, it is a missing approval (S1).
@@ -1250,7 +1300,7 @@ async function runFactory(opts) {
       const last = run.steps.filter((x) => x.kind === 'role' && x.role === 'spec-reviewer').at(-1) || {};
       const why = !m.length ? null : !fixMinor ? 'turned off (minor: report)' : corrected.minor >= 2 ? 'two corrections already made' :
         corrected.minor && !repeated.length ? 'one correction already made, and the review repeats none of its findings' :
-        caps.budgetUsd - spent() - reserved < 3 * (last.cost || 0) ? 'not enough of the run budget left' :
+        ceiling - spent() - reserved < 3 * (last.cost || 0) ? 'not enough of the run budget left' :
         caps.hours * 3600e3 - (Date.now() - started) < 3000 * (last.seconds || 0) ? 'not enough of the run time left' : null;
       // 6.0.8: the log names what gated; the report file is overwritten by the next attempt.
       note('review', { axis: 'spec', verdict: (report.review || report['Review-Report']?.review || {}).verdict || null, gating: g.length, ...(g.length ? { findings: g.map((f) => ({ id: f.id || null, severity: f.severity || null, message: clip(f.message || f.title || '', 300) })) } : {}),
@@ -1322,7 +1372,7 @@ async function runFactory(opts) {
     if (commands.certified) {
       // 6.0.4 (H2): the certified review gets what is left of the run budget as its own total; the run
       // cap is checked only between steps, and Pleo's certified step spent 12.44 USD of 7.7 left.
-      const left = Math.floor((caps.budgetUsd - spent() - reserved) * 100) / 100;
+      const left = Math.floor((ceiling - spent() - reserved) * 100) / 100;
       const cmd = certifiedCommand(commands.certified, { base: base || 'main', left });
       if (left <= 0) note('certified', { result: 'not-run', reason: `no run budget left (${spent().toFixed(2)} of ${caps.budgetUsd} USD spent)` });
       else {
@@ -1340,11 +1390,27 @@ async function runFactory(opts) {
     // it, and the reporter listed its reason as an open risk. A run that blocks from here writes it again.
     if (fs.existsSync(path.join(dir, 'blocked.md'))) { fs.rmSync(path.join(dir, 'blocked.md'), { force: true }); note('unblocked', { removed: 'blocked.md' }); }
     // 6. Final report, written by a role from the files.
-    if (!fs.existsSync(path.join(dir, `${req}-complete.md`))) { const before = shipping(); await step('reporter', { prompt: P.reporter(req, dir, run.signoff, { usd: spent().toFixed(2), roles: run.steps.filter((x) => x.kind === 'role').length }) }); contain('reporter', before); }
+    if (host.name === 'codex' && fs.existsSync(path.join(dir, `${req}-complete.md`)))
+      fs.renameSync(path.join(dir,req+'-complete.md'),path.join(dir,req+'-previous-'+Date.now()+'.md'));
+    if (!fs.existsSync(path.join(dir, `${req}-complete.md`))) { const before = shipping(); await step('reporter', { prompt: P.reporter(req, dir, run.signoff, metered && { usd: spent().toFixed(2), roles: run.steps.filter((x) => x.kind === 'role').length }) }); contain('reporter', before); }
     if (!fs.existsSync(path.join(dir, `${req}-complete.md`))) throw new Blocked('the reporter wrote no final report');
+    if (host.name === 'codex') {
+      const validator = require(path.join(pluginRuntime().PLUGIN_ROOT,'scripts/check-codex'));
+      let problems;
+      try { problems = validator.check(project, base, req); }
+      catch (e) { problems = ['Cannot verify the final report: '+e.message]; }
+      note('codex-check', {problems});
+      if (problems.length) {
+        const report = path.join(dir,req+'-complete.md');
+        fs.renameSync(report, path.join(dir,req+'-rejected-'+Date.now()+'.md'));
+        throw new Blocked(problems.join('; '));
+      }
+    }
     run.outcome = 'finished'; save();
     await retro();
   } catch (e) {
+    if (!metered && run.outcome === 'running' && run.steps.some(s=>s.role==='reporter') && fs.existsSync(path.join(dir,req+'-complete.md')))
+      fs.renameSync(path.join(dir,req+'-complete.md'),path.join(dir,req+'-rejected-'+Date.now()+'.md'));
     if (!(e instanceof Blocked)) { run.outcome = 'failure'; run.error = e.message; save(); throw e; }
     run.outcome = 'blocked'; run.reason = e.message;
     const s = T.summary(project, req);
@@ -1353,13 +1419,13 @@ async function runFactory(opts) {
     save();
     await retro();
   } finally {
-    run.seconds = Math.round((Date.now() - started) / 1000); run.cost = +spent().toFixed(4); save();
+    run.seconds = Math.round((Date.now() - started) / 1000); run.cost = metered ? +spent().toFixed(4) : null; save();
     // 6.0.11: the report is written before the run closes, so its cost left out the reporter and the
     // retrospective, and a model added the rest up (cronus-042: 1.52 in the report, 1.74 spent).
     const done = path.join(dir, `${req}-complete.md`);
     if (run.outcome === 'finished' && fs.existsSync(done)) {
       const all = history.runs.filter((r) => typeof r.cost === 'number');
-      const line = `**Factory cost (written by the runner):** ${run.cost.toFixed(2)} USD and ${run.seconds} s in the run that finished${all.length > 1 ? `; ${all.reduce((n, r) => n + r.cost, 0).toFixed(2)} USD over the ${all.length} runs of this requirement` : ''}. Source: factory-run.json.`;
+      const line = !metered ? `**Factory cost (written by the runner):** USD unknown. ${run.seconds} s. See factory-run.json for reported token usage.` : `**Factory cost (written by the runner):** ${run.cost.toFixed(2)} USD and ${run.seconds} s in the run that finished${all.length > 1 ? `; ${all.reduce((n, r) => n + r.cost, 0).toFixed(2)} USD over the ${all.length} runs of this requirement` : ''}. Source: factory-run.json.`;
       const body = read(done).replace(/\r?\n*\*\*Factory cost \(written by the runner\):\*\*[^\n]*\n?$/, '').replace(/\s+$/, '');
       fs.writeFileSync(done, `${body}\n\n${line}\n`);
     }
@@ -1379,13 +1445,18 @@ async function main(argv) {
   const verify = opt('--verify'), test = opt('--test'), certified = opt('--certified'), request = opt('--request');
   const only = opt('--step'), base = opt('--base'), files = opt('--files'), out = opt('--out'), minutes = opt('--minutes'), questions = opt('--questions'), domains = opt('--domains');
   const [req] = args;
-  if (!req && !only) { console.error(`usage: factory.js <req> [--project .] [--host ${hosts().join('|')}] [--crew crew.json] [--budget USD] [--hours H] [--parallel N] [--verify cmd] [--test cmd] [--certified cmd] [--minor fix|report] [--whitespace fix|report|off] [--bcquality on|off]\n       factory.js [<req>] --step probe|knowledge|review|whitespace [--project .] [--host …] [--base <commit>] [--files a.al,b.al] [--questions N] [--domains N] [--out file] [--fix]`); return 3; }
+  if (req && (/[\\/\x00-\x1f:]/.test(req) || /^\.{1,2}$/.test(req))) { console.error('Invalid requirement name'); return 3; }
+  if (!req && !only) { console.error(`usage: factory.js <req> [--project .] [--host ${hosts().join('|')}] [--crew crew.json] [--budget USD|unmetered] [--hours H] [--parallel N] [--verify cmd] [--test cmd] [--certified cmd] [--minor fix|report] [--whitespace fix|report|off] [--bcquality on|off]\n       factory.js [<req>] --step probe|knowledge|review|whitespace [--project .] [--host …] [--base <commit>] [--files a.al,b.al] [--questions N] [--domains N] [--out file] [--fix]`); return 3; }
+  if (!hosts().includes(hostName)) { console.error('factory: no host adapter '+hostName); return 3; }
+  if (hostName === 'codex' && (budget && budget !== 'unmetered' || hours && !(+hours > 0 && Number.isFinite(+hours)))) {
+    console.error('Codex needs a positive time limit and cannot enforce a USD budget'); return 3;
+  }
   let host;
   try { host = require(path.join(__dirname, 'hosts', `${hostName}.js`)).create({ project }); }
   catch (e) { console.error(`factory: no host adapter ${hostName} (${e.message}); available: ${hosts().join(', ')}`); return 3; }
   const bcquality_ = /^(off|none|no)$/i.test(String(bcquality || '').trim()) ? { root: null, reason: 'turned off (--bcquality off)' } : () => {
     // 6.0.16: the steps and their hooks resolve the same copy: the runner hands its root on through BCQUALITY_HOME.
-    const p = bcqProvider(path.resolve(project));
+    const p = bcqProvider(path.resolve(project), {...process.env,ALDC_FACTORY_HOST:hostName});
     if (p.root && !process.env.BCQUALITY_HOME) process.env.BCQUALITY_HOME = p.root;
     return p;
   };
@@ -1409,10 +1480,10 @@ async function main(argv) {
     } catch (e) { console.error(`factory: ${e.message}`); return 3; }
   }
   const caps = {};
-  if (budget) caps.budgetUsd = +budget;
+  if (budget) caps.budgetUsd = hostName === 'codex' && budget === 'unmetered' ? null : +budget;
   if (hours) caps.hours = +hours;
   try {
-    const run = await runFactory({ project, req, host, crew: crewFile ? JSON.parse(fs.readFileSync(crewFile, 'utf8')) : undefined, caps, parallel, verify, test, certified, request, minor, whitespace, findVerify: () => verifyCommand(findVerify()),
+    const run = await runFactory({ project, req, host, crew: crewFile ? JSON.parse(fs.readFileSync(crewFile, 'utf8')) : undefined, caps, parallel, verify, test, certified, request, minor, whitespace, findVerify: () => verifyCommand(findVerify(undefined,{...process.env,ALDC_FACTORY_HOST:hostName})),
       // 6.0.12: the test command the project configured, and BCQuality as installed on this machine.
       findTest: () => { const rt = pluginRuntime(); return rt ? rt.testRunner(path.resolve(project)) : null; },
       bcquality: bcquality_ });

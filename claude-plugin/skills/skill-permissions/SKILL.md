@@ -3,6 +3,8 @@ name: skill-permissions
 description: AL permission set design for Business Central. Use when creating PermissionSets, implementing least-privilege access, or designing security models for extensions.
 ---
 
+**Codex only.** Read [Codex bindings](../../docs/codex-runtime.md) first for paths, delegation, checks and host selection.
+
 # Skill: AL Permission Management
 
 ## Purpose

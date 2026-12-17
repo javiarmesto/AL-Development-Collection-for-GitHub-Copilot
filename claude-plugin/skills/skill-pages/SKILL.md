@@ -3,6 +3,8 @@ name: skill-pages
 description: AL page design patterns for Business Central. Use when creating Card, List, ListPart, Document pages, implementing page extensions, or designing UX layouts.
 ---
 
+**Codex only.** Read [Codex bindings](../../docs/codex-runtime.md) first for paths, delegation, checks and host selection.
+
 # Skill: AL Page Design
 
 ## Purpose

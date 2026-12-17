@@ -1,5 +1,7 @@
 # ALDC — AL Development Collection for Claude Code
 
+**Codex preview** — [Installation and compatibility](../docs/codex-6.md) · [Runtime bindings](docs/codex-runtime.md)
+
 AI-Native development toolkit for Microsoft Dynamics 365 Business Central.
 This directory is maintained directly as the Claude Code edition of ALDC (see
 [SURFACE.md](SURFACE.md)); runtime rules are in [docs/claude-runtime.md](docs/claude-runtime.md).

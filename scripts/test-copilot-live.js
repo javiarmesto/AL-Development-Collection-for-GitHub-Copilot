@@ -205,13 +205,13 @@ test('6.0.16: on the real Copilot CLI the reviewer is briefed from the BCQuality
     return JSON.stringify(child.messages.filter((m) => m.role === 'user'));
   };
   const loaded = await childText(['--plugin-dir', pilot], { BCQUALITY_HOME: pilot });
-  assert.ok(loaded.includes(`Provenance: root ${pilot} (env)`), 'the reviewer sees the loaded copy');
-  assert.ok(!loaded.includes(stable), 'and nothing from Claude Code\'s cache');
+  assert.ok(loaded.includes(`Provenance: root ${pilot.split(path.sep).join("/")} (env)`), 'the reviewer sees the loaded copy');
+  assert.ok(!loaded.replace(/\\+/g, "/").includes(stable.split(path.sep).join("/")), 'and nothing from Claude Code\'s cache');
   const unset = await childText(['--plugin-dir', pilot], {});
-  assert.ok(!unset.includes(stable), 'with nothing declared, Claude Code\'s cache is still not read');
+  assert.ok(!unset.replace(/\\+/g, "/").includes(stable.split(path.sep).join("/")), 'with nothing declared, Claude Code\'s cache is still not read');
   const gone = await childText([], { BCQUALITY_HOME: path.join(pilot, 'gone') });
   assert.match(gone, /No keyword candidates: BCQUALITY_HOME names .*gone, which does not exist/);
-  assert.ok(!gone.includes(stable));
+  assert.ok(!gone.replace(/\\+/g, "/").includes(stable.split(path.sep).join("/")));
 });
 
 // The compile gate lives in another plugin, aldc-verify (0.4.3 or later for this CLI), which the CLI does not

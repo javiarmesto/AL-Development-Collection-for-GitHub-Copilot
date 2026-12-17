@@ -78,6 +78,8 @@ El adaptador usa `codex exec` efímero por rol, instrucciones por entrada están
 
 [Barista BRI-043 · Comparativa de Claude Code, Copilot CLI y Codex](paridad-barista-bri-043.md) recoge los modelos, los cambios y los resultados de compilación. En Codex, si el modelo de la aplicación no está disponible en la CLI, selecciona uno del catálogo de esa cuenta con `ALDC_FACTORY_MODEL` para el proceso. El adaptador conserva la selección explícita.
 
+[CRONUS-042 · Fábrica multirrol con modelos reales](paridad-cronus-042.md) documenta la comparación desde la misma especificación, el fallo inicial de lectura y las repeticiones. En Codex, los roles sin escritura pueden usar el terminal para leer y buscar archivos locales. El ejecutor conserva las operaciones de Git, compilación y validación. Si una corrección posterior a la integración toca rutas AL ajenas a las integradas, la fábrica deja esos cambios sin confirmar y registra el bloqueo. Inspecciona la diferencia y resuelve el alcance antes de reanudar.
+
 ## Qué se comprobó en Windows
 
 | Prueba | Resultado y alcance |
@@ -86,7 +88,7 @@ El adaptador usa `codex exec` efímero por rol, instrucciones por entrada están
 | Continuidad y compilación | Proyecto inicializado con el instalador compartido. Dos tickets en paralelo y uno dependiente, permisos compartidos, fallo deliberado de validación, lectura del aviso con el formato de Copilot y reanudación sin volver a implementar. Git, ALDC Verify 0.4.2, compilador y símbolos BC 28.2 reales. Roles simulados. El catálogo referencia Verify 0.4.3, pendiente de verificar con esa versión. |
 | Controles | Parche múltiple, escritura sin hook, bloqueo concurrente, límite de tiempo, respuesta incompleta, proveedor ambiguo, artículo ausente, compilación roja u obsoleta, requisito omitido y afirmación de pruebas sin ejecutor. |
 | Otros clientes | Validación del plugin en Claude Code con aviso sobre el alcance de CLAUDE.md. Prueba de procedencia en Copilot CLI 1.0.127 con respuestas simuladas. |
-| Pendiente para publicar | Fábrica multirrol completa con modelos reales en los tres clientes, permisos y hooks efectivos en sesiones de confianza, uso de MCP, pruebas en un servidor BC, Linux y migración de proyectos 5.x reales. Validar revisión certificada y cualquier política de gasto antes de ofrecerlas. |
+| Pendiente para publicar | Permisos y hooks efectivos en sesiones de confianza, uso de MCP, pruebas en un servidor BC, Linux y migración de proyectos 5.x reales. Validar revisión certificada y cualquier política de gasto antes de ofrecerlas. |
 
 Para repetir desde el código fuente ejecuta `npm ci` y `node --test scripts/test-codex-surface.js scripts/test-codex-factory.js`. Para activar las compilaciones de la prueba define `ALDC_TEST_SYMBOLS` con la carpeta de símbolos, `ALDC_VERIFY_ROOT` y, si hace falta, `ALDC_VERIFY_ALC` con el ejecutable. Para comprobar el cliente real define `ALDC_CODEX_BIN` con la ruta del ejecutable y ejecuta `node --test scripts/test-codex-live.js`. El servidor de prueba escucha solo en la interfaz local.
 

@@ -22,11 +22,26 @@ switch (role) {
     break;
   }
   case 'integrator': {
+    if (process.env.ALDC_TEST_EXTRA_OBJECT && prompt.includes('Fix this and change nothing else')) {
+      assert.match(prompt,/Work within these integrated AL paths/);
+      assert.match(prompt,/App\/src\/Demo\.PermissionSet\.al/);
+      if (process.env.ALDC_TEST_EXTRA_OBJECT==='criteria') {
+        assert.match(prompt,/criteria\.md are read-only/);
+        write(plans+'tickets/criteria.md','Replaced in error');
+        break;
+      }
+      write('App/src/Extra.PermissionSet.al','permissionset 50148 Extra { Assignable = false; }');
+      break;
+    }
     const entries = fs.readdirSync('App/src').filter(f=>f.endsWith('.Codeunit.al')).map(f=>'codeunit "Feature '+f[1]+'" = X');
     write('App/src/Demo.PermissionSet.al','permissionset 50149 Demo\n{\n    Assignable = true;\n    Permissions = '+entries.join(',\n        ')+';\n}\n');
     break;
   }
   case 'spec-reviewer':
+    if (process.env.ALDC_TEST_EXTRA_OBJECT) {
+      text = json('Review-Report',{review:{verdict:'NEEDS_REVISION'},findings:[{severity:'major',message:'Extract a shared permission set'}]});
+      break;
+    }
     text = json('Review-Report',{review:{verdict:'APPROVED',criteria:{met:['AC-01','AC-02','AC-03'],unmet:[]},security:{checks:['write-scope','permission-sets','secrets','event-bypass','table-validation'].map(check=>({check,status:'pass'}))},bcquality:{outcome:'not-applicable'}},findings:[]});
     break;
   case 'validator':

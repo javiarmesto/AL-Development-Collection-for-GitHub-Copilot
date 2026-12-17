@@ -44,7 +44,8 @@ function check(project, base='HEAD', req) {
     const report = JSON.parse(review);
     const body = report['Review-Report'] || report;
     errors.push(...reviewProblems(JSON.stringify(body)));
-    if (body.review?.verdict !== 'APPROVED' || gating(body).length) errors.push('Independent review not approved');
+    // The shared contract allows recommendations only in the absence of gating findings.
+    if (!['APPROVED','APPROVED_WITH_RECOMMENDATIONS'].includes(body.review?.verdict) || gating(body).length) errors.push('Independent review not approved');
   }
   const validation = JSON.parse(load(req+'-validation.json') || 'null');
   const verdicts = new Set(['covered','partial','not covered','manual only']);

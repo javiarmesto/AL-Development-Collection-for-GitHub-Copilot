@@ -131,6 +131,16 @@ function validationReport(text) {
   return titledBlock(text, 'Validation-Report', (v) => Array.isArray(v?.requirements));
 }
 
+// A role can report an access failure in a well-formed JSON block without
+// having produced a validation. Never persist that block as REQ evidence.
+function validationFailure(text) {
+  const block = titledBlock(text, 'Validation-Report');
+  if (block?.outcome !== 'failed') return null;
+  const notes = block.validation?.notes;
+  const reason = block['outcome-reason'] || block.reason || (Array.isArray(notes) ? notes[0] : notes);
+  return 'validator failed: ' + (typeof reason === 'string' && reason.trim() ? clip(reason, 300) : 'no reason reported');
+}
+
 /** Gating findings by the review contract's predicate: blocker or major, actionable.
  * 6.0.7: the gate fails closed. Findings are read at the top level (the contract) and inside `review`,
  * where a reviewer on Copilot CLI put them (cronus-042: NEEDS_REVISION with a major finding passed as
@@ -645,8 +655,9 @@ async function bcqKnowledge({ req, dir, project, bcq, limits = { questions: 3 },
     const reported = parsed?.invocation?.pluginRoot;
     const elsewhere = bcq.requireRoot && (typeof reported !== 'string' || !path.isAbsolute(reported)) ? 'missing absolute pluginRoot' : otherRoot(bcq.root, reported);
     const why = !res.ok ? `the consultation failed: ${clip(res.error, 200) || 'no error text'}` : !r ? 'no knowledge-response JSON in the answer'
+      : bcq.requireRoot && r.outcome === 'failed' ? 'consultation failed: ' + clip(r['outcome-reason'] || r.reason || r.answer || 'no reason reported', 300)
       : elsewhere ? `it ran on BCQuality at ${clip(elsewhere, 160)}, not on the run's root ${bcq.root}`
-      : bcq.requireRoot && (!cited.length || !r.answer?.trim?.()) ? 'no article-backed answer'
+      : bcq.requireRoot && ['completed','partial'].includes(r.outcome) && (!cited.length || !r.answer?.trim?.()) ? 'no article-backed answer'
       : r.question !== q.question ? 'the answer does not repeat the question as asked' : missing.length ? `it cites ${missing.length} article(s) that are not in the installed BCQuality`
       : !['completed', 'partial'].includes(r.outcome) ? `outcome ${r.outcome || 'missing'}${r['outcome-reason'] ? `: ${clip(r['outcome-reason'], 200)}` : ''}` : null;
     fs.writeFileSync(path.join(dir, 'knowledge', `${id}.json`), JSON.stringify({ id, domain: q.domain, question: q.question, kept: !why, ...(why ? { reason: why } : {}), invocation: parsed?.invocation || null, response: r }, null, 2) + '\n');
@@ -733,12 +744,15 @@ async function bcqReview({ req, dir, project, bcq, limits = { domains: 5, priori
     // Entry's own record (no-match, failed) has no findings; a failed report's findings are not reliable (DO).
     const reported = parsed?.invocation?.pluginRoot;
     const elsewhere = bcq.requireRoot && (typeof reported !== 'string' || !path.isAbsolute(reported)) ? 'missing absolute pluginRoot' : otherRoot(bcq.root, reported);
-    const unverified = bcq.requireRoot && r && (!skill || !Array.isArray(r.findings) ||
+    // Failure before loading the skill has neither a root nor a dispatch record.
+    // Preserve that failure rather than attributing it to a different provider.
+    const providerFailure = bcq.requireRoot && r?.outcome === 'failed';
+    const unverified = bcq.requireRoot && r && !providerFailure && (!skill || !Array.isArray(r.findings) ||
       !parsed.invocation?.dispatch?.includes?.(skill) || skill !== 'al-'+d.domain+'-review' ||
       !Array.isArray(parsed.invocation?.articlesRead) || notInBcq(bcq.root,parsed.invocation.articlesRead.map(String)).length > 0);
     const usable = res.ok && !!r && !elsewhere && !unverified && skill !== 'entry' && ['completed', 'partial'].includes(r.outcome) && Array.isArray(r.findings);
-    const row = { domain: d.domain, articles: d.articles, ...(d.replaces ? { replaces: d.replaces } : {}), ...(priority.includes(d.domain) ? { priority: true } : touched.includes(d.domain) ? { touched: true } : {}), skill, outcome: !res.ok ? 'failed' : r ? (elsewhere ? 'other-root' : unverified ? 'unverified' : r.outcome || null) : 'unreadable',
-      ...(!res.ok ? { reason: clip(res.error, 200) || 'the step failed' } : !r ? { reason: 'no BCQuality-Report JSON in the answer' } : elsewhere ? { reason: `ran on BCQuality at ${clip(elsewhere, 160)}, not on the run's root` } : unverified ? { reason: 'Missing domain dispatch, articles or findings' } : r['outcome-reason'] && !usable ? { reason: clip(r['outcome-reason'], 300) } : {}),
+    const row = { domain: d.domain, articles: d.articles, ...(d.replaces ? { replaces: d.replaces } : {}), ...(priority.includes(d.domain) ? { priority: true } : touched.includes(d.domain) ? { touched: true } : {}), skill, outcome: !res.ok || providerFailure ? 'failed' : r ? (elsewhere ? 'other-root' : unverified ? 'unverified' : r.outcome || null) : 'unreadable',
+      ...(!res.ok ? { reason: clip(res.error, 200) || 'the step failed' } : !r ? { reason: 'no BCQuality-Report JSON in the answer' } : providerFailure ? { reason: clip(r['outcome-reason'] || r.reason || r.step || 'provider failed', 300) } : elsewhere ? { reason: `ran on BCQuality at ${clip(elsewhere, 160)}, not on the run's root` } : unverified ? { reason: 'Missing domain dispatch, articles or findings' } : r['outcome-reason'] && !usable ? { reason: clip(r['outcome-reason'], 300) } : {}),
       route: parsed?.invocation?.route || null, index: parsed?.invocation?.index ? clip(parsed.invocation.index, 120) : null, articlesRead: (parsed?.invocation?.articlesRead || []).length, findings: 0 };
     if (usable) {
       reports.push(r);
@@ -799,6 +813,16 @@ async function bcqStep(opts) {
   const ask = async (role, { prompt, detail = {} }) => {
     const r = crew.roles[role];
     const agent = r.agent?.[host.name] ?? null;
+    const correcting = role === 'integrator' && correctionScope;
+    const inputs = host.name === 'codex' && role === 'integrator'
+      ? [req+'.spec.md','tickets/criteria.md'].map(name=>[name,read(path.join(dir,name))]) : [];
+    if (inputs.length) prompt += '\nThe approved specification and tickets/criteria.md are read-only. Report missing acceptance criteria to the caller. Never edit them to close a finding.';
+    if (correcting) prompt += [
+      '', 'Read the approved specification at '+path.join(dir,req+'.spec.md')+' and decisions.md before correcting.',
+      'Keep the approved object list and explicit grants. Work within these integrated AL paths:',
+      ...[...correctionScope].map(file=>'  '+file),
+      'If a finding requires a new object or conflicts with the approved design, leave the code unchanged and explain the conflict for independent review.'
+    ].join('\n');
     const res = await host.run({ role, agent, prompt, cwd: project, ticket: null, attempt: 1, budget: r.budget, timeoutMs: Math.min(r.timeoutMin, minutes) * 60e3, project, req });
     note('role', { role, agent, ...detail, ok: res.ok, exit: res.exit, cost: res.cost, ...(res.usage ? {usage:res.usage} : {}), seconds: res.seconds, session: res.session, ...(res.ok ? {} : { error: clip(res.error) || 'no error text, and no answer' }) });
     return res;
@@ -931,6 +955,9 @@ async function runLocked(opts) {
   const save = () => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(logFile, JSON.stringify(history, null, 2) + '\n'); };
   const note = (kind, detail) => { run.steps.push({ at: new Date().toISOString(), kind, ...detail }); save(); };
 
+  // A standards recommendation is not authorization to introduce a new
+  // AL object after the tickets and their shared files were integrated.
+  let correctionScope;
   async function step(role, { prompt, cwd = project, ticket = null, attempt = 1, detail = {} }) {
     const r = crew.roles[role];
     if (!r) throw new Error(`crew has no role ${role}`);
@@ -943,6 +970,16 @@ async function runLocked(opts) {
     if (left <= 0) throw new Blocked(`budget cap reached: ${spent().toFixed(2)} of ${caps.budgetUsd} USD`);
     if (timeLeft <= 0) throw new Blocked(`time cap reached: ${caps.hours} h`);
     const agent = r.agent?.[host.name] ?? null;
+    const correcting = role === 'integrator' && correctionScope;
+    const inputs = host.name === 'codex' && role === 'integrator'
+      ? [req+'.spec.md','tickets/criteria.md'].map(name=>[name,read(path.join(dir,name))]) : [];
+    if (inputs.length) prompt += '\nThe approved specification and tickets/criteria.md are read-only. Report missing acceptance criteria to the caller. Never edit them to close a finding.';
+    if (correcting) prompt += [
+      '', 'Read the approved specification at '+path.join(dir,req+'.spec.md')+' and decisions.md before correcting.',
+      'Keep the approved object list and explicit grants. Work within these integrated AL paths:',
+      ...[...correctionScope].map(file=>'  '+file),
+      'If a finding requires a new object or conflicts with the approved design, leave the code unchanged and explain the conflict for independent review.'
+    ].join('\n');
     const budget = Math.min(r.budget, left);
     reserved += budget;
     let res;
@@ -952,6 +989,21 @@ async function runLocked(opts) {
     note('role', { role, agent, ticket, ...detail, attempt, cwd: path.relative(project, cwd).split(path.sep).join('/') || '.', ok: res.ok, exit: res.exit, cost: res.cost, ...(res.usage ? {usage:res.usage} : {}), seconds: res.seconds, session: res.session,
       // 6.0.6: a failed role says why in the log; before, only its exit code was kept.
       ...(res.ok ? {} : { error: clip(res.error) || 'no error text, and no answer' }) });
+    // Keep the proposed text for inspection, but do not validate changed
+    // requirements as if they were the original approved inputs.
+    const edited = inputs.filter(([name,original])=>read(path.join(dir,name))!==original);
+    if (edited.length) {
+      const files = edited.map(([name])=>name);
+      note('overreach', { role, files, stage: 'approved inputs' });
+      throw new Blocked('Codex integrator changed approved inputs. Review and restore before resuming: '+files.join(', '));
+    }
+    if (correcting) {
+      const outside = [...shipping()].filter(f => /\.al$/i.test(f) && !correctionScope.has(f));
+      if (outside.length) {
+        note('overreach', { role, files: outside, stage: 'correction' });
+        throw new Blocked('Codex correction outside integrated AL scope, inspect uncommitted changes: '+outside.join(', '));
+      }
+    }
     if (!metered && !res.ok && !['implementer','knowledge','standards','retro'].includes(role))
       throw new Blocked(`Codex ${role} failed: ${clip(res.error) || 'incomplete answer'}`);
     return res;
@@ -1277,6 +1329,11 @@ async function runLocked(opts) {
       note('whitespace', { stage, result: 'fixed', commit: c.commit || null, files, lines });
     };
     tidy('before the review');
+    if (host.name === 'codex') {
+      const paths = spawnSync('git',['diff','--name-only','-z',base+'..HEAD','--'],{cwd:project,encoding:'utf8'});
+      if (paths.status !== 0) throw new Blocked('Cannot determine integrated AL scope');
+      correctionScope = new Set(paths.stdout.split('\0').filter(f=>/\.al$/i.test(f)));
+    }
     // 5a. BCQuality provider review (6.0.12), once, on the integrated code. Its findings join the
     // correction loop below: blocker and major ones gate, minor ones go to the correction of minor
     // findings when fixable() takes them (6.0.13: medium confidence with a location and a fix too), and
@@ -1357,6 +1414,8 @@ async function runLocked(opts) {
     const validationFile = path.join(dir, `${req}-validation.json`);
     for (let i = 0; i < 2; i++) {
       const res = await step('validator', { prompt: P.validator(req, dir, request), attempt: i + 1 });
+      const failure = validationFailure(res.text);
+      if (failure) throw new Blocked(failure);
       const v = validationReport(res.text);
       if (!v) throw new Blocked('the validation returned no Validation-Report JSON');
       fs.writeFileSync(validationFile, JSON.stringify(v, null, 2) + '\n');
@@ -1493,4 +1552,4 @@ async function main(argv) {
 }
 
 if (require.main === module) main(process.argv).then((code) => { process.exitCode = code; });
-module.exports = { strayOn, tidyLine, strayWhitespace, fixWhitespace, fixable, sameFinding, defaultHost, signoff, clip, firstError, nativePaths, certifiedSpend, certifiedCommand, runFactory, sharedEntries, sharedSection, sharedFrom, declaredName, cannotRun, findVerify, verifyCommand, reviewReport, validationReport, gating, minorFindings, lastJson, knowledgeQuestions, knowledgeDomains, bcqProvider, bcqRoot, otherRoot, bcqIndex, indexLine, bcqKnowledge, bcqReview, bcqStep, bcVersion, pluginRuntime, Blocked, P, main };
+module.exports = { strayOn, tidyLine, strayWhitespace, fixWhitespace, fixable, sameFinding, defaultHost, signoff, clip, firstError, nativePaths, certifiedSpend, certifiedCommand, runFactory, sharedEntries, sharedSection, sharedFrom, declaredName, cannotRun, findVerify, verifyCommand, reviewReport, validationReport, validationFailure, gating, minorFindings, lastJson, knowledgeQuestions, knowledgeDomains, bcqProvider, bcqRoot, otherRoot, bcqIndex, indexLine, bcqKnowledge, bcqReview, bcqStep, bcVersion, pluginRuntime, Blocked, P, main };

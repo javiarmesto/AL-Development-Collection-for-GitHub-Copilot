@@ -48,6 +48,70 @@ test('Codex rejects missing or mismatched BCQuality evidence and accepts a match
   assert.equal((await step('review')).domains.ui,'unverified');
   invocation.articlesRead=[article];
   assert.equal((await step('review')).result,'executed');
+  Object.assign(invocation,{pluginRoot:null,dispatch:[],articlesRead:[]});
+  Object.assign(report,{outcome:'failed',skill:null,reason:'Local reader unavailable'});
+  const failed=await step('review');
+  assert.equal(failed.result,'failed');
+  assert.equal(failed.domains.ui,'failed');
+  const saved=JSON.parse(fs.readFileSync(failed.file,'utf8'));
+  assert.equal(saved.provider.executed,false);
+  assert.match(saved.domains[0].reason,/Local reader unavailable/);
+});
+test('Codex read-only roles can read local AL and BCQuality without a separate Read tool',async t=>{
+  const {cwd,write}=fixture(t);
+  write('inspect.js',[
+    "const fs=require('node:fs');",
+    "const input=fs.readFileSync(0,'utf8');",
+    "const args=process.argv.slice(2);",
+    "const text=JSON.stringify({input,mode:args[args.indexOf('--sandbox')+1]});",
+    "for(const event of [{type:'thread.started',thread_id:'test'},{type:'item.completed',item:{type:'agent_message',text}},{type:'turn.completed'}])console.log(JSON.stringify(event));"
+  ].join('\n'));
+  const adapter=codex.create({bin:path.join(cwd,'inspect.js')});
+  const provider={root:cwd,knowledge:'knowledge/SKILL.md',review:'review/SKILL.md'};
+  for(const [role,agent,prompt] of [
+    ['knowledge','al-knowledge-consultant',factory.P.knowledge({question:'How do permission sets work?'},provider)],
+    ['standards','al-reviewer',factory.P.standards('demo','security',provider,['Demo.al'])],
+    ['validator','al-reviewer',factory.P.validator('demo',cwd,null)]
+  ]){
+    const res=await adapter.run({role,agent,prompt,cwd,timeoutMs:15000});
+    assert.ok(res.ok,res.error);
+    const {input,mode}=JSON.parse(res.text);
+    assert.equal(mode,'read-only');
+    assert.match(input,/Get-Content -LiteralPath/);
+    assert.match(input,/No writes, Git, network, builds/);
+    assert.doesNotMatch(input,/You have no shell: do not try|Do not attempt Bash or\s+PowerShell|docs\/claude-runtime\.md/);
+    if(role!=='validator'){
+      assert.match(input,/not-attempted/);
+      assert.match(input,/Do not run BCQuality PowerShell tools/);
+      assert.ok(input.includes(cwd));
+    }
+  }
+});
+test('Codex distinguishes no applicable knowledge from a positive answer without references',async t=>{
+  const {cwd,write}=fixture(t);
+  const bcquality={root:cwd,requireRoot:true,knowledge:'knowledge/SKILL.md'};
+  for(const outcome of ['no-knowledge','completed','failed']){
+    const req='demo-'+outcome;
+    write('.claude/plans/'+req+'/research.md','## Knowledge questions\n- ui: Which action group?\n');
+    const result={invocation:{pluginRoot:cwd,route:'skill-file',articlesRead:[]},response:{question:'Which action group?',outcome,answer:'No matching article',references:[]}};
+    if(outcome==='failed') {
+      result.invocation.pluginRoot=null;
+      result.response.answer='No local reader available';
+    }
+    const host={name:'codex',run:async()=>({ok:true,cost:null,text:'```json\n'+JSON.stringify(result)+'\n```'})};
+    const r=await factory.bcqStep({step:'knowledge',host,project:cwd,req,bcquality});
+    assert.equal(r.result,'nothing kept');
+    const reasons={'no-knowledge':'outcome no-knowledge',completed:'no article-backed answer',failed:'consultation failed: No local reader available'};
+    assert.equal(r.consultations[0].reason,reasons[outcome]);
+  }
+});
+test('explicit validator failure retains the reason without becoming coverage',()=>{
+  const text='### Validation-Report (JSON)\n```json\n'+JSON.stringify({
+    outcome:'failed',validation:{verdict:'INCOMPLETE',notes:['Cannot read local files.']}
+  })+'\n```';
+  assert.equal(factory.validationFailure(text),'validator failed: Cannot read local files.');
+  assert.equal(factory.validationReport(text),null);
+  assert.equal(factory.validationFailure('not a report'),null);
 });
 test('timeout stops an unresponsive Codex process',async t=>{
   const {cwd,write}=fixture(t);
@@ -166,6 +230,23 @@ test('shared approved cut → two parallel tickets → third dependent → revie
   assert.deepEqual(check(cwd,'main','demo'),[]);
   const report = fs.readFileSync(path.join(cwd,dir,'demo-complete.md'),'utf8');
   assert.match(report,/USD unknown/);
+  const originalReview = load('demo-review-final.json');
+  const review = structuredClone(originalReview);
+  review.review.verdict='APPROVED_WITH_RECOMMENDATIONS';
+  review.findings=[{severity:'minor',actionable:true,message:'Consider a shorter caption'}];
+  const checkReview = ()=>{
+    write(dir+'demo-review-final.json',JSON.stringify(review));
+    return check(cwd,'main','demo');
+  };
+  assert.deepEqual(checkReview(),[]);
+  review.findings[0].severity='major';
+  assert.match(checkReview().join(),/Independent review not approved/);
+  review.findings=[];
+  for(const verdict of ['FAILED','NEEDS_REVISION','UNKNOWN']){
+    review.review.verdict=verdict;
+    assert.match(checkReview().join(),/Independent review not approved/);
+  }
+  write(dir+'demo-review-final.json',JSON.stringify(originalReview));
   const valid = load('demo-validation.json');
   write(dir+'demo-validation.json', JSON.stringify({requirements:[{req:'REQ-02',verdict:'covered'}]}));
   assert.match(check(cwd,'main','demo').join(),/Missing validation for REQ-01/);
@@ -183,4 +264,21 @@ test('shared approved cut → two parallel tickets → third dependent → revie
   }
   write(dir+'demo-complete.md','# Report\nBuild: not-run\nAll tests passed\n');
   assert.match(check(cwd,'main','demo').join(),/no test runner/);
+  write(dir+'demo-complete.md',report);
+  const integration=git('rev-parse','HEAD');
+  const criteria=fs.readFileSync(path.join(cwd,dir,'tickets/criteria.md'));
+  env.ALDC_TEST_EXTRA_OBJECT='criteria';
+  const drift=execute();
+  assert.equal(drift.status,1,drift.stdout+drift.stderr);
+  assert.match(load('factory-run.json').runs.at(-1).reason,/changed approved inputs.*criteria\.md/);
+  assert.equal(git('rev-parse','HEAD'),integration);
+  write(dir+'tickets/criteria.md',criteria);
+  env.ALDC_TEST_EXTRA_OBJECT='1';
+  const overreach=execute();
+  assert.equal(overreach.status,1,overreach.stdout+overreach.stderr);
+  const stopped=load('factory-run.json').runs.at(-1);
+  assert.match(stopped.reason,/outside integrated AL scope.*Extra\.PermissionSet/);
+  assert.equal(git('rev-parse','HEAD'),integration);
+  assert.ok(fs.existsSync(path.join(cwd,'App/src/Extra.PermissionSet.al')));
+  assert.ok(!stopped.steps.some(s=>s.role==='reporter'));
 });

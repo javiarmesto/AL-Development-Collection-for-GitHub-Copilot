@@ -205,6 +205,22 @@ test('6.0.7 trace: review criteria given as a list of { id, status } are read, n
   assert.deepStrictEqual(trace.matrix(p.root, 'demo').rows.map((r) => r.verdict), ['met by review only', 'unmet', 'not evaluated']);
 });
 
+test('trace: numeric Codex totals require distinct evidence for every approved criterion', () => {
+  const criteria = {declared:2, met:2, unmet:[], 'not-evaluated':[]};
+  const coverage = ['AC-01','AC-02'].map(check=>({check,status:'completed',evidence:'src/Foo.al:42'}));
+  const read = (rows,verdict='APPROVED',outcome='completed') =>
+    trace.reviewCriteria(criteria,{outcome,review:{criteria,coverage:rows,verdict}}).met;
+  assert.deepStrictEqual(read(coverage),['AC-01','AC-02']);
+  for (const bad of [[],[coverage[0]],[coverage[1],coverage[1]],
+    [coverage[0],{...coverage[1],status:'skipped'}],[coverage[0],{...coverage[1],evidence:' '}]])
+    assert.deepStrictEqual(read(bad),[]);
+  assert.deepStrictEqual(read(coverage,'FAILED'),[]);
+  assert.deepStrictEqual(read(coverage,'APPROVED','partial'),[]);
+  assert.deepStrictEqual(trace.reviewCriteria(criteria).met,[]);
+  criteria['not-evaluated']=['AC-01'];
+  assert.deepStrictEqual(read(coverage),[]);
+});
+
 test('trace: the matrix gives one verdict per point from the review and the test evidence', () => {
   const p = goodCut();
   const plans = path.join(p.root, '.claude', 'plans', 'demo');

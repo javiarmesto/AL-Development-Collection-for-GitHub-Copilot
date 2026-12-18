@@ -6,6 +6,8 @@
 
 [![One AL factory, three clients. Check the spec, approve scope, build in parallel and review the code.](docs/assets/images/aldc-editions.svg)](docs/preview-6-1.md)
 
+**6.1.1 preview candidate** · [Assess an unapproved proposal](docs/proposal-assessment.md) · [Guía en español](docs/proposal-assessment-es.md). The source checkout and candidate ZIP include this workflow. The public download above remains 6.1.0.
+
 ## Factory demo
 
 [**▶ Play in English**](https://javiarmesto.github.io/ALDC-AL-Development-Collection/factory-demo/) · [**▶ Ver en español**](https://javiarmesto.github.io/ALDC-AL-Development-Collection/factory-demo-es/)

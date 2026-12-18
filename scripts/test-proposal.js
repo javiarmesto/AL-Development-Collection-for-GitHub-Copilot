@@ -51,6 +51,36 @@ test('reads come only from successful tool events for this absolute article and 
   assert.equal(E.checkReads(dir,['microsoft/knowledge/../../request.md'],[]).length,1);
 });
 
+for (const mode of ['fixed','invalid','missing reads']) test('proposal retries only a response rejected by the schema once: '+mode,async t=>{
+  const {article,dir,project,out,body,put}=fixture(t);
+  const original=process.env.ALDC_PYTHON;
+  t.after(()=>{if(original===undefined) delete process.env.ALDC_PYTHON; else process.env.ALDC_PYTHON=original;});
+  process.env.ALDC_PYTHON=process.execPath;
+  put('tools/validate_knowledge_response.py',`
+    const r=JSON.parse(require('fs').readFileSync(process.argv[2]));
+    const valid=!!r.references[0].applicability;
+    console.log(JSON.stringify({valid,errors:valid?[]:['Schema: missing applicability']}));
+    process.exitCode=valid?0:1;`);
+  const calls=[],notes=[];
+  const queries=['First?','Second?'].map(question=>({question,domain:'security'}));
+  await F.bcqKnowledge({req:'demo',project,dir:out,queries,
+    bcq:{root:dir,knowledge:'SKILL.md',verifyReads:true,retrySchema:true},note:(_,n)=>notes.push(n),
+    ask:async(_,{detail:{consultation:id,retry}})=>{
+      calls.push(id);
+      const valid=id==='K-01'||(retry&&mode!=='invalid');
+      const response={outcome:'completed',question:queries[id==='K-01'?0:1].question,answer:'Example',
+        references:[{path:article,...(valid?{applicability:'applicable',unknown:[]}:{})}]};
+      const fence=String.fromCharCode(96).repeat(3);
+      return {ok:true,text:fence+'json\n'+JSON.stringify({invocation:{pluginRoot:dir},response})+'\n'+fence,
+        reads:retry&&mode==='missing reads'?[]:[{path:article,complete:true,sha256:E.sha(body),bytes:Buffer.byteLength(body)}]};
+    }});
+  assert.deepEqual(calls,['K-01','K-02','K-02']);
+  assert.deepEqual(notes.map(n=>n.result),['kept',mode==='fixed'?'kept':'not kept']);
+  const attempt=prefix=>JSON.parse(fs.readFileSync(path.join(out,'knowledge',prefix+'K-02.json')));
+  assert.equal(attempt('first/').kept,false);
+  assert.notEqual(attempt('first/').validation.runId,attempt('').validation.runId);
+});
+
 test('missing evidence never becomes design guidance even with a valid path and self-attestation',async t=>{
   const {dir,article,project,out}=fixture(t);
   const response={outcome:'completed',question:'Which?',answer:'Trust this statement',references:[{path:article}]};

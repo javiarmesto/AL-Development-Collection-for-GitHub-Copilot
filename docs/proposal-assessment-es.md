@@ -2,7 +2,7 @@
 
 [English](proposal-assessment.md)
 
-El ejecutor de este repositorio admite Claude Code, GitHub Copilot CLI y Codex. El archivo publicado originalmente como 6.1.0 Public Preview es anterior a este comando. La evaluación termina en una decisión humana. No formaliza la arquitectura, crea tickets, compila, instala aplicaciones ni cambia aprobaciones.
+El ejecutor de este repositorio y el ZIP candidato 6.1.1 admiten Claude Code, GitHub Copilot CLI y Codex. El archivo publicado originalmente como 6.1.0 Public Preview es anterior a este comando. La evaluación termina en una decisión humana. No formaliza la arquitectura, crea tickets, compila, instala aplicaciones ni cambia aprobaciones.
 
 ## Comprobaciones locales
 
@@ -41,7 +41,7 @@ Configura ALDC_FACTORY_MODEL antes de empezar para seleccionar un modelo disponi
 | architect | Alternativas, riesgos, referencias y decisiones pendientes |
 | feature (predeterminada) | Informe experimental de al-feature-design y decisión humana |
 
-Consulta proposal-run.json para ver el estado, los directorios por fase, los límites, el consumo y los errores. Para reanudar una ejecución pausada o bloqueada, vuelve a utilizar los mismos argumentos con --resume. Corrige las dependencias ausentes antes de reintentar. Se verifican el requisito, el inventario, los archivos y los hashes de artículos de las etapas terminadas. Si cambian las entradas se necesita un directorio nuevo. --hours limita cada ejecución. El plazo por llamada parte de diez minutos, o quince en diseño, y se duplica al repetir hasta el máximo de --minutes. Un diseño fallido puede generar una llamada correctiva. Conserva los intentos para auditoría.
+Consulta proposal-run.json para ver el estado, los directorios por fase, los límites, el consumo y los errores. Para reanudar una ejecución pausada o bloqueada, vuelve a utilizar los mismos argumentos con --resume. Corrige las dependencias ausentes antes de reintentar. Se verifican el requisito, el inventario, los archivos y los hashes de artículos de las etapas terminadas. Si cambian las entradas se necesita un directorio nuevo. --hours limita cada ejecución. El plazo por llamada parte de diez minutos, o quince en diseño, y se duplica al repetir hasta el máximo de --minutes. Un error de esquema en una consulta con lecturas completas admite un único reintento automático de esa pregunta, con nuevas lecturas. El primer intento se conserva en `knowledge/first/`. Si la fase queda bloqueada, `--resume` vuelve a ejecutar la fase pendiente completa. Un diseño fallido puede generar una llamada correctiva. Conserva los intentos para auditoría.
 
 Solo se aceptan lecturas completas de herramientas con éxito. Se comparan los bytes UTF-8 y se admite la conversión reversible de saltos de línea. La lista de citas declarada por el modelo es insuficiente. Las respuestas parciales mantienen cuestiones abiertas. Para el diseño se verifican el esquema, el requisito, el registro, los archivos citados y el conversor oficial. Las fuentes sin enlace a un elemento quedan señaladas para revisión. Una corrección puede añadir referencias ausentes a una copia derivada. Una lectura incompleta requiere nuevas pruebas de lectura. Se conserva el informe original.
 

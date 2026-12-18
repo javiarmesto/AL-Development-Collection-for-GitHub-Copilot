@@ -656,9 +656,12 @@ async function bcqKnowledge({ req, dir, project, bcq, queries, limits = { questi
   const body = [`# BCQuality knowledge: ${req}`, '',
     `Consulted by ${by} through BCQuality's al-knowledge skill (BCQuality ${bcq.version || 'version unknown'}), one isolated step per question. It is design context for the build, not review coverage. An answer is kept only when it repeats the question as asked and every article it cites exists in the installed BCQuality. For verified reads, see the validation records beside the responses.`, '',
     `BCQuality root: ${bcq.root} (${bcq.source || 'source unknown'}). Knowledge index: ${bcq.index?.state === 'fresh' ? `prepared, ${bcq.index.path}` : `not used (${bcq.index?.state || 'not checked'}); the steps used path-based discovery`}.`, ''];
-  asked.forEach((q, i) => {
+  for (const [i, q] of asked.entries()) {
     const id = `K-${String(i + 1).padStart(2, '0')}`;
     const res = settled[i].status === 'fulfilled' ? settled[i].value : { ok: false, text: '', error: settled[i].reason?.message };
+    await collect(q, id, res, bcq.retrySchema);
+  }
+  async function collect(q, id, res, retrySchema) {
     const parsed = lastJson(res.text, (v) => v.response || v.outcome);
     const r = parsed?.response || (parsed?.outcome ? parsed : null);
     const cited = (Array.isArray(r?.references) ? r.references : []).map((x) => String(x?.path || ''));
@@ -680,11 +683,22 @@ async function bcqKnowledge({ req, dir, project, bcq, queries, limits = { questi
       }
     }
     fs.writeFileSync(path.join(dir, 'knowledge', `${id}.json`), JSON.stringify({ id, domain: q.domain, question: q.question, kept: !why, validation, ...(why ? { reason: why } : {}), invocation: parsed?.invocation || null, response: r }, null, 2) + '\n');
+    // Proposal mode only. Keep the failed evidence and require fresh reads on the second call.
+    if (retrySchema && validation?.provider === 'failed' && validation.errors.length === 1 &&
+        /^\s*\{\s*"valid"\s*:\s*false,\s*"errors"\s*:\s*\[\s*"Schema:/.test(validation.errors[0])) {
+      const first = path.join(dir, 'knowledge', 'first');
+      fs.mkdirSync(first, {recursive:true});
+      for (const ext of ['.json','.reads.json','.response.json','.question.txt'])
+        fs.renameSync(path.join(dir,'knowledge',id+ext), path.join(first,id+ext));
+      const prompt = P.knowledge(q, bcq, version) + '\nThe previous response failed schema validation. Repeat this consultation independently, reading every cited article again. Check the response against the installed schema before returning it.';
+      const next = await ask('knowledge', {prompt, detail:{consultation:id, retry:true}});
+      return collect(q, id, next, false);
+    }
     note('bcquality', { phase: 'knowledge', consultation: id, domain: q.domain, skill: 'al-knowledge', result: why ? 'not kept' : 'kept', ...(why ? { reason: why } : {}), outcome: r?.outcome || null, route: parsed?.invocation?.route || null, references: cited.length, ...(validation ? {validator:validation.provider, evidence:validation.runId} : {}), ...(missing.length ? { missing } : {}) });
     body.push(`## ${id} · ${q.domain}`, '', `**Question:** ${q.question}`, '');
     if (why) body.push(`Not kept: ${why}. Nothing from this consultation is guidance.`, '');
     else body.push(`**Outcome:** ${r.outcome}${r['outcome-reason'] ? ` (${r['outcome-reason']})` : ''}`, '', String(r.answer || '').trim(), '', '**References:**', ...(cited.length ? cited.map((p) => `- ${p}`) : ['- none']), '');
-  });
+  }
   fs.writeFileSync(file, body.join('\n'));
 }
 /**

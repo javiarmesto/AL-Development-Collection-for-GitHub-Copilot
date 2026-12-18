@@ -1,7 +1,7 @@
 {
   "name": "aldc",
   "displayName": "ALDC · AL Development Collection",
-  "version": "6.1.0",
+  "version": "6.1.1",
   "description": "ALDC 6.1 Public Preview. Multi-agent AL development for Business Central with Claude Code, GitHub Copilot CLI and Codex. Review requirements, implement tickets in parallel and check delivery evidence.",
   "author": {
     "name": "javiarmesto",

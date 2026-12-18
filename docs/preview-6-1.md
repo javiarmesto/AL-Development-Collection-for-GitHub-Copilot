@@ -1,4 +1,6 @@
-# ALDC 6.1.0 Public Preview
+# ALDC 6.1 Public Preview
+
+**6.1.1 candidate** · If you already have the candidate ZIP, use its filename and expect version 6.1.1 throughout the steps below. [Proposal assessment](proposal-assessment.md) requires this candidate or the current source checkout. The download links and installation examples refer to the published 6.1.0 build.
 
 **English** · [Español](preview-6-1-es.md)
 
@@ -90,7 +92,7 @@ node "$aldc/tools/factory/factory.js" demo --step probe --host $client --project
 
 The probe runs locally without calling a model. `available` means the client found BCQuality. `not-available` includes a reason. Discovery alone does not establish that a review ran.
 
-For proposals awaiting acceptance, the [read-only assessment guide](proposal-assessment.md) covers the new source workflow and its client requirements.
+For proposals awaiting acceptance, the [read-only assessment guide](proposal-assessment.md) covers the 6.1.1 workflow and its client requirements.
 
 ## First requirement
 

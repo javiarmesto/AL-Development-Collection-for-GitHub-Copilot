@@ -2,7 +2,7 @@
 
 [Español](proposal-assessment-es.md)
 
-Use the runner in this source checkout with Claude Code, GitHub Copilot CLI or Codex. The original 6.1.0 preview archive predates this command. Assessment stops at a human decision. It does not write a formal architecture, create tickets, run a build, install an app or change approval status.
+Use the runner from this checkout or the 6.1.1 candidate ZIP with Claude Code, GitHub Copilot CLI or Codex. The original 6.1.0 preview archive predates this command. Assessment stops at a human decision. It does not write a formal architecture, create tickets, run a build, install an app or change approval status.
 
 ## Local checks
 
@@ -21,6 +21,8 @@ node $runner @proposal --through environment
 ~~~
 
 Both commands run locally. The inventory reads AL declarations and manifests. It lists unused numbers across object types, free ranges per type and numbers unreserved by tickets of this requirement. AL can reuse numbers across different types. Parallel tickets still require disjoint numeric reservations. Check symbols, generated objects and external range allocations before assigning IDs. Package filenames alone do not prove compatibility. The environment report records the local symbols, validator prerequisites and whether verification and test commands are configured.
+
+A schema error on a consultation with complete reads allows one automatic retry of that question with fresh reads. The first attempt stays in `knowledge/first/`. If a phase remains blocked, `--resume` restarts that entire phase.
 
 ## Live assessment
 

@@ -9,7 +9,7 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "6.1.0"
+VERSION = "6.1.1"
 NAME = f"aldc-{VERSION}-public-preview"
 PACKAGES = {"aldc": "claude-plugin", "aldc-extras": "claude-plugin-extras"}
 
@@ -42,13 +42,28 @@ def check_extracted(archive):
         for folder in PACKAGES.values():
             verify_payload(base / folder)
         factory = base / PACKAGES["aldc"] / "tools/factory/factory.js"
-        env = dict(os.environ, BCQUALITY_HOME=str(base / "absent-provider"))
+        env = dict(os.environ, BCQUALITY_HOME=str(base / "absent-provider"),
+                   ALDC_VERIFY_ROOT=str(base / "absent-verify"))
+        project = Path(temp) / "project"
+        project.mkdir()
+        (project / "app.json").write_text(json.dumps({
+            "name": "Preview", "application": "29.0.0.0", "idRanges": [{"from": 50000, "to": 50002}]
+        }), encoding="utf-8")
+        request = project / "proposal.md"
+        request.write_text("Evaluate a pending proposal.", encoding="utf-8")
         for client in ("claude", "copilot", "codex"):
             run = subprocess.run(["node", str(factory), "preview", "--step", "probe", "--host",
                                   client, "--project", temp], cwd=temp, env=env, check=True,
                                  capture_output=True, encoding="utf-8", timeout=60)
             result = json.loads(run.stdout)
             require(result["step"] == "probe" and result["result"] == "not-available", client)
+            run = subprocess.run(["node", str(factory), "preview", "--step", "proposal", "--host",
+                                  client, "--project", str(project), "--request", str(request),
+                                  "--out", str(Path(temp) / client), "--through", "environment"],
+                                 cwd=temp, env=env, check=True, capture_output=True, encoding="utf-8", timeout=60)
+            result = json.loads(run.stdout)
+            require(result["completed"] == ["environment"] and result["outcome"] == "paused", client)
+            require(not load(result["manifest"])["calls"], f"Unexpected model call for {client}")
 
 
 def build(output):
@@ -95,11 +110,13 @@ def build(output):
                 "docs/assets/images/aldc-two-hosts.svg", "docs/assets/images/aldc-factory-flow.svg"]:
         add(rel)
     files["README.md"] = (
-        "# ALDC 6.1.0 Public Preview\n\n"
+        f"# ALDC {VERSION} Public Preview\n\n"
         "[English](docs/preview-6-1.md) · [Español](docs/preview-6-1-es.md)\n\n"
         "Claude Code · GitHub Copilot CLI · Codex CLI\n\n"
         "Extract the full archive, including hidden directories. Keep this folder in place. "
-        "Check the version in the selected client before running the factory.\n"
+        f"Confirm {VERSION} in the selected client before running the factory.\n\n"
+        "[Assess a proposal](docs/proposal-assessment.md) · "
+        "[Evaluar una propuesta](docs/proposal-assessment-es.md)\n"
     ).encode()
     output.mkdir(parents=True, exist_ok=True)
     target = output / (NAME + ".zip")

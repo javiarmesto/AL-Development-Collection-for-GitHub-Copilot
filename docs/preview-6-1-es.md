@@ -1,4 +1,6 @@
-# ALDC 6.1.0 Public Preview
+# ALDC 6.1 Public Preview
+
+**Candidata 6.1.1** · Si ya tienes el ZIP candidato, usa el nombre de archivo y la versión 6.1.1 en los pasos siguientes. La [evaluación de propuestas](proposal-assessment-es.md) requiere esta versión o el código fuente actual. Los enlaces de descarga y ejemplos de instalación corresponden a la versión publicada 6.1.0.
 
 [English](preview-6-1.md) · **Español**
 
@@ -98,7 +100,7 @@ node "$aldc/tools/factory/factory.js" demo --step probe --host $client --project
 
 Elige un cambio pequeño y conserva el ticket original en `.claude/plans/demo/request.md` y el borrador en `.claude/plans/demo/demo.spec.md`. Una vez autorizado el consumo del modelo, ejecuta [P2](control-previo-especificacion-es.md). En Codex, usa también el presupuesto explícito indicado en su guía. No cambies la especificación aprobada para silenciar un fallo de entrega. Para cambiar de anfitrión detén la ejecución activa, conserva el mismo checkout y revisa las decisiones y resultados antes de reanudar.
 
-Si el alcance está pendiente de aprobación, consulta la [guía de evaluación de propuestas](proposal-assessment-es.md) para probar el nuevo flujo desde el código fuente.
+Si el alcance está pendiente de aprobación, consulta la [guía de evaluación de propuestas](proposal-assessment-es.md) para probar el flujo de 6.1.1.
 
 ## Si trabajas con Copilot Chat en VS Code
 

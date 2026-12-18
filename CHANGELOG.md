@@ -3,9 +3,16 @@
 **English** · [Español](CHANGELOG-es.md)
 
 > **Collection (5.x): maintenance only since 2026-12-12.** The collection for VS Code Copilot Chat
-> is frozen at 5.3.0 and gets security and bug fixes only (5.3.x). New work goes into the `aldc`
+> has a 5.4.0 migration release. The 5.3.0 toolkit remains separate. New work goes into the `aldc`
 > plugin for Claude Code, GitHub Copilot CLI and Codex CLI.
-> See [Collection 5.3.0: maintenance only](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/README.md#collection-530-maintenance-only).
+> See the [migration guide](docs/migrate-from-5.3.md).
+
+## ALDC plugin 6.1.1 Public Preview · Release candidate
+
+- Assess an unapproved proposal with the shared factory in Claude Code, GitHub Copilot CLI or Codex CLI. Stop at a human decision before writing a specification or creating tickets.
+- Inspect the environment locally, distinguish available AL object IDs by type from ticket reservations and resume only with matching inputs and evidence.
+- Validate BCQuality consultations against full article reads. Allow one fresh consultation on a schema error. Check experimental design citations, article counts and the complete original request.
+- Test the extracted archive through the environment step on all three clients without model calls. See [Assess a proposal](docs/proposal-assessment.md).
 
 ## [ALDC plugin 6.1.0 Public Preview] - 2026-12-17
 

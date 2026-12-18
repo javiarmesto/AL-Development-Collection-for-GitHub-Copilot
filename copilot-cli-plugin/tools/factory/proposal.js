@@ -147,9 +147,12 @@ async function run(options) {
         // Serial model calls keep budget accounting exact even though bcqKnowledge fans out.
         let tail=Promise.resolve();
         const notes=[];
-        await factory.bcqKnowledge({req,dir,project,bcq:{...bcq,verifyReads:true,requireRoot:true},queries,
+        await factory.bcqKnowledge({req,dir,project,bcq:{...bcq,verifyReads:true,requireRoot:true,retrySchema:true},queries,
           note:(kind,detail)=>notes.push({kind,...detail}),
-          ask:(role,x)=>{const next=tail.then(()=>ask(role,{...x,agent:crew.roles.knowledge.agent[host.name],tag:x.detail.consultation}));
+          ask:(role,x)=>{const next=tail.then(()=>ask(role,{...x,
+            prompt:x.prompt+'\nCheck response against '+path.join(bcq.root,'schemas/knowledge-response.schema.json')+
+              '. Include outcome-reason for partial. Each reference needs path, applicability and unknown (empty for applicable, nonempty for conditional).',
+            agent:crew.roles.knowledge.agent[host.name],tag:x.detail.consultation+(x.detail.retry?'-retry':'')}));
             tail=next.catch(()=>{});return next;}});
         E.write(path.join(dir,'notes.json'),notes);
         if(notes.length!==queries.length || notes.some(n=>n.result!=='kept'||n.validator!=='valid'))

@@ -5,7 +5,7 @@ Codex and the VSIX. Sources are `scripts/sync-copilot-cli.js`,
 `scripts/copilot-cli-adapter.js` and `scripts/copilot-cli-bootstrap.js`.
 `copilot-cli-plugin/` is generated. Never patch its files directly.
 
-> For the shared factory, install [aldc 6.1.0 Public Preview](preview-6-1.md) and keep `aldc-cli` disabled. This page documents the separate 5.3.0 distribution.
+> For the shared factory, install [aldc 6.1.1 Public Preview](preview-6-1.md) and keep `aldc-cli` disabled. This page documents the separate 5.3.0 distribution.
 
 ## Architecture and format decision
 

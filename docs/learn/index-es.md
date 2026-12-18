@@ -18,7 +18,7 @@ claro. Las compilaciones, las revisiones contra la especificación y contra las 
 Business Central, y el rastro escrito de cada paso, son lo que te permite confiar en el resultado
 en lugar de cruzar los dedos.
 
-La [versión 6.1.0 Public Preview](../preview-6-1-es.md) comparte la factoría entre Claude Code, GitHub Copilot CLI y Codex CLI. Esta guía está pensada para dos tipos de lector.
+La [versión 6.1.1 Public Preview](../preview-6-1-es.md) comparte la factoría entre Claude Code, GitHub Copilot CLI y Codex CLI. Esta guía está pensada para dos tipos de lector.
 
 ## Si llegas nuevo a ALDC
 

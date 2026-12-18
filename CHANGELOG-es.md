@@ -4,7 +4,7 @@
 
 Este historial reúne las notas disponibles en español. El [historial completo en inglés](CHANGELOG.md) incluye las versiones que solo se documentaron en ese idioma.
 
-## ALDC 6.1.1 Public Preview · Candidata a publicación
+## ALDC 6.1.1 Public Preview · 18 de diciembre de 2026
 
 - Evalúa una propuesta sin aprobar con la misma factoría en Claude Code, GitHub Copilot CLI y Codex CLI. La ejecución se detiene antes de formalizar la especificación o crear tickets.
 - Comprueba el entorno local y distingue los números de objeto libres por tipo de los reservados por tickets. La reanudación comprueba las entradas y evidencias.

@@ -1,6 +1,6 @@
-# ALDC 6.1 Public Preview
+# ALDC 6.1.1 Public Preview
 
-**Candidata 6.1.1** · Si ya tienes el ZIP candidato, usa el nombre de archivo y la versión 6.1.1 en los pasos siguientes. La [evaluación de propuestas](proposal-assessment-es.md) requiere esta versión o el código fuente actual. Los enlaces de descarga y ejemplos de instalación corresponden a la versión publicada 6.1.0.
+**Novedad de esta versión** · [Evalúa una propuesta](proposal-assessment-es.md) antes de aprobar la especificación. La comprobación local del entorno no consume llamadas a modelos.
 
 [English](preview-6-1.md) · **Español**
 
@@ -24,7 +24,7 @@ El plugin `aldc` ofrece una factoría multirrol para desarrollar extensiones AL 
 
 ## Prueba local desde el ZIP
 
-Descarga [el ZIP de la versión 6.1.0](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.0-preview.1/aldc-6.1.0-public-preview.zip) y [su archivo SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.0-preview.1/aldc-6.1.0-public-preview.zip.sha256).
+Descarga [el ZIP de la versión 6.1.1](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.1-preview.1/aldc-6.1.1-public-preview.zip) y [su archivo SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.1-preview.1/aldc-6.1.1-public-preview.zip.sha256).
 
 Usa Git, Node.js 20 o posterior, una CLI instalada y una copia de prueba de una extensión AL. Las instrucciones se han ensayado en Windows. Comprueba el SHA-256 del archivo contra el fichero de sumas entregado y descomprime el ZIP en una carpeta estable. Abre PowerShell en la carpeta que contiene `.claude-plugin` y `claude-plugin`. Un catálogo local puede seguir leyendo esa ruta directamente. No la borres mientras esté en uso.
 
@@ -34,7 +34,7 @@ $aldc = Join-Path $repo 'claude-plugin'
 (Get-Content "$aldc/.claude-plugin/plugin.json" -Raw | ConvertFrom-Json).version
 ```
 
-El resultado debe ser `6.1.0`. Si tienes otro catálogo llamado `aldc-marketplace`, empieza con un perfil aislado o revisa el origen antes de reemplazarlo. Elige un solo cliente para la primera prueba.
+El resultado debe ser `6.1.1`. Si tienes otro catálogo llamado `aldc-marketplace`, empieza con un perfil aislado o revisa el origen antes de reemplazarlo. Elige un solo cliente para la primera prueba.
 
 ### Claude Code
 
@@ -54,7 +54,7 @@ if ($LASTEXITCODE -ne 0) { throw "No se pudo obtener BCQuality" }
 claude plugin marketplace add "$bq"
 ```
 
-Claude resuelve las dependencias `aldc-verify` y `bcquality`. Reinicia la sesión y verifica `aldc` 6.1.0.
+Claude resuelve las dependencias `aldc-verify` y `bcquality`. Reinicia la sesión y verifica `aldc` 6.1.1.
 
 ### GitHub Copilot CLI
 
@@ -67,7 +67,7 @@ copilot plugin install bcquality@bcquality
 copilot plugin list
 ```
 
-Instala las dependencias por separado. Comprueba que `aldc` 6.1.0 está activo y que `aldc-verify` es 0.4.3 o posterior. En Windows, la versión 0.4.2 puede bloquear los comandos de Copilot CLI antes de compilar. La CLI probada admite la instalación directa de `aldc-verify` con un aviso de retirada futura. El plugin principal se instala desde el catálogo. Mantén `aldc-cli` 5.3.0 desactivado para evitar instrucciones y agentes duplicados. Si ya hay un proyecto de Copilot Chat, consulta la guía de migración antes de inicializar.
+Instala las dependencias por separado. Comprueba que `aldc` 6.1.1 está activo y que `aldc-verify` es 0.4.3 o posterior. En Windows, la versión 0.4.2 puede bloquear los comandos de Copilot CLI antes de compilar. La CLI probada admite la instalación directa de `aldc-verify` con un aviso de retirada futura. El plugin principal se instala desde el catálogo. Mantén `aldc-cli` 5.3.0 desactivado para evitar instrucciones y agentes duplicados. Si ya hay un proyecto de Copilot Chat, consulta la guía de migración antes de inicializar.
 
 ### Codex CLI
 

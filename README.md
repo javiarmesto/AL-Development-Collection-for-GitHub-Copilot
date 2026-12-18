@@ -2,11 +2,11 @@
 
 **Build AL extensions for Microsoft Dynamics 365 Business Central with Claude Code, GitHub Copilot CLI or Codex CLI.**
 
-[**Download 6.1.0 Public Preview (ZIP)**](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.0-preview.1/aldc-6.1.0-public-preview.zip) · [SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.0-preview.1/aldc-6.1.0-public-preview.zip.sha256) · [Release notes](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.1.0-preview.1) · [Interactive demo](#factory-demo) · [Quick start](#quick-start) · [English](https://javiarmesto.github.io/ALDC-AL-Development-Collection/) / [Español](https://javiarmesto.github.io/ALDC-AL-Development-Collection/index-es/)
+[**Download 6.1.1 Public Preview (ZIP)**](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.1-preview.1/aldc-6.1.1-public-preview.zip) · [SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.1-preview.1/aldc-6.1.1-public-preview.zip.sha256) · [Release notes](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.1.1-preview.1) · [Interactive demo](#factory-demo) · [Quick start](#quick-start) · [English](https://javiarmesto.github.io/ALDC-AL-Development-Collection/) / [Español](https://javiarmesto.github.io/ALDC-AL-Development-Collection/index-es/)
 
 [![One AL factory, three clients. Check the spec, approve scope, build in parallel and review the code.](docs/assets/images/aldc-editions.svg)](docs/preview-6-1.md)
 
-**6.1.1 preview candidate** · [Assess an unapproved proposal](docs/proposal-assessment.md) · [Guía en español](docs/proposal-assessment-es.md). The source checkout and candidate ZIP include this workflow. The public download above remains 6.1.0.
+**New in 6.1.1** · [Assess an unapproved proposal](docs/proposal-assessment.md) · [Guía en español](docs/proposal-assessment-es.md). Check the environment, consult BCQuality and stop for a human decision.
 
 ## Factory demo
 
@@ -26,7 +26,7 @@ In this six-stage simulation, catch the missing rule, approve the revised spec a
 
 | Where you work | What to install | Start here |
 | --- | --- | --- |
-| Claude Code, GitHub Copilot CLI or Codex CLI | **[aldc 6.1.0 Public Preview](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.1.0-preview.1)** | [Install the shared factory](#quick-start) |
+| Claude Code, GitHub Copilot CLI or Codex CLI | **[aldc 6.1.1 Public Preview](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.1.1-preview.1)** | [Install the shared factory](#quick-start) |
 | VS Code with Copilot Chat | **[Stable toolkit 5.3.0](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/v5.3.0)** with the [VS Code extension 5.4.x](https://marketplace.visualstudio.com/items?itemName=JavierArmestoGonzalez.al-development-collection) | [Keep the toolkit](#collection-530-maintenance-only) or [move to Copilot CLI](docs/migrate-from-5.3.md) |
 
 GitHub marks the stable toolkit as **Latest**. For the three-client factory, select `aldc@aldc-marketplace` from the preview ZIP. The older `aldc-cli` and `aldc-codex` packages have separate release cycles.
@@ -39,9 +39,9 @@ GitHub marks the stable toolkit as **Latest**. For the three-client factory, sel
 
 Use Git, Node.js 20+, your chosen CLI and a test copy of an AL project. To build and test, prepare the compiler, symbols and a Business Central sandbox.
 
-1. [Download the ZIP](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.0-preview.1/aldc-6.1.0-public-preview.zip) and its [checksum](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.0-preview.1/aldc-6.1.0-public-preview.zip.sha256). [Verify the checksum](docs/preview-6-1.md#verify-the-download) and extract the complete archive, including hidden directories. Keep the folder in place.
+1. [Download the ZIP](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.1-preview.1/aldc-6.1.1-public-preview.zip) and its [checksum](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.1-preview.1/aldc-6.1.1-public-preview.zip.sha256). [Verify the checksum](docs/preview-6-1.md#verify-the-download) and extract the complete archive, including hidden directories. Keep the folder in place.
 2. Open PowerShell in the extracted folder containing `.claude-plugin` and `claude-plugin`. If `aldc-marketplace` already exists, check its source or use a clean profile.
-3. Run **one** of the following blocks. Confirm `aldc` **6.1.0** in the plugin list and start a new session.
+3. Run **one** of the following blocks. Confirm `aldc` **6.1.1** in the plugin list and start a new session.
 
 #### Claude Code
 

@@ -17,7 +17,7 @@ research, specify, implement and review, each with a clear contract. Builds, rev
 specification and Business Central guidance, and a written trail of every step are what let you
 trust the result, instead of hoping.
 
-The [6.1.0 Public Preview](../preview-6-1.md) brings the same AL factory to Claude Code, GitHub Copilot CLI and Codex CLI. This guide is written for two kinds of reader.
+The [6.1.1 Public Preview](../preview-6-1.md) brings the same AL factory to Claude Code, GitHub Copilot CLI and Codex CLI. This guide is written for two kinds of reader.
 
 ## If you are new to ALDC
 

@@ -1,4 +1,4 @@
-# Codex CLI · ALDC 6.1.0 Public Preview
+# Codex CLI · ALDC 6.1.1 Public Preview
 
 **English** · [Español](codex-6-es.md)
 

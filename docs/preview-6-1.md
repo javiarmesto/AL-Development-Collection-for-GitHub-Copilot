@@ -1,12 +1,12 @@
-# ALDC 6.1 Public Preview
+# ALDC 6.1.1 Public Preview
 
-**6.1.1 candidate** · If you already have the candidate ZIP, use its filename and expect version 6.1.1 throughout the steps below. [Proposal assessment](proposal-assessment.md) requires this candidate or the current source checkout. The download links and installation examples refer to the published 6.1.0 build.
+**New in this preview** · [Assess a proposal](proposal-assessment.md) before approving a specification. Local environment checks require no model calls.
 
 **English** · [Español](preview-6-1-es.md)
 
 **One AL factory, three clients.** Use Claude Code, GitHub Copilot CLI or Codex CLI to build extensions for Microsoft Dynamics 365 Business Central.
 
-[Download the ZIP](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.0-preview.1/aldc-6.1.0-public-preview.zip) · [SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.0-preview.1/aldc-6.1.0-public-preview.zip.sha256) · [Release notes](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.1.0-preview.1) · [Evaluation](cronus-042-regenerado.md)
+[Download the ZIP](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.1-preview.1/aldc-6.1.1-public-preview.zip) · [SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.1-preview.1/aldc-6.1.1-public-preview.zip.sha256) · [Release notes](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.1.1-preview.1) · [Evaluation](cronus-042-regenerado.md)
 
 ![Check the spec, approve scope, build in parallel and review the code.](assets/images/aldc-editions.svg)
 
@@ -17,7 +17,7 @@
 Use Git, Node.js 20 or later, your chosen CLI and a test copy of an AL project. These steps were tested on Windows. Open PowerShell in the folder containing the two downloaded files.
 
 ```powershell
-$zip = 'aldc-6.1.0-public-preview.zip'
+$zip = 'aldc-6.1.1-public-preview.zip'
 $expected = ((Get-Content "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Checksum mismatch' }
 ```
@@ -30,7 +30,7 @@ $aldc = Join-Path $repo 'claude-plugin'
 (Get-Content "$aldc/.claude-plugin/plugin.json" -Raw | ConvertFrom-Json).version
 ```
 
-Expect `6.1.0`. Check the source of any existing `aldc-marketplace` before replacing it. For an isolated trial, start with a clean profile. Choose one client below.
+Expect `6.1.1`. Check the source of any existing `aldc-marketplace` before replacing it. For an isolated trial, start with a clean profile. Choose one client below.
 
 ## Claude Code
 
@@ -82,7 +82,7 @@ codex plugin add bcquality@bcquality
 
 ## Check the installation
 
-Confirm `aldc` 6.1.0 and restart the client. Keep your PowerShell window open. Set `$client` to `claude`, `copilot` or `codex` and point `$app` to a test project outside the distribution folder.
+Confirm `aldc` 6.1.1 and restart the client. Keep your PowerShell window open. Set `$client` to `claude`, `copilot` or `codex` and point `$app` to a test project outside the distribution folder.
 
 ```powershell
 $client = 'codex'

@@ -7,7 +7,7 @@
 > plugin for Claude Code, GitHub Copilot CLI and Codex CLI.
 > Migration guide in the distribution: `docs/migrate-from-5.3.md`.
 
-## ALDC plugin 6.1.1 Public Preview · Release candidate
+## [ALDC plugin 6.1.1 Public Preview] - 2026-12-18
 
 - Assess an unapproved proposal with the shared factory in Claude Code, GitHub Copilot CLI or Codex CLI. Stop at a human decision before writing a specification or creating tickets.
 - Inspect the environment locally, distinguish available AL object IDs by type from ticket reservations and resume only with matching inputs and evidence.

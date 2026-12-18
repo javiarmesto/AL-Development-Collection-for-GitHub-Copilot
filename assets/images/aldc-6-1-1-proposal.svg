@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1500" viewBox="0 0 1200 1500" role="img" aria-labelledby="title description">
+<title id="title">ALDC 6.1.1 · Who owns “my” tickets?</title>
+<desc id="description">ALDC checks the project and BCQuality evidence before a person decides the scope.</desc>
+<defs>
+<pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+<path d="M32 0H0V32" fill="none" stroke="#E8E8E4" stroke-width="1"/>
+</pattern>
+</defs>
+<rect width="100%" height="100%" fill="#F9F8F3"/>
+<rect width="100%" height="100%" fill="url(#grid)"/>
+<g font-family="Segoe UI, Arial, sans-serif">
+<g transform="translate(57 42)">
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="#1E2160"/>
+
+  <!-- The A is a system path: two structural traces, three evidence nodes. -->
+  <path d="M14.5 47.5L28.8 17.8C30 15.2 31 14 32.4 14C33.8 14 34.8 15.2 36 17.8L50 47.5"
+        fill="none" stroke="#F8FAFC" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M21.5 35.5H38" fill="none" stroke="#22CCE0" stroke-width="5" stroke-linecap="round"/>
+
+  <circle cx="32.4" cy="14.8" r="3.6" fill="#22CCE0"/>
+  <circle cx="14.5" cy="47.5" r="3.2" fill="#22CCE0"/>
+  <circle cx="50" cy="47.5" r="3.2" fill="#22CCE0"/>
+
+  <!-- Magenta is reserved for the human judgment gate. -->
+  <path d="M42.5 29.8L48.2 35.5L42.5 41.2L36.8 35.5Z" fill="#C72F83" stroke="#1E2160" stroke-width=".8" stroke-linejoin="round"/>
+</g>
+<text x="140" y="90" font-size="46" font-weight="800" fill="#1E2160" >ALDC</text>
+<rect x="774" y="49" width="366" height="52" rx="26" fill="#1E2160" stroke="none" stroke-width="2"/>
+<text x="802" y="83" font-size="19" font-weight="700" fill="#FFFFFF" letter-spacing="2.2">6.1.1   /   PUBLIC PREVIEW</text>
+<text x="62" y="179" font-size="23" font-weight="700" fill="#087980" letter-spacing="2.2">MICROSOFT DYNAMICS 365 BUSINESS CENTRAL</text>
+<text x="54" y="277" font-size="82" font-weight="770" fill="#1E2160" letter-spacing="-3">Before you write the spec</text>
+<rect x="60" y="329" width="1080" height="381" rx="30" fill="#1E2160" stroke="none" stroke-width="2"/>
+<text x="104" y="391" font-size="22" font-weight="700" fill="#22CCE0" letter-spacing="2.2">THE REQUEST</text>
+<text x="103" y="476" font-size="67" font-weight="700" fill="#FFFFFF" letter-spacing="-1.4">“Show me my open tickets.”</text>
+<path d="M600 513 V534 M324 559 V546 Q324 534 338 534 H862 Q876 534 876 546 V559" fill="none" stroke="#22CCE0" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="325" y="614" font-size="42" font-weight="700" fill="#FFFFFF" text-anchor="middle">Assigned to me</text>
+<text x="325" y="663" font-size="30" font-weight="500" fill="#B3E5F0" text-anchor="middle">I own the next action</text>
+<text x="875" y="614" font-size="42" font-weight="700" fill="#FFFFFF" text-anchor="middle">Created by me</text>
+<text x="875" y="663" font-size="30" font-weight="500" fill="#B3E5F0" text-anchor="middle">I opened the ticket</text>
+<text x="62" y="789" font-size="23" font-weight="700" fill="#087980" letter-spacing="2.2">HOW ALDC ASSESSES A PROPOSAL</text>
+<path d="M110 862V1167" fill="none" stroke="#9EC4C8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="110" cy="878" r="41" fill="#087980"/>
+<text x="110" y="890" font-size="35" font-weight="700" fill="#FFFFFF" text-anchor="middle">1</text>
+<text x="200" y="881" font-size="46" font-weight="740" fill="#1E2160" >Inspect the project</text>
+<text x="201" y="934" font-size="32" font-weight="500" fill="#465371" >Check AL objects, available IDs and local symbols.</text>
+<circle cx="110" cy="1026" r="41" fill="#087980"/>
+<text x="110" y="1038" font-size="35" font-weight="700" fill="#FFFFFF" text-anchor="middle">2</text>
+<text x="200" y="1029" font-size="46" font-weight="740" fill="#1E2160" >Check the evidence</text>
+<text x="201" y="1082" font-size="32" font-weight="500" fill="#465371" >Verify which BCQuality articles the model read.</text>
+<path d="M110 1121l53 53-53 53-53-53Z" fill="#B62674"/>
+<text x="110" y="1186" font-size="35" font-weight="700" fill="#FFFFFF" text-anchor="middle">3</text>
+<text x="200" y="1177" font-size="46" font-weight="740" fill="#B62674" >Decide what “my” means</text>
+<text x="201" y="1230" font-size="32" font-weight="500" fill="#465371" >You choose the scope before the team writes the spec.</text>
+<path d="M62 1296H1138" fill="none" stroke="#BDC8D4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="62" y="1356" font-size="21" font-weight="700" fill="#087980" letter-spacing="2.2">ONE WORKFLOW ACROSS THREE CLIs</text>
+<text x="60" y="1433" font-size="42" font-weight="700" fill="#1E2160" xml:space="preserve">Claude Code    ·    GitHub Copilot CLI    ·    Codex CLI</text>
+</g>
+</svg>

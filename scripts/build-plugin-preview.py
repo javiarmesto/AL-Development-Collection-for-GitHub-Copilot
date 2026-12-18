@@ -106,6 +106,7 @@ def build(output):
                 "docs/paridad-cronus-042.md", "docs/coherencia-cronus-042.md", "docs/doctor.md",
                 "docs/control-previo-especificacion.md", "docs/control-coherencia.md",
                 "docs/assets/images/aldc-6-1-es.svg", "docs/assets/images/aldc-editions.svg",
+                "docs/assets/images/aldc-6-1-1-proposal.svg", "docs/assets/images/aldc-6-1-1-proposal-es.svg",
                 "docs/assets/images/claude-code-install-en.svg", "docs/assets/images/claude-code-install-es.svg",
                 "docs/assets/images/aldc-two-hosts.svg", "docs/assets/images/aldc-factory-flow.svg"]:
         add(rel)

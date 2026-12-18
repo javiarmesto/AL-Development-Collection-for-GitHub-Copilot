@@ -6,7 +6,15 @@
 
 [![One AL factory, three clients. Check the spec, approve scope, build in parallel and review the code.](docs/assets/images/aldc-editions.svg)](docs/preview-6-1.md)
 
-**New in 6.1.1** · [Assess an unapproved proposal](docs/proposal-assessment.md) · [Guía en español](docs/proposal-assessment-es.md). Check the environment, consult BCQuality and stop for a human decision.
+## Before you write the spec
+
+**“Show me my open tickets.”** Ana creates a ticket and assigns it to Leo. Who should see it? The answer changes the filter and the acceptance test.
+
+New in **6.1.1** · [Assess a proposal](docs/proposal-assessment.md) · [View the infographic](docs/assets/images/aldc-6-1-1-proposal.svg) · [Guía en español](docs/proposal-assessment-es.md)
+
+Run `--step proposal --through environment` to check the project locally without a model call. Continue with BCQuality to explore the alternatives and verify article reads. You decide the scope before specification or tickets.
+
+[Release checks](https://github.com/javiarmesto/ALDC-AL-Development-Collection/actions/runs/50263173225) · The public ZIP passed installation, inventory and local assessment resumption in all three clients with BCQuality 1.11.0.
 
 ## Factory demo
 

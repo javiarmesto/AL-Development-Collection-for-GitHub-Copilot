@@ -4,6 +4,18 @@
 
 Use the runner from this checkout or the 6.1.1 preview ZIP with Claude Code, GitHub Copilot CLI or Codex. The original 6.1.0 preview archive predates this command. Assessment stops at a human decision. It does not write a formal architecture, create tickets, run a build, install an app or change approval status.
 
+## Who owns “my open tickets”?
+
+Ana creates an open ticket and assigns it to Leo. If the team chooses **current assignee**, Leo should see it and Ana should not. If the team chooses **creator**, the result reverses. Ask the business owner to decide and keep both users in the acceptance test. Check permissions separately.
+
+![Inspect the project, verify BCQuality reads and decide whether to filter by creator or assignee.](assets/images/aldc-6-1-1-proposal.svg)
+
+## What we tested with the public download
+
+We installed ALDC 6.1.1 in isolated profiles of Claude Code 2.1.302, GitHub Copilot CLI 1.0.127 and Codex CLI 0.160.0. Each client detected BCQuality 1.11.0, validated an index of 587 articles and resumed the local environment stage. This installation check used no model calls or Business Central runtime.
+
+[Installation](preview-6-1.md) · [Package tests on GitHub Actions](https://github.com/javiarmesto/ALDC-AL-Development-Collection/actions/runs/50263173225)
+
 ## Local checks
 
 Use Node 20+, a trusted BCQuality installation with the knowledge validator and experimental feature-design skill (tested with 1.11.0), Python 3 with jsonschema and PowerShell 7. Set ALDC_PYTHON if the default python on Windows or python3 elsewhere is unsuitable. Install the ALDC plugin and its dependencies for the chosen CLI. A live run uses your model account. Use a separate, private output directory outside the project per requirement and client.

@@ -18,6 +18,7 @@ hide:
 <div class="hero-actions">
   <a class="md-button" href="../factory-demo-es/">▶ Probar la demo</a>
   <a class="md-button md-button--primary" href="https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.1-preview.1/aldc-6.1.1-public-preview.zip">Descargar 6.1.1 (ZIP)</a>
+  <a class="md-button" href="../proposal-assessment-es/">Evaluar una propuesta</a>
   <a class="md-button" href="../preview-6-1-es/">Guía de instalación</a>
   <a class="md-button" href="https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.1-preview.1/aldc-6.1.1-public-preview.zip.sha256">SHA-256</a>
 </div>

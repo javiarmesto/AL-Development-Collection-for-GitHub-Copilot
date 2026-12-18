@@ -4,6 +4,18 @@
 
 El ejecutor de este repositorio y el ZIP de la versión 6.1.1 admiten Claude Code, GitHub Copilot CLI y Codex. El archivo publicado originalmente como 6.1.0 Public Preview es anterior a este comando. La evaluación termina en una decisión humana. No formaliza la arquitectura, crea tickets, compila, instala aplicaciones ni cambia aprobaciones.
 
+## ¿Qué significa «mis tickets»?
+
+Ana crea un ticket abierto y se lo asigna a Leo. Si el equipo elige **responsable actual**, Leo debe verlo y Ana no. Si elige **creador**, ocurre lo contrario. Pide al responsable de negocio que decida y conserva ambos usuarios en la prueba de aceptación. Comprueba los permisos por separado.
+
+![La factoría revisa el proyecto y las lecturas de BCQuality. Tú decides si filtrar por creador o por responsable.](assets/images/aldc-6-1-1-proposal-es.svg)
+
+## Qué probamos con la descarga pública
+
+Instalamos ALDC 6.1.1 en perfiles independientes de Claude Code 2.1.302, GitHub Copilot CLI 1.0.127 y Codex CLI 0.160.0. Cada cliente detectó BCQuality 1.11.0, validó un índice de 587 artículos y reanudó la fase local de entorno. Esta prueba se limitó a la instalación y las comprobaciones locales, sin llamadas a modelos ni ejecución en Business Central.
+
+[Instalación](preview-6-1-es.md) · [Pruebas del paquete en GitHub Actions](https://github.com/javiarmesto/ALDC-AL-Development-Collection/actions/runs/50263173225)
+
 ## Comprobaciones locales
 
 Se necesita Node 20 o posterior, una instalación de confianza de BCQuality con el validador de conocimiento y el diseño experimental (probado con 1.11.0), Python 3 con jsonschema y PowerShell 7. Configura ALDC_PYTHON para elegir un intérprete distinto de python en Windows o python3 en otros sistemas. Instala el plugin ALDC y sus dependencias en la CLI elegida. Reserva un directorio privado fuera del proyecto por requisito y anfitrión.

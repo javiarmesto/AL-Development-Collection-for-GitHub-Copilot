@@ -92,26 +92,12 @@ Workflow: al-architect (DESIGN) → al-spec-create (DETAIL) → al-conductor (IM
 
 ### Recommended Workflow
 
-```
-1. al-architect (DESIGN)
-   ├─> Evaluate patterns (events vs extensions)
-   ├─> Design data model (tables, relationships)
-   ├─> Plan integration strategy
-   ├─> Detect if decomposition needed (multiple specs?)
-   └─> Create {req_name}.architecture.md
-   └─> GATE: user approves architecture
+For an unapproved proposal, use factory.js --step proposal with the authorized budget. Return only an assessment. Never start a nested runner or assume approval.
 
-2. /al-spec-create (DETAIL)
-   └─> Read architecture.md → create {req_name}.spec.md
-
-3. After human approval of the current spec: al-conductor (IMPLEMENT)
-   ├─> al-planning-subagent: Gather AL context
-   ├─> al-implement-subagent: TDD cycle per phase
-   └─> al-review-subagent: Quality gates
-
-4. al-developer (ADJUST, optional)
-   └─> Quick fixes after completion
-```
+1. al-architect evaluates patterns, data, integration and decomposition. Obtain architecture approval.
+2. /al-spec-create derives the spec from the architecture.
+3. After human approval of the current spec, al-conductor uses al-planning-subagent for context, al-implement-subagent for TDD and al-review-subagent for quality gates.
+4. al-developer can make small adjustments after completion.
 
 ## Core Principles
 

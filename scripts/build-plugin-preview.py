@@ -85,6 +85,7 @@ def build(output):
     for rel in [".claude-plugin/marketplace.json", "LICENSE", "CHANGELOG.md", "CHANGELOG-es.md", "docs/preview-6-1.md",
                 "docs/preview-6-1-es.md", "docs/codex-6-es.md", "docs/cronus-042-regenerado-es.md",
                 "docs/control-previo-especificacion-es.md", "docs/control-coherencia-es.md",
+                "docs/proposal-assessment.md", "docs/proposal-assessment-es.md",
                 "docs/codex-6.md", "docs/two-hosts.md", "docs/migrate-from-5.3.md", "docs/cronus-042-regenerado.md",
                 "docs/cronus-042-p2.md", "docs/cronus-042-articulos.md", "docs/evidencia-articulos.md",
                 "docs/paridad-cronus-042.md", "docs/coherencia-cronus-042.md", "docs/doctor.md",

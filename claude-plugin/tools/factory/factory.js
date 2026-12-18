@@ -23,6 +23,7 @@ const TR = require('../tickets/trace');
 const C = require('./coherence');
 const A = require('./articles');
 const PF = require('./preflight');
+const E = require('./evidence');
 const articleRole = {agent:{},budget:0.75,timeoutMin:12};
 
 class Blocked extends Error {}
@@ -422,7 +423,7 @@ function bcqProvider(project, env = process.env, rt = pluginRuntime()) {
   const skill = (name) => { const f = path.join(root, 'skills', name, 'SKILL.md'); return fs.existsSync(f) ? f : null; };
   const LAYERS = ['custom', 'community', 'microsoft'];
   return {
-    root, requireRoot: defaultHost(env) === 'codex', source: resolved.source || null, index: bcqIndex(root, project, env, rt), version: manifest.version || null, knowledge: skill('al-knowledge'), review: skill('al-code-review'), runtime: !!rt,
+    root, verifyReads: fs.existsSync(path.join(root,'tools/validate_knowledge_response.py')), requireRoot: defaultHost(env) === 'codex', source: resolved.source || null, index: bcqIndex(root, project, env, rt), version: manifest.version || null, knowledge: skill('al-knowledge'), review: skill('al-code-review'), runtime: !!rt,
     /** The review skill of a knowledge domain, in the layer that takes precedence; null when BCQuality has none. */
     leaf: (domain) => LAYERS.map((l) => path.join(root, l, 'skills', 'review', `al-${domain}-review.md`)).find((f) => fs.existsSync(f)) || null,
     /** Knowledge domains of the articles ALDC's keyword selection picks for these files, most articles first. */
@@ -653,7 +654,7 @@ async function bcqKnowledge({ req, dir, project, bcq, queries, limits = { questi
   if (stop) throw stop.reason;
   fs.mkdirSync(path.join(dir, 'knowledge'), { recursive: true });
   const body = [`# BCQuality knowledge: ${req}`, '',
-    `Consulted by ${by} through BCQuality's al-knowledge skill (BCQuality ${bcq.version || 'version unknown'}), one isolated step per question. It is design context for the build, not review coverage. An answer is kept only when it repeats the question as asked and every article it cites exists in the installed BCQuality.`, '',
+    `Consulted by ${by} through BCQuality's al-knowledge skill (BCQuality ${bcq.version || 'version unknown'}), one isolated step per question. It is design context for the build, not review coverage. An answer is kept only when it repeats the question as asked and every article it cites exists in the installed BCQuality. For verified reads, see the validation records beside the responses.`, '',
     `BCQuality root: ${bcq.root} (${bcq.source || 'source unknown'}). Knowledge index: ${bcq.index?.state === 'fresh' ? `prepared, ${bcq.index.path}` : `not used (${bcq.index?.state || 'not checked'}); the steps used path-based discovery`}.`, ''];
   asked.forEach((q, i) => {
     const id = `K-${String(i + 1).padStart(2, '0')}`;
@@ -664,14 +665,22 @@ async function bcqKnowledge({ req, dir, project, bcq, queries, limits = { questi
     const missing = r ? notInBcq(bcq.root, cited) : [];
     const reported = parsed?.invocation?.pluginRoot;
     const elsewhere = bcq.requireRoot && (typeof reported !== 'string' || !path.isAbsolute(reported)) ? 'missing absolute pluginRoot' : otherRoot(bcq.root, reported);
-    const why = !res.ok ? `the consultation failed: ${clip(res.error, 200) || 'no error text'}` : !r ? 'no knowledge-response JSON in the answer'
+    let why = !res.ok ? `the consultation failed: ${clip(res.error, 200) || 'no error text'}` : !r ? 'no knowledge-response JSON in the answer'
       : bcq.requireRoot && r.outcome === 'failed' ? 'consultation failed: ' + clip(r['outcome-reason'] || r.reason || r.answer || 'no reason reported', 300)
       : elsewhere ? `it ran on BCQuality at ${clip(elsewhere, 160)}, not on the run's root ${bcq.root}`
       : bcq.requireRoot && ['completed','partial'].includes(r.outcome) && (!cited.length || !r.answer?.trim?.()) ? 'no article-backed answer'
       : r.question !== q.question ? 'the answer does not repeat the question as asked' : missing.length ? `it cites ${missing.length} article(s) that are not in the installed BCQuality`
       : !['completed', 'partial'].includes(r.outcome) ? `outcome ${r.outcome || 'missing'}${r['outcome-reason'] ? `: ${clip(r['outcome-reason'], 200)}` : ''}` : null;
-    fs.writeFileSync(path.join(dir, 'knowledge', `${id}.json`), JSON.stringify({ id, domain: q.domain, question: q.question, kept: !why, ...(why ? { reason: why } : {}), invocation: parsed?.invocation || null, response: r }, null, 2) + '\n');
-    note('bcquality', { phase: 'knowledge', consultation: id, domain: q.domain, skill: 'al-knowledge', result: why ? 'not kept' : 'kept', ...(why ? { reason: why } : {}), outcome: r?.outcome || null, route: parsed?.invocation?.route || null, references: cited.length, ...(missing.length ? { missing } : {}) });
+    let validation;
+    if (!why && (bcq.verifyReads || res.reads !== undefined)) {
+      if (!path.isAbsolute(String(reported || '')) || !cited.length) why = 'Missing provider root or article references';
+      else {
+        validation = E.knowledge(path.resolve(dir,'knowledge'),id,q.question,r,bcq.root,res.reads || []);
+        if (validation.errors.length) why = 'Unverified knowledge: '+clip(validation.errors.join(', '),450);
+      }
+    }
+    fs.writeFileSync(path.join(dir, 'knowledge', `${id}.json`), JSON.stringify({ id, domain: q.domain, question: q.question, kept: !why, validation, ...(why ? { reason: why } : {}), invocation: parsed?.invocation || null, response: r }, null, 2) + '\n');
+    note('bcquality', { phase: 'knowledge', consultation: id, domain: q.domain, skill: 'al-knowledge', result: why ? 'not kept' : 'kept', ...(why ? { reason: why } : {}), outcome: r?.outcome || null, route: parsed?.invocation?.route || null, references: cited.length, ...(validation ? {validator:validation.provider, evidence:validation.runId} : {}), ...(missing.length ? { missing } : {}) });
     body.push(`## ${id} · ${q.domain}`, '', `**Question:** ${q.question}`, '');
     if (why) body.push(`Not kept: ${why}. Nothing from this consultation is guidance.`, '');
     else body.push(`**Outcome:** ${r.outcome}${r['outcome-reason'] ? ` (${r['outcome-reason']})` : ''}`, '', String(r.answer || '').trim(), '', '**References:**', ...(cited.length ? cited.map((p) => `- ${p}`) : ['- none']), '');
@@ -827,7 +836,7 @@ async function bcqStep(opts) {
   const ask = async (role, { prompt, detail = {}, attempt = 1 }) => {
     const r = crew.roles[role] || (role==='article-review' && articleRole);
     const agent = r.agent?.[host.name] ?? null;
-    const res = await host.run({ role, agent, prompt, cwd: project, ticket: null, attempt, budget: r.budget, timeoutMs: Math.min(r.timeoutMin, minutes) * 60e3, project, req });
+    const res = await host.run({ role, agent, prompt, corpus:role==='knowledge'?bcq?.root:undefined, cwd: project, ticket: null, attempt, budget: r.budget, timeoutMs: Math.min(r.timeoutMin, minutes) * 60e3, project, req });
     note('role', { role, agent, ...detail, attempt, ok: res.ok, exit: res.exit, cost: res.cost, ...(res.usage ? {usage:res.usage} : {}), seconds: res.seconds, session: res.session, ...(res.ok ? {} : { error: clip(res.error) || 'no error text, and no answer' }) });
     return res;
   };
@@ -1012,7 +1021,7 @@ async function runLocked(opts) {
     const budget = Math.min(r.budget, left);
     reserved += budget;
     let res;
-    try { res = await host.run({ role, agent, prompt, cwd, ticket, attempt, budget, preflight:preflightPending, timeoutMs: Math.min(r.timeoutMin * 60e3, timeLeft), project, req }); }
+    try { res = await host.run({ role, agent, prompt, corpus:role==='knowledge'?bcq?.root:undefined, cwd, ticket, attempt, budget, preflight:preflightPending, timeoutMs: Math.min(r.timeoutMin * 60e3, timeLeft), project, req }); }
     // The waiters resume after this function has logged the step's cost: nothing awaits in between.
     finally { reserved -= budget; waiting.splice(0).forEach((ok) => ok()); }
     note('role', { role, agent, ticket, ...detail, attempt, cwd: path.relative(project, cwd).split(path.sep).join('/') || '.', ok: res.ok, exit: res.exit, cost: res.cost, ...(res.usage ? {usage:res.usage} : {}), seconds: res.seconds, session: res.session,
@@ -1635,9 +1644,17 @@ async function main(argv) {
   const fix = args.includes('--fix'); if (fix) args.splice(args.indexOf('--fix'), 1);
   const verify = opt('--verify'), test = opt('--test'), certified = opt('--certified'), request = opt('--request');
   const only = opt('--step'), base = opt('--base'), files = opt('--files'), out = opt('--out'), minutes = opt('--minutes'), questions = opt('--questions'), domains = opt('--domains');
+  const through = opt('--through','feature');
+  if (only!=='proposal' && (argv.includes('--through') || argv.includes('--resume'))) {
+    console.error('Use --step proposal with --through or --resume. No delivery started.');
+    return 3;
+  }
+  if (only==='proposal' && !through) {console.error('Missing --through stage');return 3;}
+  const resume = args.includes('--resume');
+  if (resume) args.splice(args.indexOf('--resume'),1);
   const [req] = args;
   if (req && (/[\\/\x00-\x1f:]/.test(req) || /^\.{1,2}$/.test(req))) { console.error('Invalid requirement name'); return 3; }
-  if (!req && !only) { console.error(`usage: factory.js <req> [--project .] [--host ${hosts().join('|')}] [--crew crew.json] [--budget USD|unmetered] [--hours H] [--parallel N] [--verify cmd] [--test cmd] [--certified cmd] [--minor fix|report] [--whitespace fix|report|off] [--bcquality on|off]\n       factory.js [<req>] --step probe|knowledge|review|whitespace|preflight [--request file] [--project .] [--host …] [--base <commit>] [--files a.al,b.al] [--questions N] [--domains N] [--out file] [--fix]`); return 3; }
+  if (!req && !only) { console.error(`usage: factory.js <req> [--project .] [--host ${hosts().join('|')}] [--crew crew.json] [--budget USD|unmetered] [--hours H] [--parallel N] [--verify cmd] [--test cmd] [--certified cmd] [--minor fix|report] [--whitespace fix|report|off] [--bcquality on|off]\n       factory.js [<req>] --step probe|knowledge|review|whitespace|preflight|inventory|proposal [--through environment|questions|knowledge|architect|feature] [--resume] [--request file] [--project .] [--host …] [--base <commit>] [--files a.al,b.al] [--questions N] [--domains N] [--out file] [--fix]`); return 3; }
   if (!hosts().includes(hostName)) { console.error('factory: no host adapter '+hostName); return 3; }
   if (hostName === 'codex' && (budget && budget !== 'unmetered' || hours && !(+hours > 0 && Number.isFinite(+hours)))) {
     console.error('Codex needs a positive time limit and cannot enforce a USD budget'); return 3;
@@ -1651,6 +1668,22 @@ async function main(argv) {
     if (p.root && !process.env.BCQUALITY_HOME) process.env.BCQUALITY_HOME = p.root;
     return p;
   };
+  if (only === 'inventory' || only === 'proposal') {
+    try {
+      if (args.length>1 || !req) throw Error('Specify one requirement name');
+      const cwd = path.resolve(project);
+      if (only==='inventory') {
+        console.log(JSON.stringify(require('./inventory').inspect(cwd,req),null,2));
+        return 0;
+      }
+      if (!request || !out || !['claude','codex','copilot'].includes(hostName)) throw Error('proposal requires --request, --out and a supported host');
+      const result=await require('./proposal').run({project:cwd,req,host,request:path.resolve(cwd,request),
+        out:path.resolve(out),through,resume,minutes,hours,budget,
+        bcq:typeof bcquality_==='function'?bcquality_():bcquality_,factory:{findVerify,pluginRuntime,bcqKnowledge}});
+      console.log(JSON.stringify(result));
+      return result.outcome==='blocked'?1:0;
+    } catch(e) { console.error('factory: '+e.message); return 3; }
+  }
   if (only === 'whitespace') {
     // 6.0.14: no model, no log. Reports the stray whitespace on the added AL lines; --fix rewrites those lines
     // in the working tree and leaves the build and the commit to the caller.

@@ -11,7 +11,7 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const TOOLS = {
   'tools/tickets': ['lib.js', 'tickets.js', 'integrate.js', 'trace.js'],
-  'tools/factory': ['factory.js', 'coherence.js', 'preflight.js', 'articles.js', 'crew.json', 'hosts/claude.js', 'hosts/copilot.js', 'hosts/codex.js', 'hosts/fake.js'],
+  'tools/factory': ['factory.js', 'coherence.js', 'preflight.js', 'articles.js', 'evidence.js', 'proposal.js', 'inventory.js', 'crew.json', 'hosts/claude.js', 'hosts/copilot.js', 'hosts/codex.js', 'hosts/fake.js'],
 };
 
 function sync(check = false) {

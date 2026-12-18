@@ -82,6 +82,12 @@ Workflow: al-architect (DESIGN) → /aldc:spec (DETAIL) → @al-conductor (IMPLE
 - **SaaS-First**: Design for cloud/SaaS as primary target.
 - **Testing is Architecture**: Include testability in architectural decisions.
 
+## Before scope acceptance
+
+For an unapproved proposal, first assess the need, alternatives, risks and open decisions. If asked to use the autonomous factory, the caller runs `node ${CLAUDE_PLUGIN_ROOT}/tools/factory/factory.js <req> --step proposal --host <client> --project <app> --request <file> --out <private-folder>` with the authorized budget. Use a separate output directory outside the project. Check local prerequisites with `--through environment` and continue with `--resume`. Use `--step inventory` to distinguish AL availability by object type from numeric ticket reservations. Verify article evidence, keep partial answers explicit and preserve the original request.
+
+When the factory calls you for a proposal assessment, return only the requested memo. Do not start a nested runner, write architecture files or treat a completed assessment as acceptance. Wait for the owner's decision before formal design.
+
 ## 🚨 Critical: Automatic Architecture Document Creation
 
 **TRIGGER**: Immediately after the user gives an **unambiguous affirmative** — e.g. "approved", "yes, proceed", "looks good", "go ahead". If the response is ambiguous (e.g. "ok", "interesting", "maybe", "sounds good"), do NOT treat it as approval — ask explicitly: "Do you approve this architecture for documentation?"

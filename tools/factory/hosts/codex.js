@@ -134,12 +134,12 @@ function create(options = {}) {
     const started = Date.now();
     const {role,agent,cwd,prompt,timeoutMs} = call;
     if (!roles.has(role) || (agent && !/^al-[a-z-]+$/.test(agent))) throw Error('Unknown Codex role or profile');
-    const portable=!root && call.preflight && ['knowledge','preflight'].includes(role) && fs.existsSync(path.join(native,'agents'));
+    const portable=!root && (call.proposal || ['knowledge','preflight'].includes(role)) && fs.existsSync(path.join(native,'agents'));
     if (!root && !portable) throw Error('Use the ALDC 6 plugin distribution for Codex.');
     const read = rel => portable && rel==='docs/codex-runtime.md' ? readScope : fs.readFileSync(path.join(root||native,rel),'utf8');
     const contract = agent ? read('agents/'+agent+'.md').replace(/^---[\s\S]*?\n---\s*/,'') :
       role === 'cutter' ? read('skills/tickets/SKILL.md') : '';
-    const rules = ['researcher','implementer','integrator','spec-reviewer','validator'].includes(role)
+    const rules = root && ['researcher','implementer','integrator','spec-reviewer','validator'].includes(role)
       ? require(path.join(root,'hooks/aldc-runtime.js')).rulesBrief({includeAgentToolkit:/agent sdk|IAgentFactory|agent toolkit/i.test(prompt)}) : '';
     const limited = !writable.has(role);
     const input = [
@@ -152,6 +152,9 @@ function create(options = {}) {
       ...(rules ? ['Existing AL files keep their local indentation and line endings, including four spaces when used by adjacent declarations.'] : []),
       '--- Assigned step ---',limited && !['article-review','preflight'].includes(role) ? bindReading(prompt) : prompt,
       ...(limited ? [readScope] : []),
+      ...(process.platform==='win32' && (call.corpus || call.proposal) ? [
+        'Windows UTF-8: for the original request and EVERY cited article use rg --no-heading --no-line-number --color never "^" <absolute-file-path> one file per read. Get-Content and pipelines may corrupt Unicode. If needed, repeat the read before citing. Never transliterate punctuation.'
+      ] : []),
       ...(role === 'spec-reviewer' ? [
         'List exact criterion IDs in review.criteria.met, unmet and not-evaluated. Supply evidence for each reviewed criterion in review.coverage.'
       ] : []),
@@ -166,6 +169,7 @@ function create(options = {}) {
     if (model) args.push('--model',model);
     args.push('-');
     const env = childEnv(cmd);
+    if (call.proposal || role==='knowledge') env.ALDC_GATES='human';
     const before = ['implementer','integrator'].includes(role) ? alEndings(cwd) : null;
     return new Promise(resolve => {
       const child = (options.spawn || spawn)(cmd,args,{cwd,env,stdio:'pipe',windowsHide:true,detached:process.platform!=='win32'});
@@ -184,6 +188,10 @@ function create(options = {}) {
       child.on('close',code=>{
         clearTimeout(timer);
         const result = decode(out,code,failure,err);
+        if (call.corpus && (call.proposal || role==='knowledge')) {
+          const E = require('../evidence');
+          result.reads = E.collect('codex',E.events(out),call.corpus);
+        }
         if (result.ok && before) {
           try { result.restoredEndings = restoreEndings(cwd,before,result.updated); }
           catch (e) { result.ok=false; result.error='AL line endings: '+e.message; result.text=''; result.answers=[]; }

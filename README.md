@@ -96,6 +96,7 @@ node .\claude-plugin\tools\factory\factory.js demo --step probe --host $client -
 
 | Stage | What to look for |
 | --- | --- |
+| [Assess an unapproved proposal](docs/proposal-assessment.md) | Compare alternatives and verify BCQuality sources before committing to a design. Available from this checkout. |
 | [Check the spec](docs/control-previo-especificacion.md) | Each obligation in the original request maps to a testable acceptance criterion. Resolve omissions before approval. |
 | Approve scope | You decide which requirements, exclusions and tests the team will implement. |
 | Build in parallel | Agents implement tickets in separate worktrees. A compiler failure recorded by ALDC Verify blocks integration until a successful build clears it. |

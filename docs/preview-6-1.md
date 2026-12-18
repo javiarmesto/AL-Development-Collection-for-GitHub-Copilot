@@ -90,6 +90,8 @@ node "$aldc/tools/factory/factory.js" demo --step probe --host $client --project
 
 The probe runs locally without calling a model. `available` means the client found BCQuality. `not-available` includes a reason. Discovery alone does not establish that a review ran.
 
+For proposals awaiting acceptance, the [read-only assessment guide](proposal-assessment.md) covers the new source workflow and its client requirements.
+
 ## First requirement
 
 1. In Claude Code or GitHub Copilot CLI, run `/aldc:al-initialize` and review its proposed changes. In Codex CLI, preview `node "$aldc/scripts/init.js" --host codex --project "$app"` before applying anything.

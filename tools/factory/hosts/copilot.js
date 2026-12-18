@@ -96,7 +96,8 @@ function create(options = {}) {
   const spawnImpl = options.spawn || spawn;
   const start = launcher(bin, options.launcher);
   const mode = options.mode || process.env.ALDC_FACTORY_AGENT_MODE || 'delegate';
-  const delegates = (call) => !!call.agent && mode === 'delegate';
+  const reading = call => call.proposal || call.role==='knowledge';
+  const delegates = (call) => !reading(call) && !!call.agent && mode === 'delegate';
   const delegated = (call) => [
     'Use the task tool once: start the agent `' + call.agent + '` (agent_type) in sync mode' + (model ? ' with model `' + model + '`' : '') + ', give it the brief between the markers, verbatim, as its prompt, and wait for it.',
     'Do not do its work yourself. When it returns, answer `delegated` and nothing else: its own answer is read from the session records.',
@@ -106,10 +107,11 @@ function create(options = {}) {
 
   function argsFor(call, usageFile) {
     const args = ['-p', delegates(call) ? delegated(call) : call.prompt, '--output-format', 'json', '--allow-all', '--no-ask-user', '--no-auto-update'];
-    if (call.preflight && call.role==='knowledge') {
+    if (reading(call)) {
+      for (const dir of call.readDirs || []) args.push('--add-dir',dir);
       args.splice(args.indexOf('--allow-all'),1);
       args.push('--disable-builtin-mcps','--allow-tool=read','--deny-tool=write','--deny-tool=shell');
-      if(process.env.BCQUALITY_HOME)args.push('--add-dir',process.env.BCQUALITY_HOME);
+      if(call.corpus || process.env.BCQUALITY_HOME)args.push('--add-dir',call.corpus || process.env.BCQUALITY_HOME);
     }
     if (['article-review','preflight'].includes(call.role)) {
       args.splice(args.indexOf('--allow-all'),1);
@@ -135,8 +137,9 @@ function create(options = {}) {
       return new Promise((resolve) => {
         const started = Date.now();
         const usageFile = path.join(os.tmpdir(), `aldc-copilot-usage-${process.pid}-${++n}-${started}.json`);
-        const env = { ...process.env, ALDC_GATES: 'pre-approved' };
+        const env = { ...process.env, ALDC_GATES: reading(call)?'human':'pre-approved' };
         const child = spawnImpl(start.command, [...start.prefix, ...argsFor(call, usageFile)], { cwd: call.cwd, env, windowsHide: true });
+        child.stdout?.setEncoding?.('utf8');
         let stdout = '', stderr = '';
         child.stdout?.on('data', (d) => { stdout += d; });
         child.stderr?.on('data', (d) => { stderr += d; });
@@ -145,7 +148,8 @@ function create(options = {}) {
         child.on('error', (e) => { if (timer) clearTimeout(timer); usage(); resolve({ ok: false, exit: 127, cost: 0, seconds: (Date.now() - started) / 1000, text: '', session: null, error: `${bin}: ${e.message}` + (process.platform === 'win32' ? '. On Windows, set ALDC_FACTORY_COPILOT to copilot.exe or to the launcher script (.js) of the @github/copilot package' : '') }); });
         child.on('close', (code) => {
           if (timer) clearTimeout(timer);
-          const s = summary(records(stdout), delegates(call) ? call.agent : null);
+          const rows = records(stdout);
+          const s = summary(rows, delegates(call) ? call.agent : null);
           // A kill leaves no exit code: take the one the run recorded (143 for SIGTERM), else 1.
           const exit = code ?? s.exitCode ?? 1;
           // A session that did the work itself, or none, instead of delegating has not run the role.
@@ -153,6 +157,7 @@ function create(options = {}) {
           if (undelegated) s.errors.push(`the session ended without delegating to ${call.agent}`);
           resolve({
             ok: exit === 0 && !undelegated,
+            ...(reading(call) ? {reads:require('../evidence').collect('copilot',rows,call.corpus)} : {}),
             exit,
             cost: cost(usage(), usdPerCredit),
             seconds: (Date.now() - started) / 1000,

@@ -19,6 +19,8 @@
 // aldc-verify still denies merges, force pushes and pushes to the default branch.
 const { spawn } = require('child_process');
 const path = require('path');
+const E = require('../evidence');
+const reading = call => call.proposal || call.role==='knowledge';
 
 function create(options = {}) {
   const model = options.model || process.env.ALDC_FACTORY_MODEL || 'sonnet';
@@ -34,18 +36,21 @@ function create(options = {}) {
   ].join('\n');
 
   function argsFor(call) {
-    const prompt = call.agent && mode === 'delegate' ? delegated(call) : call.prompt;
+    const prompt = !reading(call) && call.agent && mode === 'delegate' ? delegated(call) : call.prompt;
     const args = ['-p', prompt, '--model', model, '--output-format', 'json', '--permission-mode', 'bypassPermissions'];
-    if (call.preflight && call.role==='knowledge') {
+    if (reading(call)) {
+      args[args.indexOf('--output-format')+1]='stream-json';
+      args.push('--verbose');
+      for (const dir of call.readDirs || []) args.push('--add-dir',dir);
       args[args.indexOf('--permission-mode')+1]='dontAsk';
       args.push('--tools','Read,Grep,Glob','--strict-mcp-config','--no-session-persistence');
-      if(process.env.BCQUALITY_HOME)args.push('--add-dir',process.env.BCQUALITY_HOME);
+      if(call.corpus || process.env.BCQUALITY_HOME)args.push('--add-dir',call.corpus || process.env.BCQUALITY_HOME);
     }
     if (['article-review','preflight'].includes(call.role)) {
       args[args.indexOf('--permission-mode')+1]='dontAsk';
       args.push('--tools','','--strict-mcp-config','--no-session-persistence');
     }
-    if (call.agent && mode === 'agent') args.push('--agent', call.agent);
+    if (call.agent && (reading(call) || mode === 'agent')) args.push('--agent', call.agent);
     if (call.budget) args.push('--max-budget-usd', String(Math.max(0.05, +call.budget.toFixed(2))));
     for (const d of pluginDirs) args.push('--plugin-dir', d);
     if (settings) args.push('--settings', settings);
@@ -61,8 +66,10 @@ function create(options = {}) {
     run(call) {
       return new Promise((resolve) => {
         const started = Date.now();
-        const env = { ...process.env, ALDC_GATES: 'pre-approved', CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1' };
+        const env = { ...process.env, ALDC_GATES: reading(call)?'human':'pre-approved', CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1' };
         const child = spawnImpl(bin, argsFor(call), { cwd: call.cwd, env, windowsHide: true });
+        child.stdin?.end();
+        child.stdout?.setEncoding?.('utf8');
         let stdout = '', stderr = '';
         child.stdout?.on('data', (d) => { stdout += d; });
         child.stderr?.on('data', (d) => { stderr += d; });
@@ -71,16 +78,19 @@ function create(options = {}) {
         child.on('close', (code) => {
           if (timer) clearTimeout(timer);
           let json = {};
-          try { json = JSON.parse(stdout.slice(stdout.indexOf('{'))); } catch { /* not JSON: a crash or a kill */ }
+          const rows = reading(call) ? E.events(stdout) : null;
+          if (rows) json = rows.findLast(e=>e.type==='result') || {is_error:true};
+          else try { json = JSON.parse(stdout.slice(stdout.indexOf('{'))); } catch { /* invalid result */ }
           const exit = code ?? 1;
           resolve({
             ok: exit === 0 && !json.is_error,
+            ...(rows ? {reads:E.collect('claude',rows,call.corpus)} : {}),
             exit,
             cost: json.total_cost_usd || 0,
             seconds: (Date.now() - started) / 1000,
             text: json.result || '',
             session: json.session_id || null,
-            error: exit === 0 ? undefined : stderr.slice(-2000),
+            error: exit === 0 && !json.is_error ? undefined : stderr.slice(-2000) || String(json.result||json.subtype||'missing result').slice(0,500),
           });
         });
       });

@@ -98,6 +98,8 @@ node "$aldc/tools/factory/factory.js" demo --step probe --host $client --project
 
 Elige un cambio pequeño y conserva el ticket original en `.claude/plans/demo/request.md` y el borrador en `.claude/plans/demo/demo.spec.md`. Una vez autorizado el consumo del modelo, ejecuta [P2](control-previo-especificacion-es.md). En Codex, usa también el presupuesto explícito indicado en su guía. No cambies la especificación aprobada para silenciar un fallo de entrega. Para cambiar de anfitrión detén la ejecución activa, conserva el mismo checkout y revisa las decisiones y resultados antes de reanudar.
 
+Si el alcance está pendiente de aprobación, consulta la [guía de evaluación de propuestas](proposal-assessment-es.md) para probar el nuevo flujo desde el código fuente.
+
 ## Si trabajas con Copilot Chat en VS Code
 
 La [extensión AL Development Collection](https://marketplace.visualstudio.com/items?itemName=JavierArmestoGonzalez.al-development-collection) ofrece Project Manager y ALDC Visor desde 5.4.0. La revisión 5.4.1 conserva esas funciones y el mismo toolkit 5.3.0. Si ya usas el toolkit 5.3.0 basta con actualizar la extensión para usar estas vistas.

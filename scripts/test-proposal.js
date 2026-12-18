@@ -102,6 +102,8 @@ test('a schema-shaped design still needs source identity, every citation and a m
   assert.deepEqual(E.registry('A → B\n',fixed).errors,[]);
   assert.deepEqual(E.registry('A → B\n',fixed).unused,['map']);
   assert.match(E.registry('A - B\n',fixed).errors[0],/request/);
+  assert.match(E.registry('A → B',fixed).errors[0],/request/);
+  assert.match(E.registry('A → B\n\n',fixed).errors[0],/request/);
   fixed.summary.selected--;
   assert.match(E.registry('A → B\n',fixed).errors[0],/selected/);
 });

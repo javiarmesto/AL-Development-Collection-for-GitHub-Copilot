@@ -171,6 +171,8 @@ async function run(options) {
         const prompt=brief+'Run the experimental BCQuality feature design skill at '+skill+
           ' inline, following Entry, READ, DO and the dispatched skill. Bind the complete text at '+source()+
           ' verbatim as goal, feature-request and summary.request, and this repository as repository. '+
+          'Preserve every character, including the exact trailing line breaks after the last non-whitespace character. '+
+          'The original trailing whitespace as a JSON string is '+JSON.stringify(original.slice(original.trimEnd().length).replaceAll('\r\n','\n'))+'. '+
           (bcq.index?.state==='fresh'?'Runner prepared the index at '+bcq.index.path+'. ':'Use documented path discovery. ')+
           'Read every cited article in full at its absolute path. Register every design citation in knowledge. The caller validates and converts the report. Return only the full feature-design-report JSON.';
         let previous,missing=[],recheck=[],issues=[];

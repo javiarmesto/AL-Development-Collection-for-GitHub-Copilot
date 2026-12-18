@@ -4,6 +4,10 @@
 
 Este historial reúne las notas disponibles en español. El [historial completo en inglés](CHANGELOG.md) incluye las versiones que solo se documentaron en ese idioma.
 
+## Sin publicar
+
+- **Marketplace:** `aldc-verify` queda fijado en `v0.4.4`. Esa versión lee los diagnósticos del compilador del registro de errores en JSON que escribe `alc`. Si falta ese archivo, usa la salida de consola y anota qué fuente ha usado. En Windows, las rutas con caracteres no ASCII como `ñ` ya llegan intactas.
+
 ## ALDC 6.1.1 Public Preview · 18 de diciembre de 2026
 
 - Evalúa una propuesta sin aprobar con la misma factoría en Claude Code, GitHub Copilot CLI y Codex CLI. La ejecución se detiene antes de formalizar la especificación o crear tickets.

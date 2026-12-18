@@ -7,6 +7,10 @@
 > plugin for Claude Code, GitHub Copilot CLI and Codex CLI.
 > Migration guide in the distribution: `docs/migrate-from-5.3.md`.
 
+## [Unreleased]
+
+- **Marketplace:** `aldc-verify` is pinned to `v0.4.4`. That release reads the compiler's diagnostics from the JSON error log that `alc` writes, falls back to the console output when that file is missing, and records the source it used. On Windows, file paths with non-ASCII characters such as `ñ` now come through intact.
+
 ## [ALDC plugin 6.1.1 Public Preview] - 2026-12-18
 
 - Assess an unapproved proposal with the shared factory in Claude Code, GitHub Copilot CLI or Codex CLI. Stop at a human decision before writing a specification or creating tickets.

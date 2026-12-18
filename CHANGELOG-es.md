@@ -9,7 +9,7 @@ Este historial reúne las notas disponibles en español. El [historial completo 
 - Evalúa una propuesta sin aprobar con la misma factoría en Claude Code, GitHub Copilot CLI y Codex CLI. La ejecución se detiene antes de formalizar la especificación o crear tickets.
 - Comprueba el entorno local y distingue los números de objeto libres por tipo de los reservados por tickets. La reanudación comprueba las entradas y evidencias.
 - Valida las consultas de BCQuality con lecturas completas. Permite una nueva consulta ante un error de esquema y comprueba las citas, el recuento y el requisito original completo del diseño experimental.
-- Verifica la fase de entorno en los tres clientes desde el ZIP extraído, sin llamadas a modelos. Consulta [Evaluar una propuesta](docs/proposal-assessment-es.md).
+- Verifica la fase de entorno en los tres clientes desde el ZIP extraído, sin llamadas a modelos. El ZIP incluye `docs/proposal-assessment-es.md`.
 
 ## ALDC 6.1.0 Public Preview · 17 de diciembre de 2026
 

@@ -5,14 +5,14 @@
 > **Collection (5.x): maintenance only since 2026-12-12.** The collection for VS Code Copilot Chat
 > has a 5.4.0 migration release. The 5.3.0 toolkit remains separate. New work goes into the `aldc`
 > plugin for Claude Code, GitHub Copilot CLI and Codex CLI.
-> See the [migration guide](docs/migrate-from-5.3.md).
+> Migration guide in the distribution: `docs/migrate-from-5.3.md`.
 
 ## ALDC plugin 6.1.1 Public Preview · Release candidate
 
 - Assess an unapproved proposal with the shared factory in Claude Code, GitHub Copilot CLI or Codex CLI. Stop at a human decision before writing a specification or creating tickets.
 - Inspect the environment locally, distinguish available AL object IDs by type from ticket reservations and resume only with matching inputs and evidence.
 - Validate BCQuality consultations against full article reads. Allow one fresh consultation on a schema error. Check experimental design citations, article counts and the complete original request.
-- Test the extracted archive through the environment step on all three clients without model calls. See [Assess a proposal](docs/proposal-assessment.md).
+- Test the extracted archive through the environment step on all three clients without model calls. The ZIP includes `docs/proposal-assessment.md`.
 
 ## [ALDC plugin 6.1.0 Public Preview] - 2026-12-17
 

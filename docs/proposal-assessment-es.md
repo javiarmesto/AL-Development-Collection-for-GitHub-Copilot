@@ -2,7 +2,7 @@
 
 [English](proposal-assessment.md)
 
-El ejecutor de este repositorio y el ZIP de la versión 6.1.1 admiten Claude Code, GitHub Copilot CLI y Codex. El archivo publicado originalmente como 6.1.0 Public Preview es anterior a este comando. La evaluación termina en una decisión humana. No formaliza la arquitectura, crea tickets, compila, instala aplicaciones ni cambia aprobaciones.
+El ejecutor de este repositorio y el ZIP de la versión 6.2.0 admiten Claude Code, GitHub Copilot CLI y Codex. El archivo publicado originalmente como 6.1.0 Public Preview es anterior a este comando. La evaluación termina en una decisión humana. No formaliza la arquitectura, crea tickets, compila, instala aplicaciones ni cambia aprobaciones.
 
 ## Comprobaciones locales
 

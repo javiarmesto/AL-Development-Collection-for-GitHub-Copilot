@@ -517,8 +517,13 @@ function nativePaths(command, platform = process.platform, exists = fs.existsSyn
     (segment && exists(`${drive.toUpperCase()}:/${segment}`) ? `${pre}${drive.toUpperCase()}:/${segment}` : all));
 }
 
-/** 6.0.4: what a human must still sign when the spec cites a risk domain (S3: permissions, ledger
- * posting) and no test ran green (S6). Read from <req>.bcq-criteria.json; [] when nothing applies. A
+function testSummary(steps) {
+  const step = steps.filter(x=>x.kind==='test').at(-1);
+  if (step?.result !== 'pass') return step?.result || 'not-run';
+  return step.evidence ? step.evidence.type + ' (see case results)' : 'command exited 0, AL execution unverified';
+}
+
+/** Human checks for risk domains. Even an AL test result alone does not attest role or posting context. A
  * finished run with items here is finished, not signed off. */
 const RISK = [
   { domain: 'permissions', match: (r) => /^security$/i.test(r.domain || '') || /permission/i.test(`${r.path || ''} ${r.object || ''}`),
@@ -526,8 +531,7 @@ const RISK = [
   { domain: 'posting', match: (r) => /^finance$/i.test(r.domain || '') || /ledger|posting/i.test(r.path || ''),
     check: 'In a BC environment, post a real document and check the entries it creates' },
 ];
-function signoff(dir, req, steps = []) {
-  if (steps.some((x) => x.kind === 'test' && x.result === 'pass')) return [];
+function signoff(dir, req) {
   let rows;
   try { rows = JSON.parse(read(path.join(dir, `${req}.bcq-criteria.json`))); } catch { return []; }
   rows = (Array.isArray(rows) ? rows : rows?.criteria || []).filter((r) => r && typeof r === 'object');
@@ -621,7 +625,7 @@ const P = {
     '- Code: the app and test folders of this project.',
     'Return the Validation-Report JSON block.',
   ].join('\n'),
-  reporter: (req, dir, sign = [], cost = null) => `This requirement was built by the ALDC factory runner (tools/factory/factory.js), not by the Conductor: attribute each step to the runner and the crew role that ran it, as factory-run.json records. Write the final report ${path.join(dir, `${req}-complete.md`)} for requirement ${req} from the plan-complete template, consolidating every tickets/T-NN.result.md, factory-run.json, the review files, traceability.md and ${req}-validation.json in ${dir}. Under Requirement coverage, give one row per REQ with the traceability verdict and the validation verdict; list every partial, not covered and manual only point under Not verified with its missing part. Fill Verification, Not verified, Decisions taken without a human and Open risks from evidence only; write not-run with its reason for anything that was not executed. You only report: do not run a build, a test, a review or the certified BCQuality review yourself, and do not start another agent or CLI; what factory-run.json records as not-run stays not-run. Under Verification, give one row for the BCQuality knowledge consultations and one for the BCQuality provider review, from the bcquality notes of factory-run.json (skills run, outcomes, findings and what was done with them, the files knowledge.md and ${req}-bcquality-review.json), or not-run with the reason the note gives; a provider review by domain is not the full al-code-review composition, and say so. The run is still open while you write, so its outcome in factory-run.json reads "running": the runner records it after your report, and that is not a risk to report.${cost ? ` Cost: the runner's own sum so far is ${cost.usd} USD over ${cost.roles} role steps. Give that figure as the cost up to the report and do not add the costs up yourself; your step and the retrospective come after it, and the runner writes the run total under your report when the run closes.` : ''}${sign.length ? ` Under Not verified, add a **Human sign-off** list with one line per item of factory-run.json's signoff (${sign.map((x) => x.domain).join(', ')}): the check, the objects and the cited criteria. The run is finished, not signed off, until a human does them.` : ''}`,
+  reporter: (req, dir, sign = [], cost = null) => `This requirement was built by the ALDC factory runner (tools/factory/factory.js), not by the Conductor: attribute each step to the runner and the crew role that ran it, as factory-run.json records. Write the final report ${path.join(dir, `${req}-complete.md`)} for requirement ${req} from the plan-complete template, consolidating every tickets/T-NN.result.md, factory-run.json, the review files, traceability.md and ${req}-validation.json in ${dir}. Under Requirement coverage, give one row per REQ with the traceability verdict and the validation verdict; list every partial, not covered and manual only point under Not verified with its missing part. Fill Verification, Not verified, Decisions taken without a human and Open risks from evidence only; write not-run with its reason for anything that was not executed. You only report: do not run a build, a test, a review or the certified BCQuality review yourself, and do not start another agent or CLI; what factory-run.json records as not-run stays not-run. Report test execution from traceability.md and its linked al-runtime cases only. Separate build, analyzer, external, simulation and manual evidence. An exit code or configured runner alone does not establish AL execution. Under Verification, give one row for the BCQuality knowledge consultations and one for the BCQuality provider review, from the bcquality notes of factory-run.json (skills run, outcomes, findings and what was done with them, the files knowledge.md and ${req}-bcquality-review.json), or not-run with the reason the note gives; a provider review by domain is not the full al-code-review composition, and say so. The run is still open while you write, so its outcome in factory-run.json reads "running": the runner records it after your report, and that is not a risk to report.${cost ? ` Cost: the runner's own sum so far is ${cost.usd} USD over ${cost.roles} role steps. Give that figure as the cost up to the report and do not add the costs up yourself; your step and the retrospective come after it, and the runner writes the run total under your report when the run closes.` : ''}${sign.length ? ` Under Not verified, add a **Human sign-off** list with one line per item of factory-run.json's signoff (${sign.map((x) => x.domain).join(', ')}): the check, the objects and the cited criteria. The run is finished, not signed off, until a human does them.` : ''}`,
   retro: (req, dir, outcome) => [
     `Retrospective of the factory run of requirement ${req} (outcome: ${outcome}). Read ${path.join(dir, 'factory-run.json')} (the last run), blocked.md if present, the tickets/T-NN.result.md files and the review files in ${dir}.`,
     `Write ${path.join(dir, 'retro.md')} (replace it if it exists) with: what cost the most and why; retries, refusals and corrections with their cause; and concrete proposals to change rules, skills, crew.json or memory.md, each with the evidence that supports it.`,
@@ -976,6 +980,11 @@ async function runLocked(opts) {
   const bcq = typeof opts.bcquality === 'function' ? opts.bcquality() : opts.bcquality;
   const limits = { questions: 3, domains: 5, priority: ['security', 'privacy'], ...(crew.bcquality || {}) };
   const dir = path.join(plansRoot(project), req);
+  // 6.x clients share a final check even if the host never invokes Stop.
+  // Standalone 5.x runners use their own layout and have no plugin hooks.
+  const sharedDelivery = host.name === 'codex' || (['claude','copilot'].includes(host.name) &&
+    (fs.existsSync(path.resolve(__dirname,'../../.claude-plugin/plugin.json')) ||
+     path.dirname(dir)===path.join(project,'.claude','plans') && !!pluginRuntime()));
   const logFile = path.join(dir, 'factory-run.json');
   const history = JSON.parse(read(logFile) || '{"runs":[]}');
   const run = { id: new Date().toISOString(), host: host.name, caps, steps: [], outcome: 'running' };
@@ -1061,7 +1070,28 @@ async function runLocked(opts) {
   }
   function shell(kind, command, detail = {}) {
     if (!command) { note(kind, { result: 'not-run', reason: `no ${kind} command`, ...detail }); return { ok: true, notRun: true, output: '' }; }
+    let inputs;
+    if (kind === 'test') {
+      try { inputs = TR.testInputs(project); }
+      catch (e) {
+        note(kind, {command,result:'cannot-run',error:e.message});
+        throw new Blocked('Cannot identify test inputs: '+e.message);
+      }
+    }
     const r = spawnSync(command, { cwd: project, shell: true, encoding: 'utf8', timeout: 20 * 60e3, maxBuffer: 64 << 20 });
+    if (kind === 'test' && r.status === 0) {
+      try {
+        const evidence = TR.captureTests(r.stdout || '', inputs);
+        if (evidence) {
+          if (inputs !== TR.testInputs(project)) throw Error('AL inputs changed during tests');
+          if (evidence.cases.some(c=>c.result==='fail')) throw Error('Case failed despite exit 0');
+          detail = {...detail, evidence};
+        }
+      } catch (e) {
+        note(kind, {command, exit:r.status, result:'fail', error:e.message});
+        throw new Blocked('Invalid test evidence: '+e.message);
+      }
+    }
     const full = (r.stdout || '') + (r.stderr || '');
     const output = full.slice(-6000);
     // A command the runner found itself (aldc-verify) answers 1 for AL errors; any other failure is its
@@ -1155,7 +1185,7 @@ async function runLocked(opts) {
         '## Evidence', '', '| Check | Result | Source |', '|---|---|---|',
         `| Integration | merged | \`${t.data.id}.integration.json\` |`,
         `| Build after integration | ${commands.verify ? (green ? 'green' : 'red') : 'not-run (no verify command)'} | factory-run.json |`,
-        `| Tests | ${commands.test ? (green ? 'pass' : 'fail') : 'not-run (no test command)'} | factory-run.json |`,
+        `| Test command | ${commands.test ? testSummary(run.steps) : 'not-run (no test command)'} | factory-run.json |`,
         `| Shared file entries | ${sharedRow(e)} | ${e.flatMap((x) => (x.open ? x.changed || [] : [x.file])).join(', ') || '-'} |`, '',
         '**Review:** pending final review', ''].join('\n'));
       setStatus(t.data.id, green ? 'done' : 'blocked');
@@ -1406,7 +1436,7 @@ async function runLocked(opts) {
     const reviewEvidence = (from) => {
       const diff = spawnSync('git', ['diff', '--no-color', `${from}..HEAD`], { cwd: project, encoding: 'utf8', maxBuffer: 64 << 20 }).stdout || '';
       const last = (kind) => run.steps.filter((x) => x.kind === kind).at(-1);
-      const said = (kind) => { const x = last(kind); return !x ? 'not-run' : x.result === 'not-run' ? `not-run (${x.reason})` : x.result; };
+      const said = (kind) => { const x = last(kind); if (kind === 'test' && x?.result === 'pass') return testSummary(run.steps); return !x ? 'not-run' : x.result === 'not-run' ? `not-run (${x.reason})` : x.result; };
       const cut = diff.length > 60000;
       return [`Evidence from the runner (you have no shell): build ${said('verify')}; tests ${said('test')}. Treat not-run as not-run.`,
         `Diff against the base ${String(from).slice(0, 12)}${cut ? ' (first 60000 characters; read the files for the rest)' : ''}:`, '', diff.slice(0, 60000) || '(empty)'].join('\n');
@@ -1526,7 +1556,8 @@ async function runLocked(opts) {
       // 5b. Requirement traceability: one verdict per requirement point (trace.js, no model).
       const tm = TR.matrix(project, req);
       if (tm.traceable) {
-        note('trace', { counts: tm.counts, execution: tm.execution });
+        note('trace', { counts: tm.counts, execution: tm.execution, cases: tm.executed, type: tm.evidence?.type });
+        if (['stale','fail'].includes(tm.execution)) throw new Blocked('Test evidence: '+tm.execution);
         const unmet = tm.rows.filter((r) => ['unmet', 'not covered'].includes(r.verdict)).map((r) => r.req);
         if (unmet.length) throw new Blocked(`requirement points not delivered: ${unmet.join(', ')} (traceability.md)`);
       } else note('trace', { result: 'not-traceable', reason: tm.note });
@@ -1581,23 +1612,27 @@ async function runLocked(opts) {
         else note('certified', { result: c.ok ? 'certified' : 'not-certified', cost: spend.usd, ...(spend.tokens ? { tokens: spend.tokens } : {}), ...budget, ...(spend.verdict ? { verdict: spend.verdict } : {}) });
       }
     } else note('certified', { result: 'not-run', reason: 'no certified command for this host' });
-    // 5e. Human sign-off (6.0.4): S3 risk domains with no test run, recorded before the report.
-    run.signoff = signoff(dir, req, run.steps); save();
+    // Test command success does not sign off a risk domain.
+    run.signoff = signoff(dir, req); save();
     checkProof();
     // 6.0.10: blocked.md of an earlier run is removed before the report: on Windows a finished run kept
     // it, and the reporter listed its reason as an open risk. A run that blocks from here writes it again.
     if (fs.existsSync(path.join(dir, 'blocked.md'))) { fs.rmSync(path.join(dir, 'blocked.md'), { force: true }); note('unblocked', { removed: 'blocked.md' }); }
     // 6. Final report, written by a role from the files.
-    if (host.name === 'codex' && fs.existsSync(path.join(dir, `${req}-complete.md`)))
+    if (sharedDelivery && fs.existsSync(path.join(dir, `${req}-complete.md`)))
       fs.renameSync(path.join(dir,req+'-complete.md'),path.join(dir,req+'-previous-'+Date.now()+'.md'));
     if (!fs.existsSync(path.join(dir, `${req}-complete.md`))) { const before = shipping(); await step('reporter', { prompt: P.reporter(req, dir, run.signoff, metered && { usd: spent().toFixed(2), roles: run.steps.filter((x) => x.kind === 'role').length }) }); contain('reporter', before); }
     if (!fs.existsSync(path.join(dir, `${req}-complete.md`))) throw new Blocked('the reporter wrote no final report');
-    if (host.name === 'codex') {
-      const validator = require(path.join(pluginRuntime().PLUGIN_ROOT,'scripts/check-codex'));
+    if (sharedDelivery) {
       let problems;
-      try { problems = validator.check(project, base, req); }
+      try {
+        const validator = require(path.join(pluginRuntime().PLUGIN_ROOT,'scripts/check-delivery'));
+        problems = validator.check(project, base, req);
+        if (/^\*\*ALDC execution\*\*/m.test(read(path.join(dir,req+'-complete.md')) || ''))
+          problems.push('Leave the ALDC execution summary to Factory.');
+      }
       catch (e) { problems = ['Cannot verify the final report: '+e.message]; }
-      note('codex-check', {problems});
+      note('delivery-check', {host:host.name,problems});
       if (problems.length) {
         const report = path.join(dir,req+'-complete.md');
         fs.renameSync(report, path.join(dir,req+'-rejected-'+Date.now()+'.md'));
@@ -1605,11 +1640,15 @@ async function runLocked(opts) {
       }
     }
     checkProof();
+    if (sharedDelivery) {
+      const summary = TR.executionSummary(tm);
+      fs.appendFileSync(path.join(dir,req+'-complete.md'), '\n\n'+summary+'\n');
+    }
     run.outcome = 'finished'; save();
     await retro();
     checkProof();
   } catch (e) {
-    if ((baseline || !metered) && run.steps.some(s=>s.role==='reporter') && fs.existsSync(path.join(dir,req+'-complete.md')))
+    if ((sharedDelivery || baseline || !metered) && run.steps.some(s=>s.role==='reporter') && fs.existsSync(path.join(dir,req+'-complete.md')))
       fs.renameSync(path.join(dir,req+'-complete.md'),path.join(dir,req+'-rejected-'+Date.now()+'.md'));
     if (!(e instanceof Blocked)) { run.outcome = 'failure'; run.error = e.message; save(); throw e; }
     run.outcome = 'blocked'; run.reason = e.message;

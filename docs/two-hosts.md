@@ -1,8 +1,8 @@
 # Using three hosts in one repository
 
-ALDC 6.1.1 Public Preview shares a single factory across Claude Code, GitHub Copilot CLI and Codex CLI. Use the same checkout, including its local plans. Stop one runner before starting another. Review blocked.md, decisions and pending tests before resuming. Never remove an active lock.
+ALDC 6.2.0 Public Preview shares a single factory across Claude Code, GitHub Copilot CLI and Codex CLI. Use the same checkout, including its local plans. Stop one runner before starting another. Review blocked.md, decisions and pending tests before resuming. Never remove an active lock.
 
-[Installation](preview-6-1.md) · [Codex project setup, permissions and costs](codex-6.md) · [Three-host evaluation](cronus-042-regenerado.md)
+[Installation](preview-6-2.md) · [Codex project setup, permissions and costs](codex-6.md) · [Three-host evaluation](cronus-042-regenerado.md)
 
 ## Claude Code and Copilot CLI
 
@@ -52,7 +52,7 @@ Two things follow from the table.
 
 ## Set up the repository
 
-1. [Install the same preview](preview-6-1.md) in each client you use. Check `aldc` 6.1.1 in a fresh session.
+1. [Install the same preview](preview-6-2.md) in each client you use. Check `aldc` 6.2.0 in a fresh session.
 2. Run `/aldc:al-initialize` for Claude Code or GitHub Copilot CLI. For [Codex CLI](codex-6.md), preview the initializer, review collisions and inspect the resulting profiles.
 3. Keep shared rules in `CLAUDE.md` and `.claude/rules/`. Review any `AGENTS.md` or `AGENTS.override.md` before switching clients. Each client loads instructions differently.
 4. If anyone still uses Copilot Chat, preserve the toolkit files under `.github/`. [Plan the migration](migrate-from-5.3.md) before retiring them.

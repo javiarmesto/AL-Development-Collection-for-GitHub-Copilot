@@ -1,8 +1,8 @@
-# Codex CLI · ALDC 6.1.1 Public Preview
+# Codex CLI · ALDC 6.2.0 Public Preview
 
 **English** · [Español](codex-6-es.md)
 
-Use the shared `aldc@aldc-marketplace` plugin from the [preview ZIP](preview-6-1.md). The older `aldc-codex` 5.x package has its own lifecycle.
+Use the shared `aldc@aldc-marketplace` plugin from the [preview ZIP](preview-6-2.md). The older `aldc-codex` 5.x package has its own lifecycle.
 
 ## Isolated Windows setup
 
@@ -18,7 +18,7 @@ codex plugin add aldc@aldc-marketplace
 codex plugin list --marketplace aldc-marketplace --json
 ```
 
-The new profile has no saved credentials or hook trust. Configure access before calling a model. Check [BCQuality installation](preview-6-1.md#codex-cli), ALDC Verify and MCP availability separately. Inspect each hook before enabling it. Use independent checks if hooks remain untrusted.
+The new profile has no saved credentials or hook trust. Configure access before calling a model. Check [BCQuality installation](preview-6-2.md#codex-cli), ALDC Verify and MCP availability separately. Inspect each hook before enabling it. Use independent checks if hooks remain untrusted.
 
 ## Project setup
 

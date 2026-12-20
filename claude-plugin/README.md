@@ -1,10 +1,10 @@
-# ALDC 6.1.0 · Public Preview
+# ALDC 6.2.0 · Public Preview
 
 One multi-agent factory for Microsoft Dynamics 365 Business Central on Claude Code, GitHub Copilot CLI and Codex CLI. A reviewer compares the original request and draft specification before approval. After approval, the factory cuts tickets, integrates changes and checks the delivery against the original request. A blocked run is a result to inspect, never a deployment approval.
 
-[Install and test the preview](../docs/preview-6-1.md) · [Codex setup](../docs/codex-6.md) · [Codex runtime](docs/codex-runtime.md) · [Claude runtime](docs/claude-runtime.md) · [Changelog](../CHANGELOG.md)
+[Install and test the preview](../docs/preview-6-2.md) · [Codex setup](../docs/codex-6.md) · [Codex runtime](docs/codex-runtime.md) · [Claude runtime](docs/claude-runtime.md) · [Changelog](../CHANGELOG.md)
 
-For a local preview, extract the release archive and follow the instructions in the guide. Repository installation commands track the published branch. Confirm version 6.1.0 before running the factory. The VS Code extension 5.4.x helps Copilot Chat users migrate from toolkit 5.3.0 to the Copilot CLI plugin.
+For a local preview, extract the release archive and follow the instructions in the guide. Repository installation commands track the published branch. Confirm version 6.2.0 before running the factory. The VS Code extension 5.4.x helps Copilot Chat users migrate from toolkit 5.3.0 to the Copilot CLI plugin.
 
 ## Prerequisites
 
@@ -30,7 +30,7 @@ analyzer brakes, listed in this marketplace from `javiarmesto/aldc-verify-plugin
 **bcquality** (Microsoft's BCQuality, from its own marketplace). Add BCQuality's
 marketplace first, or the install stops with *"Is the bcquality marketplace added?"*.
 
-<img src="../docs/assets/images/claude-code-install-en.svg" alt="Install ALDC for Claude Code 6.1.0 in four steps" width="760">
+<img src="../docs/assets/images/claude-code-install-en.svg" alt="Install ALDC for Claude Code 6.2.0 in four steps" width="760">
 
 ### 1. From the marketplace (recommended)
 
@@ -62,7 +62,7 @@ claude plugin marketplace update aldc-marketplace
 claude plugin update aldc@aldc-marketplace
 ```
 
-Open a new session and check that `/plugin` shows `aldc` 6.1.0. The project files copied by
+Open a new session and check that `/plugin` shows `aldc` 6.2.0. The project files copied by
 `/aldc:al-initialize` (rules, `CLAUDE.md`) are updated separately: run it again and review
 the preview.
 
@@ -180,7 +180,28 @@ claude-plugin/
 | PreToolUse (reads, writes, MCP) | `flow-scout.js` | Blocks once an event subscriber to a publisher nobody investigated |
 | PreToolUse (SendMessage) | `send-guard.js` | Blocks continuing a subagent by message while a plan is open |
 | PostToolUse (Write/Edit) | `artifact-gate.js` | Checks review reports and subscriber comments |
-| Stop | `stop-guard.js` | In `pre-approved` mode, stops a session ending with a plan half done (on the ticket path, any ticket not `done` or `blocked`), or with a final report the evidence does not back (`hooks/evidence.js`: red or stale aldc-verify compile, tests reported as passed without a runner, tables without tabledata in a permission set) |
+| Stop | `stop-guard.js` | In `pre-approved` mode, checks for unfinished plans, red or stale builds, test claims without matching runner evidence and unresolved tabledata diagnostics |
+
+### Tabledata checks
+
+The Stop hook, the standalone `scripts/check-codex.js` command and the final delivery check in all three Factory clients share the same static analysis. Each non-test app has its own scope, including nested projects. The check looks for explicit direct or indirect `tabledata` entries in permission sets and extensions. An indirect operation also needs an intermediary declaring the operation and a role that can execute that object. The reader follows local `IncludedPermissionSets` and avoids inferring access through exclusions.
+
+| Code | Action |
+|---|---|
+| `ALDC-PERM-001` | Inspect the table and role at the reported location. The reader found no matching grant. Review required operations and any inherent permissions before changing a role. |
+| `ALDC-PERM-002` | An explicit object-level `TableType = Temporary;` exempts this table from the tabledata check. This finding is informational and available through `evidence.permissionAnalysis(cwd)`. |
+| `ALDC-PERM-003` | Resolve conditional or conflicting declarations. The reader cannot safely infer which table definition applies. |
+| `ALDC-PERM-004` | Review the observed operations against `InherentPermissions` in the intended application and user context. |
+| `ALDC-PERM-005` | Check the reported read, insert, modify or delete operation and the permissions of its caller. |
+| `ALDC-PERM-006` | Inspect incomplete input, unreadable files or scan limits and rerun the check. |
+| `ALDC-PERM-007` | Verify a dynamic record target, cross-app access or the execution path for an indirect grant. |
+| `ALDC-PERM-008` | Compare the table, role and operation with the compiled symbols for this variant. |
+
+Only 002 is informational. The independent check lists every finding in the JSON `permissions` array and shows up to ten blockers in the summary. The reader does not evaluate preprocessor symbols or infer effective rights from `InherentPermissions`. A matching grant establishes a reference. Verify each required operation with the intended user and execution context separately.
+
+The reader recognizes explicit record calls and `Rec` usage on tables, pages and their extensions. It flags extension calls whose target it cannot resolve in the app. Temporary variables and temporary page records do not make a persistent table temporary. Implicit operations, dynamic dispatch, names resolved by other extensions, runtime role assignments and licensing still require review.
+
+See [Build and test evidence](docs/verification-evidence.md) for scoped Verify capture, optional compiled packages and the test runner protocol.
 
 ## AL language tooling
 
@@ -230,7 +251,7 @@ When a session stops partway, the next one is told at start which requirement is
 
 ## Unattended factory
 
-**Status (6.1.0).** The local factory (`factory.js`) is available, with human review and sign-off: a person approves the spec, checks the `signoff` list and reviews the branch before it is merged. Without a test command (`--test`, or the one the project configured), tests are compiled but not run. The GitHub issue-label trigger is still a preview: it has not run on GitHub yet.
+**Status (6.2.0).** The local factory (`factory.js`) is available, with human review and sign-off: a person approves the spec, checks the `signoff` list and reviews the branch before it is merged. Without a test command (`--test`, or the one the project configured), tests are compiled but not run. The GitHub issue-label trigger is still a preview: it has not run on GitHub yet.
 
 `tools/factory/factory.js <req>` takes an approved spec to an integrated, reviewed branch with no human in between. It is a dependency-free Node runner that decides the order and enforces the caps. It never calls a model itself.
 
@@ -320,7 +341,7 @@ CI-gated steps.
 
 ## En castellano
 
-**6.1.0 Public Preview** · [Instalación para Claude Code, Copilot CLI y Codex](../docs/preview-6-1.md).
+**6.2.0 Public Preview** · [Instalación para Claude Code, Copilot CLI y Codex](../docs/preview-6-2.md).
 
 **Requisitos.** Claude Code CLI reciente (2.1.278 o posterior), Node.js 20+ en el `PATH`, Git,
 un compilador AL (`alc.exe` de la extensión AL Language de VS Code en Windows, o la
@@ -328,7 +349,7 @@ herramienta dotnet `al` en cualquier plataforma), un proyecto AL con `app.json` 
 símbolos en `.alpackages`, y el marketplace de BCQuality. Opcionales: Python 3.9+ para
 Doctor y un sandbox de Business Central. ALDC no instala ninguno de ellos.
 
-<img src="../docs/assets/images/claude-code-install-es.svg" alt="Instala ALDC para Claude Code 6.1.0 en cuatro pasos" width="760">
+<img src="../docs/assets/images/claude-code-install-es.svg" alt="Instala ALDC para Claude Code 6.2.0 en cuatro pasos" width="760">
 
 **Instalación desde el marketplace (recomendada):**
 

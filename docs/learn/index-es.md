@@ -1,4 +1,4 @@
-# Aprende ALDC 6.1
+# Aprende ALDC 6.2
 
 [▶ Explora la factoría con dos usuarios y cuatro tickets](../factory-demo-es.md)
 
@@ -18,7 +18,7 @@ claro. Las compilaciones, las revisiones contra la especificación y contra las 
 Business Central, y el rastro escrito de cada paso, son lo que te permite confiar en el resultado
 en lugar de cruzar los dedos.
 
-La [versión 6.1.1 Public Preview](../preview-6-1-es.md) comparte la factoría entre Claude Code, GitHub Copilot CLI y Codex CLI. Esta guía está pensada para dos tipos de lector.
+La [versión 6.2.0 Public Preview](../preview-6-2-es.md) comparte la factoría entre Claude Code, GitHub Copilot CLI y Codex CLI. Esta guía está pensada para dos tipos de lector.
 
 ## Si llegas nuevo a ALDC
 
@@ -63,4 +63,4 @@ Los tres clientes comparten los planes. Detén la ejecución antes de cambiar de
 Cuando necesites cada opción con detalle, están las páginas de referencia:
 [instalación](../start-es.md), [paso desde la 5.3.0 (EN)](../migrate-from-5.3.md),
 [tres clientes en un repositorio (EN)](../two-hosts.md), [BCQuality (EN)](../bcquality.md) y la
-[guía del plugin](../preview-6-1-es.md).
+[guía del plugin](../preview-6-2-es.md).

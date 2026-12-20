@@ -9,6 +9,10 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
+// The preview packages these hooks for all three clients.
+require('./test-permission-analysis');
+require('./test-build-evidence');
+
 // These fixtures simulate Claude/Copilot even when launched from a Codex shell.
 delete process.env.CODEX_THREAD_ID;
 delete process.env.CODEX_SESSION_ID;
@@ -305,12 +309,12 @@ test('5.5.0: stop-guard does not let a final report close on a red or stale buil
   assert.strictEqual(fresh()(), null, 'green, fresh, honest report');
   fs.writeFileSync(report, '| Compilation | passed |\n| Tests executed | passed (12/12) |');
   assert.match(fresh()().reason, /Tests: no test runner is configured.*passed \(12\/12\)/);
-  assert.strictEqual(run('stop-guard.js', { cwd, session_id: (() => { const s3 = sid(); run('session-context.js', { cwd, session_id: s3 }); return s3; })() }, { ALDC_GATES: 'pre-approved', ALDC_TEST_RUNNER: 'pwsh Run-Tests.ps1', ...NO_BCQ }), null, 'with a runner a pass is a claim it can back');
+  assert.match(run('stop-guard.js', { cwd, session_id: (() => { const s3 = sid(); run('session-context.js', { cwd, session_id: s3 }); return s3; })() }, { ALDC_GATES: 'pre-approved', ALDC_TEST_RUNNER: 'pwsh Run-Tests.ps1', ...NO_BCQ }).reason, /execution evidence/);
   fs.writeFileSync(report, '| Tests executed | not-run |');
   fs.writeFileSync(path.join(cwd, 'app', 'src', 'Lead.Table.al'), 'table 50100 "DR Lead" { fields { field(1; "No."; Code[20]) { } } }');
   fs.writeFileSync(path.join(cwd, 'app', 'src', 'Perm.PermissionSet.al'), 'permissionset 50100 "DR Base" { Permissions = codeunit "Score" = X; }');
   verifyState(cwd, 'green');
-  assert.match(fresh()().reason, /Permissions: no permission set gives tabledata access to dr lead \(app\/src\/Lead\.Table\.al\)/);
+  assert.match(fresh()().reason, /ALDC-PERM-001.*50100 "dr lead" \(app\/src\/Lead\.Table\.al:1\).*No tabledata grant/);
   fs.writeFileSync(path.join(cwd, 'app', 'src', 'Perm.PermissionSet.al'), 'permissionset 50100 "DR Base" { Permissions = tabledata "DR Lead" = RIMD; }');
   verifyState(cwd, 'green');
   assert.strictEqual(fresh()(), null);
@@ -623,11 +627,11 @@ test('5.4.0: aldc-extras holds the moved roles, depends on aldc and both plugins
   assert.ok(!fs.existsSync(path.join(EXTRAS, 'rules')), 'extras ships no copy of the core rules');
   const manifest = JSON.parse(fs.readFileSync(path.join(EXTRAS, '.claude-plugin', 'plugin.json'), 'utf8'));
   assert.strictEqual(manifest.name, 'aldc-extras');
-  assert.strictEqual(manifest.version, '6.1.1');
+  assert.strictEqual(manifest.version, '6.2.0');
   // 6.0.1: no version ranges. A range resolves only against <plugin>--v<version> git tags, which none of these repositories has.
   assert.deepStrictEqual(manifest.dependencies, [{ name: 'aldc' }]);
   const coreManifest = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'plugin.json'), 'utf8'));
-  assert.strictEqual(coreManifest.version, '6.1.1');
+  assert.strictEqual(coreManifest.version, '6.2.0');
   assert.ok(coreManifest.dependencies.every((d) => d.version === undefined), 'no version ranges in the core dependencies');
   // The root marketplace is repository-only; the npm package does not ship it.
   const rootMarket = path.resolve(PLUGIN, '..', '.claude-plugin', 'marketplace.json');
@@ -637,9 +641,9 @@ test('5.4.0: aldc-extras holds the moved roles, depends on aldc and both plugins
     assert.deepStrictEqual(market.plugins.map((p) => p.name).sort(), ['aldc', 'aldc-extras', 'aldc-verify']);
     assert.strictEqual(entry('aldc').source, './claude-plugin');
     assert.strictEqual(entry('aldc-extras').source, './claude-plugin-extras');
-    for (const n of ['aldc', 'aldc-extras']) assert.strictEqual(entry(n).version, '6.1.1', n + ' version');
+    for (const n of ['aldc', 'aldc-extras']) assert.strictEqual(entry(n).version, '6.2.0', n + ' version');
   }
-  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'marketplace.json'), 'utf8')).plugins[0].version, '6.1.1');
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'marketplace.json'), 'utf8')).plugins[0].version, '6.2.0');
 });
 
 test('5.4.0: core and extras name only files they ship; extras reach the core through <aldc-root>', () => {

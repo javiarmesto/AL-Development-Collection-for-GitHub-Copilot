@@ -39,10 +39,14 @@ Use this template verbatim when writing `<plans.root>/<plan-name>/<plan-name>-co
 |-------|--------|----------|
 | Compilation (App, Test) | {passed / failed / not-run} | {validator or compiler output, per project} |
 | Code analyzers | {n errors, n warnings / not-run} | {source} |
-| Tests executed | {n passed of n / not-run: reason} | {test runner output, environment} |
+| AL tests executed | {linked AL cases passed and failed / partial / not-run with reason} | {traceability.md, runner, environment} |
+| External tests and simulations | {separate counts per tool and scope} | {runner output and limitations} |
+| Functional acceptance | {manual scenarios confirmed or pending} | {environment, role and evidence} |
 | Final review (spec axis) | {verdict} | `<plan>-review-final.json` |
 | BCQuality review by domain | {executed: skills run / failed / not-run: reason} | {`<req>-bcquality-review.json`} |
 | Certified BCQuality review | {certified / not-certified / not-run: not requested, or the reason} | {verdict file} |
+
+Keep external results and AL results in separate rows. Factory adds the linked AL execution summary after validating this report. Leave that summary to Factory.
 
 Write `not-run` with its reason for anything you did not execute. Never write "passing" for tests that did not run.
 

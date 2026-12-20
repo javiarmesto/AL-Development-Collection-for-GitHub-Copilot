@@ -184,7 +184,7 @@ function attest(project, dir, req, baseline, snapshot, matrix) {
   const review = path.join(dir,req+'-review-final.json'), validation = path.join(dir,req+'-validation.json');
   const result = compare(project,dir,req,baseline.points,baseline.files.request,current,matrix);
   return { ...result, inputs:baseline.manifest, commit:current.commit,tree:current.tree,
-    review:digest(review),validation:digest(validation),tests:matrix.execution };
+    review:digest(review),validation:digest(validation),tests:matrix.execution, executionDigest:matrix.executionDigest };
 }
 
 function verify(project,dir,req,record) {
@@ -206,7 +206,8 @@ function verify(project,dir,req,record) {
     const points = trace.requirementPoints(text(path.join(dir,req+'.spec.md')));
     const matrix = trace.matrix(project,req,{write:false});
     const result = compare(project,dir,req,points,source,current,matrix);
-    if (!result.ok || matrix.execution!==record.tests) problems.push('Current evidence does not establish request coherence');
+    if (!result.ok || matrix.execution!==record.tests || matrix.executionDigest!==record.executionDigest)
+      problems.push('Current evidence does not establish request coherence');
   }
   return problems;
 }

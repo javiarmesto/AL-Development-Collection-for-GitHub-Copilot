@@ -7,6 +7,15 @@
 > plugin for Claude Code, GitHub Copilot CLI and Codex CLI.
 > Migration guide in the distribution: `docs/migrate-from-5.3.md`.
 
+## ALDC plugin 6.2.0 Public Preview · Release candidate
+
+- Claude Code, Copilot CLI and Codex run the same delivery check before Factory reports success. The standalone command remains available.
+- Resolve record operations in table and page extensions. Rerun tests after changing compiler inputs. A package adapter must now write each output to its own path in `ALDC_BUILD_OUTPUTS`.
+
+- Check observed record operations against direct, indirect and inherent rights. Flag unresolved execution paths and differences between source and verified package symbols.
+- Capture project and variant results with `aldc.build.json`. Bind AL execution to runner cases, ticket criteria and current inputs. Report simulations and external checks separately.
+- The shared tabledata check now recognizes explicit temporary tables and isolates grants by app and permission set. It reports ambiguous input for review and ignores apparent grants in comments, captions and codeunits.
+
 ## [ALDC plugin 6.1.1 Public Preview] - 2026-12-18
 
 - Assess an unapproved proposal with the shared factory in Claude Code, GitHub Copilot CLI or Codex CLI. Stop at a human decision before writing a specification or creating tickets.

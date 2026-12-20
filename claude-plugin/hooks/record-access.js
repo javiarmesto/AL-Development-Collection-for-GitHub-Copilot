@@ -57,13 +57,22 @@ function calls(object) {
   return out;
 }
 
-function checkAccess(table, grants, accesses) {
+function checkAccess(table, grants, accesses, executors = new Map()) {
   const issues = [], context = new Set();
-  for (const {operation,via,caller,kind,object,external} of accesses) {
+  for (const {operation,via,caller,kind,object,external,base} of accesses) {
+    const entry = base ? kind.replace(/extension$/,'')+':'+base : kind+':'+object;
     const indirect = operation.toLowerCase();
     const mediated = grants.filter(g=>g.rights.includes(indirect) && via.toLowerCase().includes(indirect));
-    if (!external && (grants.some(g=>g.rights.includes(operation)) ||
-        mediated.some(g=>g.execute.has(kind+':'+object)))) continue;
+    const covered = new Set(grants.filter(g=>g.rights.includes(operation)).map(g=>g.role));
+    for (const g of mediated) if (g.execute.has(entry)) covered.add(g.role);
+    if (!external && covered.size) {
+      for (const role of executors.get(entry)||[]) {
+        if (covered.has(role)) continue;
+        if (table.inherent?.includes(operation)) context.add(operation);
+        else issues.push({...table,code:'ALDC-PERM-009',role,operation,caller,object});
+      }
+      continue;
+    }
     if (!external && table.inherent?.includes(operation)) { context.add(operation); continue; }
     issues.push({...table,code:external || mediated.length?'ALDC-PERM-007':'ALDC-PERM-005',operation,caller,object});
   }

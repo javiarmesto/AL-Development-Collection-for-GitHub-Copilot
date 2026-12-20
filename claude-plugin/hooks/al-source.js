@@ -98,7 +98,7 @@ function readObjects(source) {
     } else if (depth === 1 && current) {
       if (word === ';') {
         if (['tabletype','permissions','inherentpermissions','sourcetable','sourcetabletemporary',
-          'includedpermissionsets','excludedpermissionsets'].includes(statement[0]))
+          'includedpermissionsets','excludedpermissionsets','assignable'].includes(statement[0]))
           current.properties.push(statement);
         else if (statement.includes('tabletype')) current.incomplete = true;
         statement = [];

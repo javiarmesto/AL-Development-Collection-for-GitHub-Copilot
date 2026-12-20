@@ -51,6 +51,11 @@ function roleIncludes(object) {
 }
 
 function resolveRoles(app) {
+  const extensions = new Map(), executors = new Map();
+  for (const [name,member] of app.roles) if (member.base) {
+    if (!extensions.has(member.base)) extensions.set(member.base,[]);
+    extensions.get(member.base).push(name);
+  }
   for (const role of app.roles.keys()) {
     const seen = new Set(), execute = new Set(), members = [];
     const pending = [role];
@@ -62,12 +67,20 @@ function resolveRoles(app) {
       members.push(member);
       for (const key of member.execute) execute.add(key);
       for (const child of member.includes) pending.push(child);
+      for (const extension of extensions.get(name)||[]) pending.push(extension);
+    }
+    // Composition-only sets contribute to a profile through their parent.
+    // Keep executors even when they have no tabledata declaration at all.
+    if (app.roles.get(role).assignable) for (const key of execute) {
+      if (!executors.has(key)) executors.set(key,[]);
+      executors.get(key).push(role);
     }
     for (const member of members) for (const [table,rights] of member.declared) {
       if (!app.covered.has(table)) app.covered.set(table,[]);
       app.covered.get(table).push({rights,execute,role});
     }
   }
+  return executors;
 }
 
 // Each app.json starts a fresh permission scope, even under another app.
@@ -115,7 +128,11 @@ function analyze(cwd, skipDirs, isTestApp, targets = []) {
           if (object.incomplete) incomplete(file, 'Incomplete permission set', line);
           const role = object.kind==='permissionset' ? name : 'extension:'+name;
           if (app.roles.has(role)) incomplete(file,'Duplicate permission set',line);
-          else app.roles.set(role,{declared,execute,includes:issues.length?[]:roleIncludes(object)});
+          else {
+            const props = object.properties.filter(p=>p[0]==='assignable');
+            const assignable = object.kind==='permissionset' && props.length===1 && props[0].join(' ')==='assignable = true';
+            app.roles.set(role,{declared,execute,assignable,base:object.base,includes:issues.length?[]:roleIncludes(object)});
+          }
           continue;
         }
         if (object.kind === 'table') {
@@ -129,6 +146,7 @@ function analyze(cwd, skipDirs, isTestApp, targets = []) {
         const via = new Map(declared);
         for (const call of calls(object)) {
           const use = {operation:call.operation,caller:file,kind:object.kind,object:name,via:via.get(call.name)||''};
+          if (object.base) use.base=object.base;
           if (call.name===extensionRec) {
             app.extensions.push({base:object.base,use,via,file,line});
             continue;
@@ -158,7 +176,7 @@ function analyze(cwd, skipDirs, isTestApp, targets = []) {
     app.calls.get(table).set(JSON.stringify(use),use);
   }
   for (const app of apps) {
-    resolveRoles(app);
+    const executors = resolveRoles(app);
     const packages = targets.filter(t=>t.status==='green' && t.package && t.symbols &&
       path.resolve(cwd,t.root,t.project)===path.resolve(app.dir));
     if (packages.length) findings.push(...require('./compiled-symbols').conflicts(app,packages));
@@ -168,15 +186,17 @@ function analyze(cwd, skipDirs, isTestApp, targets = []) {
         if (other!==app && other.tables.some(t=>t.name===table.name)) return [];
         return [...(other.calls.get(table.name)?.values() || [])].map(c=>({...c,external:app!==other}));
       });
-      findings.push(...checkAccess(table,app.covered.get(table.name)||[],accesses));
+      findings.push(...checkAccess(table,app.covered.get(table.name)||[],accesses,executors));
     }
   }
   return findings;
 }
 
 function problems(findings) {
-  const blockers = findings.filter(f => f.code !== 'ALDC-PERM-002');
-  const messages = blockers.slice(0, 10).map(({ code, id, name, file, line, reason,operation,caller,object,inherent,required,variant,bcMajor }) => {
+  // An operation missing across the whole app takes priority in short reports.
+  const profiles = findings.filter(f=>f.code==='ALDC-PERM-009');
+  const blockers = findings.filter(f=>!['ALDC-PERM-002','ALDC-PERM-009'].includes(f.code)).concat(profiles);
+  const messages = blockers.slice(0, 10).map(({ code, id, name, file, line, reason,operation,caller,object,inherent,required,variant,bcMajor,role }) => {
     const where = file + (line ? ':' + line : '');
     const subject = id ? 'Table ' + id + ' "' + name + '" (' + where + ')' : where;
     const message = {
@@ -187,10 +207,15 @@ function problems(findings) {
       'ALDC-PERM-006': (reason || 'Incomplete table declaration') + '. Review the source and rerun the check.',
       'ALDC-PERM-007': 'Unresolved '+operation+' access in '+object+' ('+caller+'). Verify the target, role and execution path.',
       'ALDC-PERM-008': 'Compiled symbols disagree with the source in '+variant+' BC'+bcMajor+'. Review the target and permissions.',
+      'ALDC-PERM-009': 'Role "'+role+'" has no proven '+operation+' path for '+object+' in '+caller+'. Review the intended role combination and runtime behavior.',
     }[code];
     return 'Permissions: ' + code + ' ' + subject + '. ' + message;
   });
-  if (blockers.length > 10) messages.push('Permissions: ' + (blockers.length - 10) + ' more issues.');
+  if (blockers.length > 10) {
+    const remaining = blockers.length-10;
+    const extra = profiles.length ? ' ('+Math.min(remaining,profiles.length)+' ALDC-PERM-009)' : '';
+    messages.push('Permissions: ' + remaining + ' more issues'+extra+'.');
+  }
   return messages;
 }
 

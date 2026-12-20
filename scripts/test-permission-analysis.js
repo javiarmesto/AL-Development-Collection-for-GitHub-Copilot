@@ -102,6 +102,40 @@ test('indirect rights and execute granted by unrelated roles require context rev
   assert.match(evidence.permissionProblems(cwd).join(),/ALDC-PERM-007/);
 });
 
+test('a different assignable role cannot cover a page write, including a role with no table grant',t=>{
+  const {cwd,write}=project(t,table()+'\n'+
+    'page 50100 Inbox { SourceTable = "Demo Scope"; trigger OnOpenPage() begin Rec.Insert(true); end; }\n'+
+    'permissionset 50101 Admin { Assignable = true; Permissions = page Inbox = X, tabledata "Demo Scope" = RIMD; }\n'+
+    'permissionset 50102 View { Assignable = true; Permissions = tabledata "Demo Scope" = R; }\n'+
+    'permissionset 50103 Helper { Assignable = false; Permissions = page Inbox = X; }');
+  for (const extra of ['',', tabledata "Demo Scope" = R']) {
+    write('src/Role.al',role('Assignable = true; Permissions = page Inbox = X'+extra+';'));
+    const rows=evidence.permissionAnalysis(cwd);
+    assert.deepEqual(rows.map(x=>[x.code,x.role,x.object,x.operation]),[['ALDC-PERM-009','reader','inbox','I']]);
+    assert.match(evidence.permissionProblems(cwd).join(),/ALDC-PERM-009.*reader.*I.*inbox/i);
+  }
+  write('src/Role.al',role('Assignable = true; IncludedPermissionSets = Helper, Writer; ')+
+    'permissionset 50104 Writer { Assignable = false; Permissions = tabledata "Demo Scope" = I; }');
+  assert.deepEqual(evidence.permissionAnalysis(cwd),[]);
+  write('src/Role.al',role('Assignable = true; Permissions = page Inbox = X; ')+
+    'permissionsetextension 50105 Extra extends Reader { Permissions = tabledata "Demo Scope" = I; }');
+  assert.deepEqual(evidence.permissionAnalysis(cwd),[]);
+});
+
+test('profile checks keep indirect grants local, respect the base page and distinguish inherent context',t=>{
+  const {cwd,write}=project(t,table()+'\npage 50100 Inbox { SourceTable = "Demo Scope"; }\n'+
+    'permissionset 50101 Admin { Assignable = true; Permissions = page Inbox = X, tabledata "Demo Scope" = RIMD; }\n'+
+    role('Assignable = true; Permissions = page Inbox = X, tabledata "Demo Scope" = i;'));
+  const ext = via=>'pageextension 50100 Extra extends Inbox { '+via+' trigger OnOpenPage() begin Rec.Insert(); end; }';
+  write('src/Caller.al',ext(''));
+  assert.deepEqual(evidence.permissionAnalysis(cwd).map(x=>[x.code,x.role]),[['ALDC-PERM-009','reader']]);
+  write('src/Caller.al',ext('Permissions = tabledata "Demo Scope" = i;'));
+  assert.deepEqual(evidence.permissionAnalysis(cwd),[]);
+  write('src/Caller.al',ext(''));
+  write('src/Sample.al',fs.readFileSync(path.join(cwd,'src/Sample.al'),'utf8').replace('fields {','InherentPermissions = I; fields {'));
+  assert.deepEqual(evidence.permissionAnalysis(cwd).map(x=>[x.code,x.required]),[['ALDC-PERM-004','I']]);
+});
+
 test('an app holding the same record name does not authorize an external caller',t=>{
   const {cwd,write}=project(t,table()+'\n'+role('Permissions = tabledata "Demo Scope" = R;'));
   write('Client/app.json','{"name":"Client"}');
@@ -353,10 +387,14 @@ for (const host of ['claude', 'copilot', 'codex']) {
       assert.equal(start.status, 0, start.stderr);
       write('.claude/plans/demo/demo-complete.md', '# Report\nBuild: not-run\nTests: not-run');
     }
-    for (const [source, gapLine] of [
+    for (const [source, gapLine, expected=/ALDC-PERM-001.*50101.*real/i] of [
       [temporary, null], [persistent, 1],
       [persistent + '\n' + role('Permissions = tabledata Real = ri;'), null],
       [temporary + ' ' + persistent + '\n' + role('/* Permissions = tabledata Real = R; */'), 3],
+      [persistent + '\npage 50102 Inbox { SourceTable = Real; trigger OnOpenPage() begin Rec.Insert(); end; }\n'+
+        role('Assignable = true; Permissions = page Inbox = X, tabledata Real = R;')+
+        ' permissionset 50102 Admin { Assignable = true; Permissions = page Inbox = X, tabledata Real = RIMD; }',
+        1,/ALDC-PERM-009.*50101.*real.*reader.*inbox/i],
     ]) {
       const blocked = gapLine !== null;
       write('src/Sample.al', source);
@@ -376,13 +414,22 @@ for (const host of ['claude', 'copilot', 'codex']) {
         reason = stop?.reason;
       }
       if (blocked) {
-        assert.match(reason, /ALDC-PERM-001.*50101.*real/i);
+        assert.match(reason, expected);
         assert.ok(reason.includes('src/Sample.al:' + gapLine + ')'), reason);
         assert.doesNotMatch(reason, /demo scope/i);
       }
     }
   });
 }
+
+test('role reviews do not crowd missing operations out of the short report',()=>{
+  const {problems}=require('../claude-plugin/hooks/permission-analysis');
+  const rows=Array.from({length:12},(_,i)=>({code:'ALDC-PERM-009',role:'reader'+i,operation:'I',file:'T.al',id:50100,
+    name:'demo',object:'Inbox',caller:'Inbox.al'}));
+  const messages=problems([...rows,{...rows[0],code:'ALDC-PERM-005',operation:'M'}]);
+  assert.match(messages[0],/ALDC-PERM-005/);
+  assert.match(messages.at(-1),/3 more/);
+});
 
 test('standalone JSON retains every finding beyond the display limit', t=>{
   const {cwd}=project(t,Array.from({length:12},(_,i)=>'table '+(50100+i)+' T'+i+' {}').join('\n'));

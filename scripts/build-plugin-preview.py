@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -39,6 +40,14 @@ def check_extracted(archive):
     with tempfile.TemporaryDirectory() as temp:
         archive.extractall(temp)
         base = Path(temp) / NAME
+        # The installed README and the guides shipped in the ZIP must work offline.
+        guides = [base / 'README.md', base / 'claude-plugin/README.md', *(base / 'docs').rglob('*.md')]
+        for guide in guides:
+            for link in re.findall(r'\]\(([^)#?\s]+)', guide.read_text(encoding="utf-8")):
+                if link.startswith(("https:", "http:", "mailto:")):
+                    continue
+                target = (guide.parent / link).resolve()
+                require(target.is_relative_to(base.resolve()) and target.exists(), f"Broken ZIP link in {guide.name}: {link}")
         for folder in PACKAGES.values():
             verify_payload(base / folder)
         factory = base / PACKAGES["aldc"] / "tools/factory/factory.js"
@@ -103,7 +112,9 @@ def build(output):
                 "docs/proposal-assessment.md", "docs/proposal-assessment-es.md",
                 "docs/codex-6.md", "docs/two-hosts.md", "docs/migrate-from-5.3.md", "docs/cronus-042-regenerado.md",
                 "docs/cronus-042-p2.md", "docs/cronus-042-articulos.md", "docs/evidencia-articulos.md",
-                "docs/paridad-cronus-042.md", "docs/coherencia-cronus-042.md", "docs/doctor.md",
+                "docs/paridad-cronus-042.md", "docs/coherencia-cronus-042.md", "docs/doctor.md", "docs/doctor-es.md",
+                "docs/bcquality.md", "docs/templates/bcquality-provider-contract.md",
+                "docs/templates/bcquality-task-context.md",
                 "docs/control-previo-especificacion.md", "docs/control-coherencia.md",
                 "docs/assets/images/aldc-6-1-es.svg", "docs/assets/images/aldc-editions.svg",
                 "docs/assets/images/aldc-6-1-1-proposal.svg", "docs/assets/images/aldc-6-1-1-proposal-es.svg",

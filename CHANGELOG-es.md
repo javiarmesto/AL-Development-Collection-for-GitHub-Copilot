@@ -9,6 +9,7 @@ Este historial reúne las notas disponibles en español. El [historial completo 
 - El control previo contrasta cada prueba con su criterio. Varias citas válidas para una obligación ya no provocan otra llamada al modelo. Una cita inválida o un conflicto siguen impidiendo aprobar. Se pueden verificar los registros de 6.2.0.
 - El selector de BCQuality conserva los términos cortos. La palabra `codeunit` por sí sola ya no activa la guía de códigos de barras. Los artículos seleccionados indican qué palabras coincidieron.
 - Doctor reconoce el plugin compartido de Claude Code, GitHub Copilot CLI y Codex CLI. La verificación de entregas y la revisión de artículos comparten el cálculo de la huella sin una importación circular.
+- La instrucción de corte exige copiar literalmente cada criterio aprobado. El control de coherencia sigue bloqueando las reformulaciones.
 - El paquete se llama `aldc-6.2.1.zip`. VS Code, el toolkit 5.x y los plugins independientes conservan su numeración. Para acreditar ejecución AL sigue siendo necesario configurar un ejecutor de pruebas.
 
 ## ALDC 6.2.0 Public Preview · 21 de diciembre de 2026

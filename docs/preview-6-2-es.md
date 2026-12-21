@@ -114,8 +114,24 @@ La [extensión AL Development Collection](https://marketplace.visualstudio.com/i
 
 Abre `AL Collection: Open Project Manager` y consulta la edición del proyecto. Puedes seguir los planes del plugin desde Visor sin migrar. Para adoptar la factoría en Copilot CLI guarda los cambios, previsualiza el traslado con `Preview the move` y [revisa los pasos de recuperación (EN)](migrate-from-5.3.md). Copilot Chat sigue su propio ciclo de mantenimiento.
 
+## Prueba local de ALDC 6.2.1
+
+Se usaron tres perfiles aislados en Windows y el mismo proyecto sintético con símbolos BC28. La solicitud pedía dos funciones independientes para comprobar el signo de un entero y su pertenencia a un intervalo con límites incluidos. La primera especificación aceptaba el cero como positivo. Los tres clientes detectaron el conflicto antes de crear tickets. Cada uno evaluó ambos borradores en un intento por borrador. En la ejecución de referencia de 6.2.0, Codex necesitó dos intentos por borrador.
+
+| Cliente | Modelo | Tickets integrados | Compilación AL | Simulaciones correctas |
+|---|---|---:|---|---:|
+| Claude Code 2.1.302 | Sonnet 5.5 | 2/2 | Correcta | 1.010 |
+| GitHub Copilot CLI 1.0.125 | Sonnet 5.5 | 2/2 | Correcta | 1.010 |
+| Codex CLI 0.179.0 | GPT-6.3 Astra (1) | 2/2 | Correcta | 1.010 |
+
+(1) Codex usó el modelo seleccionado en su perfil mediante la CLI nativa. El registro de fábrica no acredita el identificador servido en cada llamada.
+
+- En Copilot, el primer corte reformuló los criterios. El control de coherencia detuvo el trabajo. Se archivó ese corte y se repitió con una instrucción de copia literal. Se comprobó también el corte corregido con Claude y Codex. Ningún criterio aprobado cambió.
+- Los tres clientes verificaron dos respuestas de BCQuality durante el control previo. Con el catálogo 1.11.0, el selector descartó la guía de códigos de barras para los cálculos y la recuperó ante un uso explícito de `Barcode Font Provider`. La revisión de Claude aplicó uno de seis artículos y descartó los otros cinco. En Codex y Copilot no hubo coincidencias para la revisión final. Esas dos revisiones de artículos figuran como no ejecutadas.
+- Las 1.010 simulaciones por cliente evaluaron expresiones extraídas del código. Una prueba independiente detectó cuatro cambios incorrectos en copias desechables. El compilador AL generó el paquete localmente. **No se ejecutaron pruebas dentro de Business Central**. Se mantuvieron los cinco avisos del proyecto de partida y el diagnóstico de permisos de su tabla temporal. No hubo despliegue ni revisión certificada.
+
 ## Alcance y límites
 
-- **La prueba con modelos reales procede de la rama de desarrollo de 6.0.16.** Las tres entregas de CRONUS-042 compilaron y cada una acreditó 60 artículos. Las tres quedaron bloqueadas antes de la aceptación. Las pruebas de instalación del paquete 6.1.0 se registran por separado.
+- **La evaluación histórica CRONUS-042 corresponde a la rama de desarrollo de 6.0.16.** Las tres entregas de CRONUS-042 compilaron y cada una acreditó 60 artículos. Las tres quedaron bloqueadas antes de la aceptación. Las pruebas de instalación del paquete 6.1.0 se registran por separado.
 - La auditoría inicial fue parcial. Los controles de entrega todavía pueden pedir referencias AL para evidencias documentales. No se verificaron los resultados de interfaz en una instancia de Business Central ni se ejecutó una revisión certificada de BCQuality.
 - Prueba los permisos, el acceso a símbolos, la migración y el presupuesto en un entorno aislado. Revisa los comandos de compilación y pruebas del proyecto antes de autorizar la factoría. No uses credenciales de producción para evaluar el plugin.

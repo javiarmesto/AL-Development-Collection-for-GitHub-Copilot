@@ -14,11 +14,11 @@ All three clients check table permissions, build inputs and linked AL test resul
 
 **“Show me my open tickets.”** Ana creates a ticket and assigns it to Leo. Who should see it? The answer changes the filter and the acceptance test.
 
-New in **6.1.1** · [Assess a proposal](docs/proposal-assessment.md) · [View the infographic](docs/assets/images/aldc-6-1-1-proposal.svg) · [Guía en español](docs/proposal-assessment-es.md)
+[Assess a proposal](docs/proposal-assessment.md) · [View the infographic](docs/assets/images/aldc-6-1-1-proposal.svg) · [Guía en español](docs/proposal-assessment-es.md)
 
 Run `--step proposal --through environment` to check the project locally without a model call. Continue with BCQuality to explore the alternatives and verify article reads. You decide the scope before specification or tickets.
 
-[Release checks](https://github.com/javiarmesto/ALDC-AL-Development-Collection/actions/runs/50263173225) · The public ZIP passed installation, inventory and local assessment resumption in all three clients with BCQuality 1.11.0.
+[Historical 6.1.1 release checks](https://github.com/javiarmesto/ALDC-AL-Development-Collection/actions/runs/50263173225) · The public ZIP passed installation, inventory and local assessment resumption in all three clients with BCQuality 1.11.0.
 
 ## Factory demo
 
@@ -116,7 +116,9 @@ node .\claude-plugin\tools\factory\factory.js demo --step probe --host $client -
 | Build in parallel | Agents implement tickets in separate worktrees. A compiler failure recorded by ALDC Verify blocks integration until a successful build clears it. |
 | [Review the code](docs/control-coherencia.md) | Compare the approved spec, the original request and the delivery. Inspect `blocked.md` if a check fails. You decide whether to merge. ALDC does not deploy to Business Central automatically. |
 
-**Evidence limits.** In the [CRONUS-042 evaluation](docs/cronus-042-regenerado.md) on the 6.0.16 development build, all three clients compiled the extension and all three stopped before acceptance. Runtime testing in Business Central and certified review remain open. The 6.1.0 installation checks are separate.
+[6.2.1 live model results](docs/preview-6-2.md#local-factory-evaluation-with-621) · [Resultados en español](docs/preview-6-2-es.md#prueba-local-de-aldc-621)
+
+**Earlier evaluation.** In the [CRONUS-042 evaluation](docs/cronus-042-regenerado.md) on the 6.0.16 development build, all three clients compiled the extension and all three stopped before acceptance. Runtime testing in Business Central and certified review remain open. The 6.1.0 installation checks are separate.
 
 [Share a project across clients](docs/two-hosts.md) · [BCQuality](docs/bcquality.md) · [Doctor](docs/doctor.md) · [LinkedIn announcement](https://www.linkedin.com/feed/update/urn:li:activity:7539354403330457600/)
 

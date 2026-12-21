@@ -112,6 +112,22 @@ For proposals awaiting acceptance, the [read-only assessment guide](proposal-ass
 
 The [5.4.x extension](https://marketplace.visualstudio.com/items?itemName=JavierArmestoGonzalez.al-development-collection) retains the stable 5.3.0 toolkit. Use ALDC Visor to follow plans. In **AL Collection: Open Project Manager**, select **Preview the move** and review the [migration and recovery steps](migrate-from-5.3.md) before adopting Copilot CLI.
 
+## Local factory evaluation with 6.2.1
+
+Three isolated Windows profiles used the same synthetic project and BC28 symbols. The request asked for two independent integer helpers, one for a positive value and one for an inclusive range. The first specification treated zero as positive. All three clients detected the conflict before creating tickets. Each reviewed both drafts in one attempt per draft. The 6.2.0 reference run with Codex took two attempts per draft.
+
+| Client | Model | Integrated tickets | AL compilation | Passing simulations |
+|---|---|---:|---|---:|
+| Claude Code 2.1.302 | Sonnet 5.5 | 2/2 | Pass | 1,010 |
+| GitHub Copilot CLI 1.0.125 | Sonnet 5.5 | 2/2 | Pass | 1,010 |
+| Codex CLI 0.179.0 | GPT-6.3 Astra (1) | 2/2 | Pass | 1,010 |
+
+(1) Codex used the model selected in its native CLI profile. The factory log does not attest the served model ID for each call.
+
+- Copilot initially paraphrased the criteria. The coherence check stopped the run. We archived that cut and repeated it with an explicit instruction to copy the text verbatim. Claude and Codex also repeated the revised ticket step. The approved criteria remained unchanged.
+- Each client verified two BCQuality responses during preflight. With the 1.11.0 catalog, the selector excluded barcode guidance from the integer helpers and retained it for an explicit `Barcode Font Provider` use. Claude's review applied one of six selected articles and dismissed the other five. Codex and Copilot had no matching review domain. Neither run took credit for an article review.
+- Each set of 1,010 simulations evaluated expressions extracted from source. An independent check rejected four deliberate changes in disposable copies. The AL compiler built the package locally. **No tests ran inside Business Central.** The five existing compiler warnings and the temporary table diagnostic remained. The run did not deploy or perform certified review.
+
 ## Scope and limits
 
-The [real-model evaluation](cronus-042-regenerado.md) used the 6.0.16 development build. All three deliveries compiled and accounted for 60 articles each. All stopped before acceptance. The initial audit was partial. Delivery checks can request AL references for documentary evidence. Business Central runtime tests and certified BCQuality review remain outstanding. Keep production credentials out of evaluation projects.
+The earlier [CRONUS-042 evaluation](cronus-042-regenerado.md) used the 6.0.16 development build. All three deliveries compiled and accounted for 60 articles each. All stopped before acceptance. The initial audit was partial. Delivery checks can request AL references for documentary evidence. Business Central runtime tests and certified BCQuality review remain outstanding. Keep production credentials out of evaluation projects.

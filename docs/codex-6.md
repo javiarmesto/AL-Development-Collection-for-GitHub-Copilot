@@ -4,6 +4,8 @@
 
 Use the shared `aldc@aldc-marketplace` plugin from the [plugin ZIP](preview-6-2.md). The older `aldc-codex` 5.x package has its own lifecycle.
 
+The [6.2.1 evaluation](preview-6-2.md#local-factory-evaluation-with-621) used Codex CLI 0.179.0 with `gpt-6.3-astra` selected in its profile. The factory used the native CLI with no launcher or model override. Check `codex --version` in the shell that will run the factory. Model availability depends on the client and account. This test does not establish a minimum CLI version.
+
 ## Isolated Windows setup
 
 Open a new PowerShell window in the extracted folder containing `.claude-plugin/marketplace.json` and `claude-plugin/`. Use Git, Node.js 20+ and Codex CLI. The following commands set a fresh profile for this window. Closing the window restores your usual environment. Keep the catalog directory in place.

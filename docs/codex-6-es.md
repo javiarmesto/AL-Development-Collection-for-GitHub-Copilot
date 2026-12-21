@@ -13,10 +13,13 @@ $repo = (Get-Location).Path
 $aldc = Join-Path $repo 'claude-plugin'
 $env:CODEX_HOME = Join-Path ([IO.Path]::GetTempPath()) ('aldc-preview-' + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $env:CODEX_HOME | Out-Null
+@('[windows]', 'sandbox = "unelevated"') | Set-Content -LiteralPath (Join-Path $env:CODEX_HOME 'config.toml') -Encoding ascii
 codex plugin marketplace add "$repo"
 codex plugin add aldc@aldc-marketplace
 codex plugin list --marketplace aldc-marketplace --json
 ```
+
+La configuración anterior es solo para el perfil temporal recién creado. Conserva la política de aislamiento aprobada si ya tienes un perfil. Antes de iniciar la factoría completa en Windows, ALDC comprueba que Codex puede copiar un archivo de prueba con `workspace-write` y limpia la carpeta temporal. Si falla, revisa `[windows]` en el perfil activo y los permisos del proyecto. Vuelve a lanzar la factoría con el mismo requisito. La comprobación no usa el modelo ni cambia el perfil.
 
 El perfil empieza sin credenciales ni confianza concedida. Los comandos locales siguientes funcionan sin inferencia. Una sesión con modelo requiere configurar el acceso de ese perfil. El catálogo incluye dependencias. Si necesitas BCQuality, sigue los [pasos de instalación en Codex](preview-6-2-es.md#codex-cli). Comprueba por separado la disponibilidad de BCQuality, ALDC Verify y los servidores MCP. Revisa cada hook antes de decidir si lo habilitas. Si siguen sin confianza, usa la verificación independiente.
 

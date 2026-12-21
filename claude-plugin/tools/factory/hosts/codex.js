@@ -124,6 +124,32 @@ const readScope = [
   'If a file read actually fails, report it. Never claim an article you have not read.'
 ].join(' ');
 
+// Exercise the installed sandbox, not merely the parent process's ACLs. This
+// needs no model or login. Never edit the user's profile or relax the policy.
+function checkWorkspace(project,bin,run=spawnSync,platform=process.platform) {
+  if (platform !== 'win32') return;
+  let dir;
+  try {
+    const [command,...args] = launch(bin);
+    dir=fs.mkdtempSync(path.join(project,'.aldc-probe-'));
+    const nonce=require('node:crypto').randomUUID();
+    fs.writeFileSync(path.join(dir,'input'),nonce,{flag:'wx'});
+    const result=run(command,[...args,'sandbox','-c','sandbox_mode="workspace-write"','--',
+      process.execPath,'-e',"const fs=require('node:fs');fs.copyFileSync('input','output',fs.constants.COPYFILE_EXCL)"],{
+      cwd:dir,env:childEnv(command),windowsHide:true,timeout:30000,stdio:'ignore'
+    });
+    if (result.status!==0 || fs.readFileSync(path.join(dir,'output'),'utf8')!==nonce)
+      throw result.error || Error('Sandbox failed to copy the probe');
+  } catch (e) {
+    throw Error('Codex workspace-write probe failed. Check [windows] sandbox in the active Codex profile and project write access, then retry. '+e.message);
+  } finally {
+    if (dir) {
+      for (const name of ['input','output']) fs.rmSync(path.join(dir,name),{force:true});
+      fs.rmdirSync(dir);
+    }
+  }
+}
+
 function create(options = {}) {
   const bin = options.bin || process.env.ALDC_FACTORY_CODEX || 'codex';
   const model = options.model || process.env.ALDC_FACTORY_MODEL;
@@ -201,6 +227,6 @@ function create(options = {}) {
       child.stdin.end(input);
     });
   }
-  return {name:'codex',run};
+  return {name:'codex',run,checkWorkspace:project=>checkWorkspace(project,bin)};
 }
-module.exports = { create, decode, launch, childEnv, alEndings, restoreEndings };
+module.exports = { create, decode, launch, childEnv, alEndings, restoreEndings, checkWorkspace };

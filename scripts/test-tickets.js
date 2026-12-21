@@ -211,6 +211,11 @@ test('trace: numeric Codex totals require distinct evidence for every approved c
   const read = (rows,verdict='APPROVED',outcome='completed') =>
     trace.reviewCriteria(criteria,{outcome,review:{criteria,coverage:rows,verdict}}).met;
   assert.deepStrictEqual(read(coverage),['AC-01','AC-02']);
+  const prefixed = coverage.map(r=>({...r,check:' acceptance '+r.check.toLowerCase()+' '}));
+  assert.deepStrictEqual(read(prefixed),['AC-01','AC-02']);
+  for (const check of ['acceptance AC-01','acceptance AC-02 or AC-03','maybe AC-02','AC-02 failed', ['AC-02']])
+    assert.deepStrictEqual(read([coverage[0],{...coverage[1],check}]),[]);
+  assert.deepStrictEqual(read([...coverage,{...prefixed[0],status:'failed'}]),[]);
   for (const bad of [[],[coverage[0]],[coverage[1],coverage[1]],
     [coverage[0],{...coverage[1],status:'skipped'}],[coverage[0],{...coverage[1],evidence:' '}]])
     assert.deepStrictEqual(read(bad),[]);

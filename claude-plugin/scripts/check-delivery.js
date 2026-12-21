@@ -44,7 +44,7 @@ function check(project, base='HEAD', req, details={}) {
   else {
     const report = JSON.parse(review);
     const body = report['Review-Report'] || report;
-    errors.push(...reviewProblems(JSON.stringify(body)));
+    errors.push(...reviewProblems(JSON.stringify(body),project,planDir));
     // The shared contract allows recommendations only in the absence of gating findings.
     if (!['APPROVED','APPROVED_WITH_RECOMMENDATIONS'].includes(body.review?.verdict) || gating(body).length) errors.push('Independent review not approved');
   }
@@ -56,7 +56,7 @@ function check(project, base='HEAD', req, details={}) {
   for (const [,id] of points) if (!rows.some(r=>r.req === id)) errors.push('Missing validation for '+id);
   if (load('blocked.md') != null) errors.push('Requirement is blocked');
   const final = load(req+'-complete.md');
-  if (!final?.trim() || /\bPARTIAL\b|NOT complete|\bincomplete\b/i.test(final.slice(0,2000))) errors.push('Missing or partial report');
+  if (!evidence.isFinalReport(final)) errors.push('Missing or partial report');
   else errors.push(...evidence.finalReportProblems(project,final,{
     requireReview:!runtime.bcqualityDisabled(project), planDir, details
   }));

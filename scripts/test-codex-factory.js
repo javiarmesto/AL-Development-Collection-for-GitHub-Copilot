@@ -191,6 +191,30 @@ function approvedCut(t) {
   return {cwd,git,write,dir};
 }
 
+test('Windows Codex checks actual sandbox I/O, even on a successful process exit',t=>{
+  const {cwd}=fixture(t);
+  const probe = run=>codex.checkWorkspace(cwd,'codex.exe',run,'win32');
+  const before=fs.readdirSync(cwd);
+  assert.throws(()=>probe(()=>({status:0})),/workspace-write.*windows/i);
+  assert.throws(()=>probe(()=>({status:null,error:Error('timeout')})),/workspace-write/);
+  probe((bin,args,opts)=>{
+    assert.equal(args[0],'sandbox');
+    assert.ok(args.includes('sandbox_mode="workspace-write"'));
+    assert.equal(path.dirname(opts.cwd),cwd);
+    return spawnSync(process.execPath,args.slice(args.indexOf('--')+2),opts);
+  });
+  assert.deepEqual(fs.readdirSync(cwd),before);
+});
+test('Codex workspace failure blocks before any paid role',async t=>{
+  const {cwd}=approvedCut(t);
+  let calls=0;
+  const host={name:'codex',checkWorkspace(){throw Error('sandbox write failed');},run(){calls++;}};
+  const r=await factory.runFactory({project:cwd,req:'demo',host,caps:{budgetUsd:null}});
+  assert.equal(r.outcome,'blocked');
+  assert.match(r.reason,/sandbox write failed/);
+  assert.equal(calls,0);
+});
+
 // A deterministic local role provider drives all three Factory branches.
 // No SessionStart or Stop hooks are present.
 for (const name of ['claude','copilot','codex']) {

@@ -31,6 +31,9 @@ Return one fenced JSON block headed `### Review-Report (JSON)`:
 - `review.criteria` (only when criteria were supplied): `{declared, met, unmet:
   [{path, findings: [ids]}], not-evaluated: [paths], house-rules-unmet}`. Derived
   from retained findings and coverage; never a source of findings or verdict.
+  For ticketed requirements, use an array of exact IDs in `met` and one
+  `review.coverage` row per criterion with its bare ID in `check` (e.g. `AC-01`),
+  status and concrete evidence. A total alone cannot identify any criterion.
 - `summary.counts`: `{blocker, major, minor, info}` across all retained findings.
 - `findings`: `[{id, source, domain, severity, actionable, message,
   location: {file, line, range}, references: [{path, sha}], confidence,
@@ -60,7 +63,10 @@ Return one fenced JSON block headed `### Review-Report (JSON)`:
   report, inspect it and return only additional articles that you read in full.
   `review.bcquality.outcome` is `selection-completed` when every selected article has a
   disposition and the provider's Entry flow was not run, `completed` when the provider
-  flow completed, and `not-applicable` when BCQuality is not installed. Neither of the
+  flow completed, and `not-applicable` when BCQuality is absent or explicitly
+  disabled with no selection and no provider run. In that case use empty
+  `articles` and `skills-run` arrays, `provider.executed: false` and
+  `provider.execution: "not-run"`. Neither of the
   first two makes the review `partial` (see the review pipeline, *Two paths*).
   `selection-completed` means ALDC selection dispositions completed with the BCQuality
   provider **not executed** (`provider.executed: false`): it is not provider coverage

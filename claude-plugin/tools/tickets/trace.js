@@ -130,7 +130,7 @@ function reviewCriteria(c, report) {
     const by = (re) => list(c.filter((x) => re.test(String(x?.status || '').trim())));
     return { met: by(/^met$/i), unmet: by(/^(unmet|not[- ]met|failed)$/i) };
   }
-  // Codex may emit counts plus a separate evidence row for every AC.
+  // Some clients emit counts plus a separate evidence row for every AC.
   // Never infer success from a count, a completed check or a verdict alone.
   const review = report?.review;
   if (Number.isInteger(c.met) && c.met > 0 && c.declared === c.met &&
@@ -138,8 +138,12 @@ function reviewCriteria(c, report) {
       Array.isArray(c.unmet) && !c.unmet.length &&
       Array.isArray(c['not-evaluated']) && !c['not-evaluated'].length &&
       Array.isArray(review.coverage)) {
-    const rows = review.coverage.filter(r=>/^AC-\d+$/i.test(r?.check));
-    const met = rows.map(r=>id(r.check));
+    const rows = [], met = [];
+    for (const row of review.coverage) {
+      if (typeof row?.check !== 'string') continue;
+      const match = /^(?:acceptance[ \t]+)?(AC-\d+)$/i.exec(row.check.trim());
+      if (match) { rows.push(row); met.push(id(match[1])); }
+    }
     if (met.length === c.met && new Set(met).size === met.length &&
         rows.every(r=>r.status === 'completed' && typeof r.evidence === 'string' && r.evidence.trim()))
       return { met, unmet: [] };

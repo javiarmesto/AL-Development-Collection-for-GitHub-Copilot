@@ -444,6 +444,36 @@ test('artifact-gate: bloquea un informe de revisión sin seguridad o sin artícu
   assert.strictEqual(write({ review: { security, bcquality: { outcome: 'selection-completed', articles: [{ path: 'a.md', status: 'applied' }] } } }), null);
 });
 
+test('artifact-gate: empty selection requires explicit opt-out and no provider or receipt', () => {
+  const cwd = project();
+  const dir = path.join(cwd,'.claude','plans','feat');
+  fs.mkdirSync(dir,{recursive:true});
+  const file = path.join(dir,'feat-review-final.json');
+  const security = {checks:['write-scope','permission-sets','secrets','event-bypass','table-validation'].map(check=>({check,status:'ok'}))};
+  const empty = {outcome:'selection-completed',provider:{executed:false,execution:'none'},articles:[],'skills-run':[]};
+  const check = (updates={})=>{
+    fs.writeFileSync(file,JSON.stringify({review:{security,bcquality:{...empty,...updates}}}));
+    return require(path.join(HOOKS,'artifact-gate')).gate({cwd,tool_name:'Write',tool_input:{file_path:file}})?.decision;
+  };
+  assert.equal(check(),'block');
+  fs.writeFileSync(path.join(cwd,'aldc.yaml'),'external:\n  bcquality:\n    enabled: false\n');
+  assert.equal(check(),undefined);
+  assert.equal(check({provider:{executed:false,execution:'not-run'}}),undefined);
+  for (const bad of [{provider:{executed:true}}, {provider:{executed:false,execution:'runner-domain-scoped'}},
+    {provider:null},{articles:undefined},{outcome:'completed'},{'skills-run':['al-review']},
+    {selectionEvidence:{count:1}},{selectedArticles:['x.md']},{articles:[{path:'x.md',status:'invalid'}]}]) assert.equal(check(bad),'block');
+  fs.writeFileSync(path.join(dir,'feat-article-review.json'),'{}');
+  assert.equal(check(),'block');
+});
+
+test('final status distinguishes zero counts and quoted failures from unfinished delivery', () => {
+  const {isFinalReport}=require(path.join(HOOKS,'evidence'));
+  assert.ok(isFinalReport('## Complete\n2 covered, 0 partial, 0 missing\nRun 3 failed ("Missing or partial report").'));
+  for(const s of [' ', '## Plan Complete: Feat — PARTIAL (6 of 8 phases)', '**Status: NOT complete.**',
+      'Status: incomplete','PARTIAL','1 partial','0 partial, 1 partial','Status: PARTIAL\n0 partial'])
+    assert.equal(isFinalReport(s),false,s);
+});
+
 test('artifact-gate: bloquea un EventSubscriber sin comentario y acepta el comentado', () => {
   const cwd = project();
   const f = path.join(cwd, 'app', 'src', 'H.Codeunit.al');

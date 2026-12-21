@@ -155,6 +155,16 @@ function domainReview(planDir) {
   return data?.provider?.executed === true ? { file, skills: data['skills-run'] || [] } : null;
 }
 
+// The reporter can quote a previous gate rejection or give a zero count.
+// Keep actual partial declarations, positive counts and ambiguous wording blocking.
+function isFinalReport(text) {
+  if (!text?.trim()) return false;
+  const header = text.slice(0,2000)
+    .replace(/(?<![\w.,+-])0[ \t]+partial\b/gi,'')
+    .replace(/["'“‘\x60]Missing or partial report["'”’\x60]/gi,'');
+  return !/\bpartial\b|\bnot\s+complete\b|\bincomplete\b/i.test(header);
+}
+
 /**
  * Problems that keep a final report from closing a plan; empty when the evidence agrees with it.
  * `requireReview` (pre-approved): BCQuality's review skill must have run for this requirement, by domain
@@ -210,4 +220,4 @@ function finalReportProblems(cwd, reportText, { requireReview = false, planDir =
   return problems;
 }
 
-module.exports = { build, inspect, permissionAnalysis, permissionProblems, permissionGaps, testClaims, certifiedVerdict, domainReview, finalReportProblems, alFiles, isTestApp };
+module.exports = { build, inspect, permissionAnalysis, permissionProblems, permissionGaps, testClaims, certifiedVerdict, domainReview, isFinalReport, finalReportProblems, alFiles, isTestApp };

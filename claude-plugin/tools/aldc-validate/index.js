@@ -18,7 +18,7 @@
 
 const fs = require("fs");
 const path = require("path");
-const yaml = require("../vendor/yaml.js").loadYaml([__dirname]); // installed js-yaml, else the copy in tools/vendor (6.0.16)
+const yaml = require("../vendor/yaml.js").loadYaml();
 
 const args = process.argv.slice(2);
 let configPath = "aldc.yaml";

@@ -24,6 +24,8 @@ El plugin `aldc` ofrece una factoría multirrol para desarrollar extensiones AL 
 
 [**▶ Probar la demo**](https://javiarmesto.github.io/ALDC-AL-Development-Collection/factory-demo-es/) · Del requisito a la revisión de la entrega en seis etapas, con datos simulados.
 
+**Riesgo conocido de dependencias (21 de diciembre de 2026).** El plugin mantiene `al-mcp-server@2.5.0` para los símbolos AL. Al resolver sus dependencias, npm señaló cuatro paquetes con severidad moderada (`al-mcp-server`, `glob`, `minimatch` y `stream-json`). npm no ofrecía una corrección automática. Revisa el [paquete del proveedor](https://www.npmjs.com/package/al-mcp-server/v/2.5.0) antes de habilitar el servidor. Usa datos de confianza en un perfil aislado.
+
 ## Prueba local desde el ZIP
 
 Descarga [el ZIP de la versión 6.2.0](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.0-preview.1/aldc-6.2.0-public-preview.zip) y [su archivo SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.0-preview.1/aldc-6.2.0-public-preview.zip.sha256).

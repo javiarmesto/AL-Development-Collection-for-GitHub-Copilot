@@ -4,7 +4,10 @@
 
 Este historial reúne las notas disponibles en español. El [historial completo en inglés](CHANGELOG.md) incluye las versiones que solo se documentaron en ese idioma.
 
-## ALDC 6.2.0 Public Preview · Candidata a publicación
+## ALDC 6.2.0 Public Preview · 21 de diciembre de 2026
+
+- Los tres clientes usan la copia incluida de js-yaml 4.3.3. El catálogo fija ALDC Verify 0.4.4 para conservar los caracteres de las rutas en los diagnósticos de Windows.
+- El informe reconoce los recuentos parciales a cero y las declaraciones de pruebas sin ejecutar. Codex comprueba la escritura en el entorno aislado de Windows antes de iniciar la factoría completa.
 
 - Claude Code, Copilot CLI y Codex aplican la misma comprobación antes de cerrar una entrega. Se mantiene el comando independiente.
 - El análisis incluye las operaciones en extensiones de tabla y página. Repite las pruebas si cambian las entradas de compilación. Los adaptadores de paquetes deben generar cada archivo en su ruta de `ALDC_BUILD_OUTPUTS`.

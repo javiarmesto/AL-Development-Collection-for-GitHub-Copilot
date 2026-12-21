@@ -288,11 +288,10 @@ try {
     const readText = rel => fs.readFileSync(path.join(root,rel),'utf8').replace(/\r\n/g,'\n');
     let copy=readText(path.join(base,tool));
     // The maintained Claude copy differs only in its default roots (.claude/ instead of .github/)
-    // and, since 6.0.16, in falling back to the js-yaml copy it ships (tools/vendor) on a clean install.
+    // and in using the YAML reader shipped with the plugin.
     if (base==='claude-plugin') {
       assert.ok(fs.existsSync(path.join(root,base,'tools/vendor/js-yaml/js-yaml.min.js')),'the plugin ships its YAML reader');
-      copy=copy.replace(`    // 6.0.16: an installed js-yaml, else the copy the plugin ships (tools/vendor), so a clean install reads aldc.yaml.
-    const yaml = require('../vendor/yaml.js').loadYaml([__dirname, path.join(__dirname, '../aldc-validate')]);`,
+      copy=copy.replace(`    const yaml = require('../vendor/yaml.js').loadYaml();`,
 `    let yaml;
     try { yaml = require(require.resolve('js-yaml', { paths: [__dirname, path.join(__dirname, '../aldc-validate')] })); }
     catch { throw Error('YAML reader unavailable: install the declared ALDC npm dependencies, or tools/aldc-validate dependencies. No provider was probed.'); }`);

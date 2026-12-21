@@ -7,7 +7,10 @@
 > plugin for Claude Code, GitHub Copilot CLI and Codex CLI.
 > Migration guide in the distribution: `docs/migrate-from-5.3.md`.
 
-## ALDC plugin 6.2.0 Public Preview · Release candidate
+## [ALDC plugin 6.2.0 Public Preview] - 2026-12-21
+
+- The three clients use the bundled js-yaml 4.3.3 reader. The catalog pins ALDC Verify 0.4.4 for reliable compiler diagnostics on Windows.
+- Delivery reports distinguish zero partial results and explicit non-execution from real gaps. Codex checks Windows sandbox writes before starting a full Factory run.
 
 - Claude Code, Copilot CLI and Codex run the same delivery check before Factory reports success. The standalone command remains available.
 - Resolve record operations in table and page extensions. Rerun tests after changing compiler inputs. A package adapter must now write each output to its own path in `ALDC_BUILD_OUTPUTS`.

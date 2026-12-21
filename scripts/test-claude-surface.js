@@ -17,6 +17,17 @@ require('./test-build-evidence');
 delete process.env.CODEX_THREAD_ID;
 delete process.env.CODEX_SESSION_ID;
 const HOOKS = path.resolve(__dirname, '..', 'claude-plugin', 'hooks');
+test('the preview uses its checked YAML distribution even beside another installation', () => {
+  const vendor = path.resolve(HOOKS,'../tools/vendor');
+  const bundled = path.join(vendor,'js-yaml/js-yaml.min.js');
+  const bytes = fs.readFileSync(bundled,'utf8').replace(/\r\n/g,'\n');
+  assert.equal(require('node:crypto').createHash('sha256').update(bytes).digest('hex'),
+    '51ab4b7f187cc9b410a061a2e28d5800cac6b43a69d4a5fa8f6ce6f02b2f83a1');
+  const yaml = require(path.join(vendor,'yaml')).loadYaml([__dirname]);
+  assert.strictEqual(yaml,require(bundled));
+  assert.equal(yaml.load('external:\n  bcquality:\n    enabled: false\n').external.bcquality.enabled,false);
+  assert.throws(()=>yaml.load('invalid: ['));
+});
 const run = (hook, payload, env = {}) => {
   const r = spawnSync(process.execPath, [path.join(HOOKS, hook)], { input: JSON.stringify(payload), encoding: 'utf8', env: { ...process.env, ALDC_GATES: '', CLAUDE_CONFIG_DIR: '', ...env } });
   assert.strictEqual(r.status, 0, r.stderr);
@@ -151,7 +162,7 @@ test('5.5.0: aldc declares aldc-verify and bcquality as dependencies and the ses
     assert.deepStrictEqual(market.allowCrossMarketplaceDependenciesOn, ['bcquality']);
     const aldc = market.plugins.find((p) => p.name === 'aldc');
     assert.deepStrictEqual(aldc.dependencies, manifest.dependencies, 'repeated in the entry so a blocked install fails loudly');
-    assert.deepStrictEqual(market.plugins.find((p) => p.name === 'aldc-verify').source, { source: 'github', repo: 'javiarmesto/aldc-verify-plugin', ref: 'v0.4.3' });
+    assert.deepStrictEqual(market.plugins.find((p) => p.name === 'aldc-verify').source, { source: 'github', repo: 'javiarmesto/aldc-verify-plugin', ref: 'v0.4.4' });
     // The entry version must match the tag its ref pins, or an update may not see the new release.
     const verifyEntry = market.plugins.find((p) => p.name === 'aldc-verify');
     assert.strictEqual('v' + verifyEntry.version, verifyEntry.source.ref, 'aldc-verify entry version matches its ref');

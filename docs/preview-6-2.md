@@ -10,13 +10,20 @@ Use `aldc.build.json` for project and variant results. To credit AL execution, t
 
 **One AL factory, three clients.** Use Claude Code, GitHub Copilot CLI or Codex CLI to build extensions for Microsoft Dynamics 365 Business Central.
 
-[GitHub Releases](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases) · Look for `aldc-6.2.1.zip` and `aldc-6.2.1.zip.sha256` under the same release. · [Evaluation](cronus-042-regenerado.md)
+[Download ZIP](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.1/aldc-6.2.1.zip) · [SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.1/aldc-6.2.1.zip.sha256) · [Stable release 6.2.1](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.2.1) · [Evaluation](cronus-042-regenerado.md)
 
 ![Check the spec, approve scope, build in parallel and review the code.](assets/images/aldc-editions.svg)
 
 [**▶ Try the demo**](https://javiarmesto.github.io/ALDC-AL-Development-Collection/factory-demo/) · Follow a request through six stages, from the first draft to delivery review, with simulated data.
 
 **Known dependency risk (21 December 2026).** The plugin still declares `al-mcp-server@2.5.0` for AL symbols. A fresh npm audit reported four packages at moderate severity in its dependency tree (`al-mcp-server`, `glob`, `minimatch`, `stream-json`). npm offered no automatic fix. Review the [upstream package](https://www.npmjs.com/package/al-mcp-server/v/2.5.0) before enabling the server. Use trusted inputs in an isolated profile.
+
+| Resolved package | Severity | Reported by npm |
+|---|---|---|
+| `al-mcp-server@2.5.0` | Moderate | Via `glob` and `stream-json` |
+| `glob@11.1.0` | Moderate | [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g), via `minimatch` |
+| `minimatch@10.2.6` | Moderate | [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249), [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) |
+| `stream-json@1.9.1` | Moderate | [GHSA-528h-pc64-c93x](https://github.com/advisories/GHSA-528h-pc64-c93x), [GHSA-hqr4-qq8f-hg3x](https://github.com/advisories/GHSA-hqr4-qq8f-hg3x), [GHSA-mjw6-4jj6-33hc](https://github.com/advisories/GHSA-mjw6-4jj6-33hc) |
 
 **Offline symbol lookup.** The symbol server starts through `npx`. An empty npm cache with offline mode enabled returned `ENOTCACHED` in the isolated test. Review the dependency notice before enabling it. For offline use, make the approved package and dependencies available in the npm cache used by the client. With the package cached, a separate local check found table 18 (Customer) in the project's BC28 symbol packages. The AL compiler can use `.alpackages` independently of the MCP connection.
 

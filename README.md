@@ -2,7 +2,7 @@
 
 **Build AL extensions for Microsoft Dynamics 365 Business Central with Claude Code, GitHub Copilot CLI or Codex CLI.**
 
-[**ALDC 6.2.1**](docs/preview-6-2.md) · [Releases and checksums](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases) · [Changelog](CHANGELOG.md) · [Interactive demo](#factory-demo) · [Quick start](#quick-start) · [English](https://javiarmesto.github.io/ALDC-AL-Development-Collection/) / [Español](https://javiarmesto.github.io/ALDC-AL-Development-Collection/index-es/)
+[**ALDC 6.2.1 stable**](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.2.1) · [Download ZIP](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.1/aldc-6.2.1.zip) · [SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.1/aldc-6.2.1.zip.sha256) · [Installation](docs/preview-6-2.md) · [Changelog](CHANGELOG.md) · [Interactive demo](#factory-demo) · [Quick start](#quick-start) · [English](https://javiarmesto.github.io/ALDC-AL-Development-Collection/) / [Español](https://javiarmesto.github.io/ALDC-AL-Development-Collection/index-es/)
 
 [![One AL factory, three clients. Check the spec, approve scope, build in parallel and review the code.](docs/assets/images/aldc-editions.svg)](docs/preview-6-2.md)
 

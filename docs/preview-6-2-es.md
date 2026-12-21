@@ -28,11 +28,18 @@ El plugin `aldc` ofrece una factoría multirrol para desarrollar extensiones AL 
 
 **Riesgo conocido de dependencias (21 de diciembre de 2026).** El plugin mantiene `al-mcp-server@2.5.0` para los símbolos AL. Al resolver sus dependencias, npm señaló cuatro paquetes con severidad moderada (`al-mcp-server`, `glob`, `minimatch` y `stream-json`). npm no ofrecía una corrección automática. Revisa el [paquete del proveedor](https://www.npmjs.com/package/al-mcp-server/v/2.5.0) antes de habilitar el servidor. Usa datos de confianza en un perfil aislado.
 
+| Paquete resuelto | Severidad | Origen según npm |
+|---|---|---|
+| `al-mcp-server@2.5.0` | Moderada | Por `glob` y `stream-json` |
+| `glob@11.1.0` | Moderada | [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g), por `minimatch` |
+| `minimatch@10.2.6` | Moderada | [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249), [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) |
+| `stream-json@1.9.1` | Moderada | [GHSA-528h-pc64-c93x](https://github.com/advisories/GHSA-528h-pc64-c93x), [GHSA-hqr4-qq8f-hg3x](https://github.com/advisories/GHSA-hqr4-qq8f-hg3x), [GHSA-mjw6-4jj6-33hc](https://github.com/advisories/GHSA-mjw6-4jj6-33hc) |
+
 **Consulta de símbolos sin conexión.** El servidor arranca mediante `npx`. Con la caché vacía y npm en modo sin conexión, la prueba aislada devolvió `ENOTCACHED`. Revisa el aviso de dependencias antes de habilitarlo. Para trabajar sin conexión, prepara el paquete aprobado y sus dependencias en la caché de npm que use el cliente. Con el paquete en caché, una prueba local independiente encontró la tabla 18 (Customer) en los símbolos BC28 del proyecto. El compilador AL puede usar `.alpackages` aunque el servidor MCP no esté conectado.
 
 ## Prueba local desde el ZIP
 
-En [GitHub Releases](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases), busca `aldc-6.2.1.zip` y `aldc-6.2.1.zip.sha256` dentro de la misma versión.
+[Descargar el ZIP](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.1/aldc-6.2.1.zip) · [SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.1/aldc-6.2.1.zip.sha256) · [Versión estable 6.2.1](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.2.1)
 
 Usa Git, Node.js 20 o posterior, una CLI instalada y una copia de prueba de una extensión AL. Las instrucciones se han ensayado en Windows. Comprueba el SHA-256 del archivo contra el fichero de sumas entregado y descomprime el ZIP en una carpeta estable. Abre PowerShell en la carpeta que contiene `.claude-plugin` y `claude-plugin`. Un catálogo local puede seguir leyendo esa ruta directamente. No la borres mientras esté en uso.
 

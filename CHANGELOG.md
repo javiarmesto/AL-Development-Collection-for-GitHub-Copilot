@@ -7,12 +7,13 @@
 > plugin for Claude Code, GitHub Copilot CLI and Codex CLI.
 > Migration guide in the distribution: `docs/migrate-from-5.3.md`.
 
-## ALDC plugin 6.2.1 (unreleased)
+## [ALDC plugin 6.2.1 stable](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.2.1) - 2026-12-21
 
 - Preflight checks each cited proof against its criterion. Multiple valid citations for one obligation no longer trigger another model call. An invalid proof or a conflicting requirement still blocks approval. Existing 6.2.0 receipts can still be checked.
 - The BCQuality selector keeps short keyword qualifiers. A codeunit alone no longer selects barcode guidance. Selected articles expose the matching keywords for diagnosis.
 - Doctor recognizes the shared plugin layout in Claude Code, GitHub Copilot CLI and Codex CLI. Delivery verification and article review share one snapshot implementation without a circular import.
 - The ticket writer now requests a verbatim copy of each approved criterion. The coherence check continues to reject paraphrases.
+- The AL symbols server stays at `al-mcp-server@2.5.0`. npm reports [four packages at moderate severity](docs/preview-6-2.md) in its dependency tree with no automatic fix.
 - The plugin archive is named `aldc-6.2.1.zip`. VS Code, the 5.x toolkit and the legacy standalone plugins retain their own versions. AL runtime evidence still requires a configured test runner.
 
 ## [ALDC plugin 6.2.0 Public Preview] - 2026-12-21

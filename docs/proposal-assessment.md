@@ -2,7 +2,7 @@
 
 [Español](proposal-assessment-es.md)
 
-Use the runner from this checkout or the 6.1.1 preview ZIP with Claude Code, GitHub Copilot CLI or Codex. The original 6.1.0 preview archive predates this command. Assessment stops at a human decision. It does not write a formal architecture, create tickets, run a build, install an app or change approval status.
+Use the runner from this checkout or the 6.2.0 preview ZIP with Claude Code, GitHub Copilot CLI or Codex. The original 6.1.0 preview archive predates this command. Assessment stops at a human decision. It does not write a formal architecture, create tickets, run a build, install an app or change approval status.
 
 ## Who owns “my open tickets”?
 

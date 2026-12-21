@@ -211,6 +211,11 @@ test('trace: numeric Codex totals require distinct evidence for every approved c
   const read = (rows,verdict='APPROVED',outcome='completed') =>
     trace.reviewCriteria(criteria,{outcome,review:{criteria,coverage:rows,verdict}}).met;
   assert.deepStrictEqual(read(coverage),['AC-01','AC-02']);
+  const prefixed = coverage.map(r=>({...r,check:' acceptance '+r.check.toLowerCase()+' '}));
+  assert.deepStrictEqual(read(prefixed),['AC-01','AC-02']);
+  for (const check of ['acceptance AC-01','acceptance AC-02 or AC-03','maybe AC-02','AC-02 failed', ['AC-02']])
+    assert.deepStrictEqual(read([coverage[0],{...coverage[1],check}]),[]);
+  assert.deepStrictEqual(read([...coverage,{...prefixed[0],status:'failed'}]),[]);
   for (const bad of [[],[coverage[0]],[coverage[1],coverage[1]],
     [coverage[0],{...coverage[1],status:'skipped'}],[coverage[0],{...coverage[1],evidence:' '}]])
     assert.deepStrictEqual(read(bad),[]);
@@ -232,6 +237,49 @@ test('trace: the matrix gives one verdict per point from the review and the test
   assert.deepStrictEqual(m.rows.map((r) => r.verdict), ['met, not executed', 'unmet', 'met by review only']);
   fs.writeFileSync(path.join(plans, 'factory-run.json'), JSON.stringify({ runs: [{ steps: [{ kind: 'test', result: 'pass' }] }] }));
   m = trace.matrix(p.root, 'demo');
-  assert.strictEqual(m.rows[0].verdict, 'met, executed');
+  assert.strictEqual(m.rows[0].verdict, 'met, not executed');
   assert.match(fs.readFileSync(path.join(plans, 'traceability.md'), 'utf8'), /\| REQ-02 \| b \| s \| AC-02 \| unmet \| T-02 \| 0 \| \*\*unmet\*\* \|/);
+});
+
+test('only current AL results for the exact ticket, criterion and method credit execution', () => {
+  const p = goodCut(), plans = path.dirname(p.dir);
+  const write = (file, data) => fs.writeFileSync(path.join(plans, file), data);
+  write('demo.spec.md', POINTS([['REQ-01','a','s','AC-01'], ['REQ-02','b','s','AC-02']]));
+  write('demo-review-final.json', JSON.stringify({review:{criteria:{met:['AC-01','AC-02'],unmet:[]}}}));
+  for (const n of [1,2]) fs.appendFileSync(path.join(p.dir,'T-0'+n+'.md'),
+    '\n## Tests\n\n| Test | Criterion |\n|---|---|\n| SameName | AC-0'+n+' |\n');
+  const one = {ticket:'T-01',criterion:'AC-01',test:'SameName',result:'pass'};
+  const two = {...one,ticket:'T-02',criterion:'AC-02'};
+  const stamp = trace.testInputs(p.root);
+  const step = (type,cases) => ({kind:'test',result:'pass',exit:0,command:'test-runner',
+    evidence:trace.captureTests('ALDC-RESULT '+JSON.stringify({type,runner:'sample',environment:'local',cases}),stamp)});
+  function run(...steps) {
+    write('factory-run.json', JSON.stringify({runs:[{steps}]}));
+    return trace.matrix(p.root,'demo',{write:false});
+  }
+  const pass = step('al-runtime',[one,two]);
+  assert.equal(run(pass).execution,'pass');
+  const evidence = require('../claude-plugin/hooks/evidence');
+  const check = text=>evidence.finalReportProblems(p.root,'Build: not-run\n'+text,{planDir:plans}).filter(s=>s.startsWith('Tests:'));
+  assert.deepStrictEqual(check('2 tests passed'),[]);
+  assert.equal(check('317 tests passed').length,1);
+  const partial = run(step('al-runtime',[one]));
+  assert.equal(check('All tests passed').length,1);
+  assert.equal(partial.execution,'partial');
+  assert.deepStrictEqual(partial.rows.map(r=>r.verdict),['met, executed','met, not executed']);
+  for (const type of ['external-test','simulation','compile','analyzer','static-review','manual-acceptance'])
+    assert.equal(run(pass,step(type,[one,two])).execution,'not-run');
+  assert.equal(run(step('al-runtime',[{...one,ticket:'T-02'}])).execution,'not-run');
+  assert.equal(run(step('al-runtime',[one,two,{...one,test:'Unknown',result:'not-run'}])).execution,'partial');
+  assert.equal(run(step('al-runtime',[one,{...two,result:'fail'}])).execution,'fail');
+  assert.throws(()=>step('al-runtime',[one,one]),/duplicate/i);
+  assert.throws(()=>step('al-runtime',[]),/invalid/i);
+  assert.throws(()=>trace.captureTests('ALDC-RESULT broken',stamp));
+  fs.writeFileSync(path.join(p.root,'App','Changed.al'),'table 50100 T {}');
+  assert.equal(run(pass).execution,'stale');
+  assert.match(run(pass).problems.join(),/stale/i);
+    fs.writeFileSync(path.join(p.root,'aldc.build.json'),JSON.stringify({
+      targets:[{root:'.',project:'App',variant:'dev',bcMajor:29,inputs:['missing-input']}]
+    }));
+    assert.equal(run(pass).execution,'stale','a removed dependency invalidates the run without throwing');
 });

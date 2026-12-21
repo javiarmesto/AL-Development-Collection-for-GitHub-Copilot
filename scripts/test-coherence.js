@@ -129,6 +129,9 @@ test('recheck rejects changed code, unstaged files, altered validation and stale
   assert.equal(JSON.parse(cli('verify')).ok,true);
   const ticket=path.join(dir,'tickets/T-01.md');
   const previous=fs.readFileSync(ticket,'utf8');
+  write('tickets/T-01.md',previous+'\n## Tests\n\n| Test | Criterion |\n|---|---|\n| NewTest | AC-01 |\n');
+  assert.match(gate.verify(root,dir,'demo',proof).join(),/Current evidence/);
+  write('tickets/T-01.md',previous);
   write('tickets/T-01.md',previous.replace('status: done','status: ready'));
   assert.match(gate.verify(root,dir,'demo',proof).join(),/Current evidence/);
   write('tickets/T-01.md',previous);

@@ -124,7 +124,7 @@ test('BCQuality is optional design guidance and cannot turn an exclusion into ap
 test('all distributions include the independent control and read-only review adapters',()=>{
   for(const [rel,name] of [['claude-plugin/tools','claude'],['copilot-cli-plugin/tools','copilot'],['plugins/aldc-codex/skills/aldc/scripts','codex']]){
     const root=path.join(__dirname,'..',rel);
-    for(const f of ['factory/preflight.js','tickets/trace.js','factory/factory.js'])
+    for(const f of ['factory/preflight.js','tickets/build-inputs.js','tickets/trace.js','factory/factory.js'])
       assert.equal(fs.readFileSync(path.join(root,f),'utf8').replaceAll('\r\n','\n'),fs.readFileSync(path.join(__dirname,'../tools',f),'utf8').replaceAll('\r\n','\n'));
     const adapter=require(path.join(root,'factory/hosts',name)).create({bin:name+'.exe'});
     if(name==='codex')continue;

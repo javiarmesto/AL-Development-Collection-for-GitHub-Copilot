@@ -116,7 +116,7 @@ title: Del requisito a la revisión de la entrega
 
 ## Guía paso a paso
 
-[English](factory-demo.md) · **Español** · [Instalar ALDC 6.1.1](preview-6-1-es.md)
+[English](factory-demo.md) · **Español** · [Instalar ALDC 6.2.0](preview-6-2-es.md)
 
 La factoría comparte el mismo flujo en Claude Code, GitHub Copilot CLI y Codex CLI. Este ejemplo usa datos ficticios. El resultado simulado no acredita una prueba en Business Central.
 

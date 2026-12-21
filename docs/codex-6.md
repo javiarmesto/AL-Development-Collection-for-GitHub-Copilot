@@ -1,8 +1,8 @@
-# Codex CLI · ALDC 6.1.1 Public Preview
+# Codex CLI · ALDC 6.2.0 Public Preview
 
 **English** · [Español](codex-6-es.md)
 
-Use the shared `aldc@aldc-marketplace` plugin from the [preview ZIP](preview-6-1.md). The older `aldc-codex` 5.x package has its own lifecycle.
+Use the shared `aldc@aldc-marketplace` plugin from the [preview ZIP](preview-6-2.md). The older `aldc-codex` 5.x package has its own lifecycle.
 
 ## Isolated Windows setup
 
@@ -13,12 +13,15 @@ $repo = (Get-Location).Path
 $aldc = Join-Path $repo 'claude-plugin'
 $env:CODEX_HOME = Join-Path ([IO.Path]::GetTempPath()) ('aldc-preview-' + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $env:CODEX_HOME | Out-Null
+@('[windows]', 'sandbox = "unelevated"') | Set-Content -LiteralPath (Join-Path $env:CODEX_HOME 'config.toml') -Encoding ascii
 codex plugin marketplace add "$repo"
 codex plugin add aldc@aldc-marketplace
 codex plugin list --marketplace aldc-marketplace --json
 ```
 
-The new profile has no saved credentials or hook trust. Configure access before calling a model. Check [BCQuality installation](preview-6-1.md#codex-cli), ALDC Verify and MCP availability separately. Inspect each hook before enabling it. Use independent checks if hooks remain untrusted.
+Use the configuration above only for the new temporary profile. Keep the approved sandbox policy on existing profiles. Before starting a full Windows Factory run, ALDC checks that Codex can copy a temporary file with `workspace-write` and removes the probe directory. If this fails, check `[windows]` in the active profile and project write access, then rerun the same requirement. The probe makes no model calls and leaves profile settings unchanged.
+
+The new profile has no saved credentials or hook trust. Configure access before calling a model. Check [BCQuality installation](preview-6-2.md#codex-cli), ALDC Verify and MCP availability separately. Inspect each hook before enabling it. Use independent checks if hooks remain untrusted.
 
 ## Project setup
 

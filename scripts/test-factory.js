@@ -646,6 +646,20 @@ test('6.0.4: Git Bash paths are rewritten only when X:/<first segment> exists', 
   assert.strictEqual(F.nativePaths('curl /v/ --x', 'win32', () => true), 'curl /v/ --x');   // no segment: nothing to check
 });
 
+test('a successful simulation command keeps its type and cannot authorize posting', async () => {
+  const {root,dir}=project();
+  fs.writeFileSync(path.join(dir,'demo.bcq-criteria.json'),JSON.stringify([{domain:'finance',object:'Posting'}]));
+  const data = {type:'simulation',runner:'sample',environment:'local',
+    cases:[{ticket:'T-01',criterion:'AC-01',test:'Model',result:'pass'}]};
+  const command = 'node -e "console.log(Buffer.from(\''+Buffer.from('ALDC-RESULT '+JSON.stringify(data)).toString('base64')+'\',\'base64\').toString())"';
+  const {run}=await factory(root,script(),{test:command});
+  assert.equal(run.outcome,'finished',run.reason);
+  const step = run.steps.filter(s=>s.kind==='test').at(-1);
+  assert.equal(step.evidence.type,'simulation');
+  assert.equal(step.evidence.inputs,require('../tools/tickets/trace').testInputs(root));
+  assert.equal(run.signoff[0].domain,'posting');
+});
+
 test('6.0.4: S3 risk domains with no test run leave a human sign-off list in factory-run.json and the report prompt', async () => {
   const { root, dir } = project();
   fs.writeFileSync(path.join(dir, 'demo.bcq-criteria.json'), JSON.stringify([
@@ -661,8 +675,8 @@ test('6.0.4: S3 risk domains with no test run leave a human sign-off list in fac
   const saved = JSON.parse(fs.readFileSync(path.join(dir, 'factory-run.json'), 'utf8')).runs.at(-1);
   assert.strictEqual(saved.signoff.length, 2);
   assert.match(calls.find((c) => c.role === 'reporter').prompt, /Human sign-off.*permissions, posting/);
-  // Tests that ran green sign it; a spec without risk domains has nothing to sign.
-  assert.deepStrictEqual(F.signoff(dir, 'demo', [{ kind: 'test', result: 'pass' }]), []);
+  // An unrelated successful command cannot sign a security or posting scenario.
+  assert.strictEqual(F.signoff(dir, 'demo', [{ kind: 'test', result: 'pass' }]).length, 2);
   assert.deepStrictEqual(F.signoff(dir, 'other', []), []);
   const plain = project();
   const { run: r2, calls: c2 } = await factory(plain.root, script());

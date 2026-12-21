@@ -7,9 +7,9 @@ hide:
 # ALDC
 
 <div class="hero">
-<a class="hero-banner" href="preview-6-1/">
+<a class="hero-banner" href="preview-6-2/">
   <span class="hero-banner__badge">NEW</span>
-  <span class="hero-banner__text">ALDC 6.1.1 Public Preview · Claude Code · GitHub Copilot CLI · Codex CLI</span>
+  <span class="hero-banner__text">ALDC 6.2.0 Public Preview · Claude Code · GitHub Copilot CLI · Codex CLI</span>
   <span class="hero-banner__arrow">→</span>
 </a>
 <div class="hero-eyebrow">ALDC · The AL Development Factory · Business Central · <a href="index-es/">Español</a></div>
@@ -17,17 +17,17 @@ hide:
 <p class="hero-tagline"><strong>“Show me <span class="aldc-owner">my</span> open tickets.”</strong> Two users should each see only their own open tickets. ALDC checks that the spec covers this before you approve it. Agents build in parallel. You review the code and test results.</p>
 <div class="hero-actions">
   <a class="md-button" href="factory-demo/">▶ Try the demo</a>
-  <a class="md-button md-button--primary" href="https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.1-preview.1/aldc-6.1.1-public-preview.zip">Download 6.1.1 (ZIP)</a>
+  <a class="md-button md-button--primary" href="https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.0-preview.1/aldc-6.2.0-public-preview.zip">Download 6.2.0 (ZIP)</a>
   <a class="md-button" href="proposal-assessment/">Assess a proposal</a>
-  <a class="md-button" href="preview-6-1/">Installation guide</a>
-  <a class="md-button" href="https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.1.1-preview.1/aldc-6.1.1-public-preview.zip.sha256">SHA-256</a>
+  <a class="md-button" href="preview-6-2/">Installation guide</a>
+  <a class="md-button" href="https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.0-preview.1/aldc-6.2.0-public-preview.zip.sha256">SHA-256</a>
 </div>
-<p class="hero-subnote">Claude Code, Copilot CLI and Codex CLI share the 6.1.1 factory. VS Code extension 5.4.x lets Copilot Chat users follow tickets and preview a move to Copilot CLI. The toolkit stays at 5.3.0.</p>
+<p class="hero-subnote">Claude Code, Copilot CLI and Codex CLI share the 6.2.0 factory. VS Code extension 5.4.x lets Copilot Chat users follow tickets and preview a move to Copilot CLI. The toolkit stays at 5.3.0.</p>
 <div class="hero-pills">
   <span class="pill">Architect → Spec → Conductor</span>
   <span class="pill pill--accent">Copilot Chat · CLI · Claude Code · Codex</span>
   <span class="pill pill--accent">AL18 · Tools · MCP</span>
-  <span class="pill pill--version"><b>6.1.1 Public Preview</b> · MIT</span>
+  <span class="pill pill--version"><b>6.2.0 Public Preview</b> · MIT</span>
 </div>
 </div>
 
@@ -35,11 +35,11 @@ hide:
 
 <div class="grid cards" markdown="1">
 
--   **Learn ALDC 6.1 · People decide, agents work, evidence proves it**
+-   **Learn ALDC 6.2 · People decide, agents work, evidence proves it**
 
     ---
 
-    A guided path for AL developers new to ALDC and for teams on 5.3.0. Follow [your first requirement](learn/first-steps.md) from a sentence to a reviewed branch, with the shared factory. Then read [moving from Copilot Chat](learn/from-copilot-chat.md), [why the plugin](learn/why-the-plugin.md) and [why the factory](learn/why-the-factory.md). Start at [Learn ALDC 6.1](learn/index.md).
+    A guided path for AL developers new to ALDC and for teams on 5.3.0. Follow [your first requirement](learn/first-steps.md) from a sentence to a reviewed branch, with the shared factory. Then read [moving from Copilot Chat](learn/from-copilot-chat.md), [why the plugin](learn/why-the-plugin.md) and [why the factory](learn/why-the-factory.md). Start at [Learn ALDC 6.2](learn/index.md).
 
 -   **Extension 5.4.x · Follow plugin work in VS Code**
 
@@ -93,9 +93,9 @@ BCQuality is optional and installed separately. Choose plugin or external-worksp
 <p class="section-lead">Choose where you work. Get the installation steps, checks and a first request for that surface.</p>
 <div class="aldc-install-grid">
 <a class="aldc-install-card" href="start/?surface=vscode"><span class="resource-kicker">Published extension</span><h3>GitHub Copilot</h3><p>VS Code</p><span class="resource-arrow">→</span></a>
-<a class="aldc-install-card" href="start/?surface=copilot-cli"><span class="resource-kicker">Public Preview · 6.1.1</span><h3>GitHub Copilot</h3><p>CLI · Plugin</p><span class="resource-arrow">→</span></a>
-<a class="aldc-install-card" href="start/?surface=claude"><span class="resource-kicker">Public Preview · 6.1.1</span><h3>Claude Code</h3><p>Plugin</p><span class="resource-arrow">→</span></a>
-<a class="aldc-install-card" href="start/?surface=codex"><span class="resource-kicker">Public Preview · 6.1.1</span><h3>Codex</h3><p>Plugin</p><span class="resource-arrow">→</span></a>
+<a class="aldc-install-card" href="start/?surface=copilot-cli"><span class="resource-kicker">Public Preview · 6.2.0</span><h3>GitHub Copilot</h3><p>CLI · Plugin</p><span class="resource-arrow">→</span></a>
+<a class="aldc-install-card" href="start/?surface=claude"><span class="resource-kicker">Public Preview · 6.2.0</span><h3>Claude Code</h3><p>Plugin</p><span class="resource-arrow">→</span></a>
+<a class="aldc-install-card" href="start/?surface=codex"><span class="resource-kicker">Public Preview · 6.2.0</span><h3>Codex</h3><p>Plugin</p><span class="resource-arrow">→</span></a>
 </div>
 <p class="hero-subnote">The VSIX updates the VS Code extension. Each project toolkit and each terminal plugin has its own update step.</p>
 
@@ -260,7 +260,7 @@ Four ways to make ALDC better. No contribution is too small.
 
 <div class="status-footer" markdown="1">
 
-`✓ ALDC Core v1.2 COMPLIANT` &nbsp;·&nbsp; `6.1.1 Public Preview` · `Toolkit 5.3.0` &nbsp;·&nbsp; `MIT` &nbsp;·&nbsp; Made by [Javier Armesto](https://www.linkedin.com/in/jarmesto/)
+`✓ ALDC Core v1.2 COMPLIANT` &nbsp;·&nbsp; `6.2.0 Public Preview` · `Toolkit 5.3.0` &nbsp;·&nbsp; `MIT` &nbsp;·&nbsp; Made by [Javier Armesto](https://www.linkedin.com/in/jarmesto/)
 Reference model: [AI Native-Instructions Architecture](https://danielmeppiel.github.io/awesome-ai-native/)
 
 </div>

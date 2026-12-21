@@ -7,7 +7,17 @@
 > plugin for Claude Code, GitHub Copilot CLI and Codex CLI.
 > Migration guide in the distribution: `docs/migrate-from-5.3.md`.
 
-## [Unreleased]
+## [ALDC plugin 6.2.0 Public Preview] - 2026-12-21
+
+- The three clients use the bundled js-yaml 4.3.3 reader. The catalog pins ALDC Verify 0.4.4 for reliable compiler diagnostics on Windows.
+- Delivery reports distinguish zero partial results and explicit non-execution from real gaps. Codex checks Windows sandbox writes before starting a full Factory run.
+
+- Claude Code, Copilot CLI and Codex run the same delivery check before Factory reports success. The standalone command remains available.
+- Resolve record operations in table and page extensions. Rerun tests after changing compiler inputs. A package adapter must now write each output to its own path in `ALDC_BUILD_OUTPUTS`.
+
+- Check observed record operations against direct, indirect and inherent rights. Flag unresolved execution paths and differences between source and verified package symbols.
+- Capture project and variant results with `aldc.build.json`. Bind AL execution to runner cases, ticket criteria and current inputs. Report simulations and external checks separately.
+- The shared tabledata check now recognizes explicit temporary tables and isolates grants by app and permission set. It reports ambiguous input for review and ignores apparent grants in comments, captions and codeunits.
 
 - **Marketplace:** `aldc-verify` is pinned to `v0.4.4`. That release reads the compiler's diagnostics from the JSON error log that `alc` writes, falls back to the console output when that file is missing, and records the source it used. On Windows, file paths with non-ASCII characters such as `ñ` now come through intact.
 

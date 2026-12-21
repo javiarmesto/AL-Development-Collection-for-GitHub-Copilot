@@ -175,7 +175,7 @@ test('caps, lock and independent checks fail closed',async t=>{
   write('App/src/New.al',"[EventSubscriber(ObjectType::Table, Database::Contact, 'OnAfterInsertEvent', '', false, false)]\n");
   assert.match(check(cwd,'main').join(),/subscriber/);
 });
-test('shared approved cut → two parallel tickets → third dependent → review and handoff', t=>{
+function approvedCut(t) {
   const {cwd,git,write} = fixture(t);
   const dir = '.claude/plans/demo/';
   // Other host prepares an approved cut. Codex initialization must not replace it.
@@ -188,6 +188,57 @@ test('shared approved cut → two parallel tickets → third dependent → revie
   for (const n of [1,2,3]) write(dir+'tickets/T-0'+n+'.md',
     '---\nid: T-0'+n+'\ntitle: Feature '+n+'\ndepends_on: '+(n===3?'[T-01, T-02]':'[]')+'\nmode: afk\nobject_ids: ['+(50100+n)+'-'+(50100+n)+']\nacceptance: [AC-0'+n+']\nbcq: []\nshared_files: [App/src/Demo.PermissionSet.al]\nstatus: ready\n---\n\n## Scope\nOne codeunit.\n');
   initialize({project:cwd,pluginRoot:plugin,host:'codex',apply:true});
+  return {cwd,git,write,dir};
+}
+
+test('Windows Codex checks actual sandbox I/O, even on a successful process exit',t=>{
+  const {cwd}=fixture(t);
+  const probe = run=>codex.checkWorkspace(cwd,'codex.exe',run,'win32');
+  const before=fs.readdirSync(cwd);
+  assert.throws(()=>probe(()=>({status:0})),/workspace-write.*windows/i);
+  assert.throws(()=>probe(()=>({status:null,error:Error('timeout')})),/workspace-write/);
+  probe((bin,args,opts)=>{
+    assert.equal(args[0],'sandbox');
+    assert.ok(args.includes('sandbox_mode="workspace-write"'));
+    assert.equal(path.dirname(opts.cwd),cwd);
+    return spawnSync(process.execPath,args.slice(args.indexOf('--')+2),opts);
+  });
+  assert.deepEqual(fs.readdirSync(cwd),before);
+});
+test('Codex workspace failure blocks before any paid role',async t=>{
+  const {cwd}=approvedCut(t);
+  let calls=0;
+  const host={name:'codex',checkWorkspace(){throw Error('sandbox write failed');},run(){calls++;}};
+  const r=await factory.runFactory({project:cwd,req:'demo',host,caps:{budgetUsd:null}});
+  assert.equal(r.outcome,'blocked');
+  assert.match(r.reason,/sandbox write failed/);
+  assert.equal(calls,0);
+});
+
+// A deterministic local role provider drives all three Factory branches.
+// No SessionStart or Stop hooks are present.
+for (const name of ['claude','copilot','codex']) {
+  test(name+': Factory must block uncovered tables without interactive hooks',async t=>{
+    const {cwd,git,write,dir}=approvedCut(t);
+    write('App/src/Gap.Table.al','table 50125 Gap { fields { field(1; Id; Integer) {} } }');
+    git('add','App/src/Gap.Table.al');
+    git('-c','user.name=ALDC','-c','user.email=test@localhost','commit','-qm','Baseline table');
+    const child=codex.create({bin:path.resolve(__dirname,'fixtures/codex-exec-stub.js')});
+    const host={name,run:async call=>{
+      const r=await child.run({...call,agent:null});
+      return name==='codex'?r:{...r,cost:0.01};
+    }};
+    const run=await factory.runFactory({project:cwd,req:'demo',host,caps:{budgetUsd:name==='codex'?null:20},
+      certified:'off',test:'off',verify:'off'});
+    assert.equal(run.outcome,'blocked',run.reason);
+    assert.match(run.reason,/ALDC-PERM-001.*50125/);
+    assert.ok(!fs.existsSync(path.join(cwd,dir,'demo-complete.md')));
+    assert.ok(fs.existsSync(path.join(cwd,dir,'blocked.md')));
+  });
+}
+
+test('shared approved cut → two parallel tickets → third dependent → review and handoff', t=>{
+  const {cwd,git,write,dir}=approvedCut(t);
   const env = {...process.env,ALDC_FACTORY_CODEX:path.resolve(__dirname,'fixtures/codex-exec-stub.js'), ALDC_VERIFY_ROOT:'',ALDC_TEST_RUNNER:'',ALDC_PARALLEL:'2',CLAUDE_PROJECT_DIR:''};
   if (env.ALDC_TEST_SYMBOLS) {
     assert.ok(process.env.ALDC_VERIFY_ROOT);
@@ -229,8 +280,20 @@ test('shared approved cut → two parallel tickets → third dependent → revie
   const status = require('../claude-plugin/tools/tickets/tickets').summary(cwd,'demo');
   assert.equal(status.done.length,3);
   assert.deepEqual(check(cwd,'main','demo'),[]);
+    // The --req path must still check permissions even when an edit invalidates coherence.
+    const extra = 'App/src/Buffer.al';
+    const buffer = 'table 50145 Buffer { TableType = Temporary; }';
+    write(extra,buffer);
+    assert.doesNotMatch(check(cwd,'main','demo').join(), /Permissions:|ALDC-PERM/);
+    write(extra,buffer + ' table 50146 Ledger {}');
+    assert.match(check(cwd,'main','demo').join(), /ALDC-PERM-001.*50146.*ledger/i);
+    fs.unlinkSync(path.join(cwd,extra));
   const report = fs.readFileSync(path.join(cwd,dir,'demo-complete.md'),'utf8');
   assert.match(report,/USD unknown/);
+  assert.match(report,/\*\*ALDC execution\*\* · not-run · 0 linked AL cases/);
+  write(dir+'demo-complete.md',report.replace('0 linked AL cases','317 linked AL cases'));
+  assert.match(check(cwd,'main','demo').join(),/execution summary differs/);
+  write(dir+'demo-complete.md',report);
   const originalReview = load('demo-review-final.json');
   const review = structuredClone(originalReview);
   review.review.verdict='APPROVED_WITH_RECOMMENDATIONS';

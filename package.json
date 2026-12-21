@@ -21,7 +21,7 @@
     "test:surface-isolation": "node --test scripts/test-surface-isolation.js"
   },
   "dependencies": {
-    "js-yaml": "^4.1.0"
+    "js-yaml": "^4.3.3"
   },
   "keywords": [
     "AL",

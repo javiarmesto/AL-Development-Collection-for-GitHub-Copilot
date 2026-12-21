@@ -9,10 +9,25 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
+// The preview packages these hooks for all three clients.
+require('./test-permission-analysis');
+require('./test-build-evidence');
+
 // These fixtures simulate Claude/Copilot even when launched from a Codex shell.
 delete process.env.CODEX_THREAD_ID;
 delete process.env.CODEX_SESSION_ID;
 const HOOKS = path.resolve(__dirname, '..', 'claude-plugin', 'hooks');
+test('the preview uses its checked YAML distribution even beside another installation', () => {
+  const vendor = path.resolve(HOOKS,'../tools/vendor');
+  const bundled = path.join(vendor,'js-yaml/js-yaml.min.js');
+  const bytes = fs.readFileSync(bundled,'utf8').replace(/\r\n/g,'\n');
+  assert.equal(require('node:crypto').createHash('sha256').update(bytes).digest('hex'),
+    '51ab4b7f187cc9b410a061a2e28d5800cac6b43a69d4a5fa8f6ce6f02b2f83a1');
+  const yaml = require(path.join(vendor,'yaml')).loadYaml([__dirname]);
+  assert.strictEqual(yaml,require(bundled));
+  assert.equal(yaml.load('external:\n  bcquality:\n    enabled: false\n').external.bcquality.enabled,false);
+  assert.throws(()=>yaml.load('invalid: ['));
+});
 const run = (hook, payload, env = {}) => {
   const r = spawnSync(process.execPath, [path.join(HOOKS, hook)], { input: JSON.stringify(payload), encoding: 'utf8', env: { ...process.env, ALDC_GATES: '', CLAUDE_CONFIG_DIR: '', ...env } });
   assert.strictEqual(r.status, 0, r.stderr);
@@ -305,12 +320,12 @@ test('5.5.0: stop-guard does not let a final report close on a red or stale buil
   assert.strictEqual(fresh()(), null, 'green, fresh, honest report');
   fs.writeFileSync(report, '| Compilation | passed |\n| Tests executed | passed (12/12) |');
   assert.match(fresh()().reason, /Tests: no test runner is configured.*passed \(12\/12\)/);
-  assert.strictEqual(run('stop-guard.js', { cwd, session_id: (() => { const s3 = sid(); run('session-context.js', { cwd, session_id: s3 }); return s3; })() }, { ALDC_GATES: 'pre-approved', ALDC_TEST_RUNNER: 'pwsh Run-Tests.ps1', ...NO_BCQ }), null, 'with a runner a pass is a claim it can back');
+  assert.match(run('stop-guard.js', { cwd, session_id: (() => { const s3 = sid(); run('session-context.js', { cwd, session_id: s3 }); return s3; })() }, { ALDC_GATES: 'pre-approved', ALDC_TEST_RUNNER: 'pwsh Run-Tests.ps1', ...NO_BCQ }).reason, /execution evidence/);
   fs.writeFileSync(report, '| Tests executed | not-run |');
   fs.writeFileSync(path.join(cwd, 'app', 'src', 'Lead.Table.al'), 'table 50100 "DR Lead" { fields { field(1; "No."; Code[20]) { } } }');
   fs.writeFileSync(path.join(cwd, 'app', 'src', 'Perm.PermissionSet.al'), 'permissionset 50100 "DR Base" { Permissions = codeunit "Score" = X; }');
   verifyState(cwd, 'green');
-  assert.match(fresh()().reason, /Permissions: no permission set gives tabledata access to dr lead \(app\/src\/Lead\.Table\.al\)/);
+  assert.match(fresh()().reason, /ALDC-PERM-001.*50100 "dr lead" \(app\/src\/Lead\.Table\.al:1\).*No tabledata grant/);
   fs.writeFileSync(path.join(cwd, 'app', 'src', 'Perm.PermissionSet.al'), 'permissionset 50100 "DR Base" { Permissions = tabledata "DR Lead" = RIMD; }');
   verifyState(cwd, 'green');
   assert.strictEqual(fresh()(), null);
@@ -438,6 +453,36 @@ test('artifact-gate: bloquea un informe de revisión sin seguridad o sin artícu
   assert.match(write({ review: { bcquality: { outcome: 'not-applicable' } } }).reason, /review\.security lacks/);
   assert.match(write({ review: { security, bcquality: { outcome: 'selection-completed', articles: [{ path: 'a.md', status: 'dismissed', reason: 'not requested by the requirement' }] } } }).reason, /without a valid disposition/);
   assert.strictEqual(write({ review: { security, bcquality: { outcome: 'selection-completed', articles: [{ path: 'a.md', status: 'applied' }] } } }), null);
+});
+
+test('artifact-gate: empty selection requires explicit opt-out and no provider or receipt', () => {
+  const cwd = project();
+  const dir = path.join(cwd,'.claude','plans','feat');
+  fs.mkdirSync(dir,{recursive:true});
+  const file = path.join(dir,'feat-review-final.json');
+  const security = {checks:['write-scope','permission-sets','secrets','event-bypass','table-validation'].map(check=>({check,status:'ok'}))};
+  const empty = {outcome:'selection-completed',provider:{executed:false,execution:'none'},articles:[],'skills-run':[]};
+  const check = (updates={})=>{
+    fs.writeFileSync(file,JSON.stringify({review:{security,bcquality:{...empty,...updates}}}));
+    return require(path.join(HOOKS,'artifact-gate')).gate({cwd,tool_name:'Write',tool_input:{file_path:file}})?.decision;
+  };
+  assert.equal(check(),'block');
+  fs.writeFileSync(path.join(cwd,'aldc.yaml'),'external:\n  bcquality:\n    enabled: false\n');
+  assert.equal(check(),undefined);
+  assert.equal(check({provider:{executed:false,execution:'not-run'}}),undefined);
+  for (const bad of [{provider:{executed:true}}, {provider:{executed:false,execution:'runner-domain-scoped'}},
+    {provider:null},{articles:undefined},{outcome:'completed'},{'skills-run':['al-review']},
+    {selectionEvidence:{count:1}},{selectedArticles:['x.md']},{articles:[{path:'x.md',status:'invalid'}]}]) assert.equal(check(bad),'block');
+  fs.writeFileSync(path.join(dir,'feat-article-review.json'),'{}');
+  assert.equal(check(),'block');
+});
+
+test('final status distinguishes zero counts and quoted failures from unfinished delivery', () => {
+  const {isFinalReport}=require(path.join(HOOKS,'evidence'));
+  assert.ok(isFinalReport('## Complete\n2 covered, 0 partial, 0 missing\nRun 3 failed ("Missing or partial report").'));
+  for(const s of [' ', '## Plan Complete: Feat — PARTIAL (6 of 8 phases)', '**Status: NOT complete.**',
+      'Status: incomplete','PARTIAL','1 partial','0 partial, 1 partial','Status: PARTIAL\n0 partial'])
+    assert.equal(isFinalReport(s),false,s);
 });
 
 test('artifact-gate: bloquea un EventSubscriber sin comentario y acepta el comentado', () => {
@@ -623,11 +668,11 @@ test('5.4.0: aldc-extras holds the moved roles, depends on aldc and both plugins
   assert.ok(!fs.existsSync(path.join(EXTRAS, 'rules')), 'extras ships no copy of the core rules');
   const manifest = JSON.parse(fs.readFileSync(path.join(EXTRAS, '.claude-plugin', 'plugin.json'), 'utf8'));
   assert.strictEqual(manifest.name, 'aldc-extras');
-  assert.strictEqual(manifest.version, '6.1.1');
+  assert.strictEqual(manifest.version, '6.2.0');
   // 6.0.1: no version ranges. A range resolves only against <plugin>--v<version> git tags, which none of these repositories has.
   assert.deepStrictEqual(manifest.dependencies, [{ name: 'aldc' }]);
   const coreManifest = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'plugin.json'), 'utf8'));
-  assert.strictEqual(coreManifest.version, '6.1.1');
+  assert.strictEqual(coreManifest.version, '6.2.0');
   assert.ok(coreManifest.dependencies.every((d) => d.version === undefined), 'no version ranges in the core dependencies');
   // The root marketplace is repository-only; the npm package does not ship it.
   const rootMarket = path.resolve(PLUGIN, '..', '.claude-plugin', 'marketplace.json');
@@ -637,9 +682,9 @@ test('5.4.0: aldc-extras holds the moved roles, depends on aldc and both plugins
     assert.deepStrictEqual(market.plugins.map((p) => p.name).sort(), ['aldc', 'aldc-extras', 'aldc-verify']);
     assert.strictEqual(entry('aldc').source, './claude-plugin');
     assert.strictEqual(entry('aldc-extras').source, './claude-plugin-extras');
-    for (const n of ['aldc', 'aldc-extras']) assert.strictEqual(entry(n).version, '6.1.1', n + ' version');
+    for (const n of ['aldc', 'aldc-extras']) assert.strictEqual(entry(n).version, '6.2.0', n + ' version');
   }
-  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'marketplace.json'), 'utf8')).plugins[0].version, '6.1.1');
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'marketplace.json'), 'utf8')).plugins[0].version, '6.2.0');
 });
 
 test('5.4.0: core and extras name only files they ship; extras reach the core through <aldc-root>', () => {

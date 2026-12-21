@@ -4,7 +4,17 @@
 
 Este historial reúne las notas disponibles en español. El [historial completo en inglés](CHANGELOG.md) incluye las versiones que solo se documentaron en ese idioma.
 
-## Sin publicar
+## ALDC 6.2.0 Public Preview · 21 de diciembre de 2026
+
+- Los tres clientes usan la copia incluida de js-yaml 4.3.3. El catálogo fija ALDC Verify 0.4.4 para conservar los caracteres de las rutas en los diagnósticos de Windows.
+- El informe reconoce los recuentos parciales a cero y las declaraciones de pruebas sin ejecutar. Codex comprueba la escritura en el entorno aislado de Windows antes de iniciar la factoría completa.
+
+- Claude Code, Copilot CLI y Codex aplican la misma comprobación antes de cerrar una entrega. Se mantiene el comando independiente.
+- El análisis incluye las operaciones en extensiones de tabla y página. Repite las pruebas si cambian las entradas de compilación. Los adaptadores de paquetes deben generar cada archivo en su ruta de `ALDC_BUILD_OUTPUTS`.
+
+- El lector contrasta las operaciones observadas con los permisos directos, indirectos e inherentes. Señala rutas de acceso sin resolver y discrepancias entre los fuentes y los símbolos del paquete verificado.
+- `aldc.build.json` permite declarar proyectos y variantes. La ejecución AL queda vinculada al caso del runner, el ticket, el criterio y los archivos verificados. Las simulaciones y pruebas externas se registran por separado.
+- El control compartido de `tabledata` reconoce las tablas declaradas como temporales y separa los permisos por aplicación y conjunto de permisos. Señala las declaraciones ambiguas para su revisión e ignora las aparentes concesiones en comentarios, textos y codeunits.
 
 - **Marketplace:** `aldc-verify` queda fijado en `v0.4.4`. Esa versión lee los diagnósticos del compilador del registro de errores en JSON que escribe `alc`. Si falta ese archivo, usa la salida de consola y anota qué fuente ha usado. En Windows, las rutas con caracteres no ASCII como `ñ` ya llegan intactas.
 

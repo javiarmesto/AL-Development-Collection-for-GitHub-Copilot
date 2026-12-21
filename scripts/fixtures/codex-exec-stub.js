@@ -2,6 +2,11 @@
 // A deterministic CLI fixture. No network, no inference. Invoked with real
 // worktrees and the exact stdin/argv used by the Codex adapter.
 const fs = require('node:fs'), assert = require('node:assert/strict');
+if (process.argv[2]==='sandbox') {
+  assert.deepEqual(process.argv.slice(3,6),['-c','sandbox_mode="workspace-write"','--']);
+  fs.copyFileSync('input','output',fs.constants.COPYFILE_EXCL);
+  process.exit(0);
+}
 const prompt = fs.readFileSync(0,'utf8');
 const role = prompt.match(/^ALDC factory role: ([\w-]+)\./)[1];
 const args = process.argv.slice(2);

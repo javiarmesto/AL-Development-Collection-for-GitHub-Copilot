@@ -8,11 +8,24 @@
 // 2. .al files: every [EventSubscriber] needs a one-line comment above its attributes.
 // Returns decision "block" with the reason, which Claude Code feeds back to the model.
 const runtime = require('./aldc-runtime');
+const fs = require('node:fs'), path = require('node:path');
 
 const SECURITY = ['write-scope', 'permission-sets', 'secrets', 'event-bypass', 'table-validation'];
 const BAD_REASON = /not requested|out of scope|future work/i;
 
-function reviewProblems(text) {
+// A disabled provider can still appear in the host catalog. Accept the legacy
+// empty-selection spelling only with explicit negative evidence on both sides.
+function disabledEmptySelection(bcq, project, dir) {
+  if (bcq.outcome !== 'selection-completed' || !project || !dir ||
+      !runtime.bcqualityDisabled(project) || bcq.provider?.executed !== false ||
+      !['none','not-run'].includes(bcq.provider.execution) || bcq.selectionEvidence || bcq.selectedArticles?.length ||
+      !Array.isArray(bcq.articles) || bcq.articles.length ||
+      !Array.isArray(bcq['skills-run']) || bcq['skills-run'].length) return false;
+  const prefix = path.join(dir,path.basename(dir));
+  return !fs.existsSync(prefix+'-article-review.json') && !fs.existsSync(prefix+'-bcquality-review.json');
+}
+
+function reviewProblems(text, project, dir) {
   let r;
   try { r = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)); } catch { return ['the file is not valid JSON: write the reviewer\'s Review-Report JSON verbatim']; }
   const review = r.review || {};
@@ -21,7 +34,7 @@ function reviewProblems(text) {
   const missing = SECURITY.filter((c) => !checks.includes(c));
   if (missing.length) out.push(`review.security lacks ${missing.join(', ')}`);
   const bcq = review.bcquality || {};
-  if (bcq.outcome !== 'not-applicable') {
+  if (bcq.outcome !== 'not-applicable' && !disabledEmptySelection(bcq,project,dir)) {
     const arts = bcq.articles;
     if (!Array.isArray(arts) || !arts.length) out.push('review.bcquality.articles is missing: every article of the BCQuality selection needs a disposition, also when the provider flow completed');
     else {
@@ -57,7 +70,8 @@ function gate(payload) {
   if (text == null) return null;
   // Phase reviews (5.4.0 plans), ticket reviews and the final review of a ticketed requirement (5.5.0) alike.
   if (/-review-(phase-\d+|final)(-r\d+)?\.json$/i.test(file) || /[\\/]tickets[\\/]T-\d+\.review(-r\d+)?\.json$/i.test(file)) {
-    const p = reviewProblems(text);
+    const dir = path.dirname(file);
+    const p = reviewProblems(text,payload.cwd,path.basename(dir)==='tickets' ? path.dirname(dir) : dir);
     if (p.length) return { decision: 'block', reason: `ALDC process gate (${file.split(/[\\/]/).pop()}): ${p.join('; ')}. ` +
       'Send the reviewer back for just the missing part (a new foreground aldc:al-reviewer call, scope phase) and persist its JSON verbatim; do not fill it in yourself.' };
   } else if (/\.al$/i.test(file)) {

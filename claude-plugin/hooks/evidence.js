@@ -7,90 +7,145 @@
 const fs = require('fs');
 const path = require('path');
 const runtime = require('./aldc-runtime');
+const permissions = require('./permission-analysis');
 
 const SKIP_DIRS = new Set(['.git', '.alpackages', '.claude', '.github', '.vscode', 'node_modules', 'bin', 'obj', '.snapshots', '.output']);
 
 /** AL source files under root, bounded. */
-function alFiles(root, out = [], depth = 0) {
+function alFiles(root, out = [], depth = 0, buildInputs = false) {
   if (depth > 8 || out.length > 5000) return out;
   let entries; try { entries = fs.readdirSync(root, { withFileTypes: true }); } catch { return out; }
   for (const e of entries) {
     const full = path.join(root, e.name);
-    if (e.isDirectory()) { if (!SKIP_DIRS.has(e.name)) alFiles(full, out, depth + 1); }
-    else if (e.name.toLowerCase().endsWith('.al')) out.push(full);
+    if (e.isDirectory()) {
+      if (!SKIP_DIRS.has(e.name) || (buildInputs && ['.alpackages','.vscode'].includes(e.name)))
+        alFiles(full, out, depth + 1,buildInputs);
+    } else if (e.name.toLowerCase().endsWith('.al') || (buildInputs &&
+      (/^(app\.json|settings\.json|aldc\.yaml)$|\.ruleset\.json$/i.test(e.name) ||
+       (path.basename(root)==='.alpackages' && /\.app$/i.test(e.name))))) out.push(full);
   }
   return out;
 }
 
-const newestAl = (root) => alFiles(root).reduce((m, f) => { try { return Math.max(m, fs.statSync(f).mtimeMs); } catch { return m; } }, 0);
+const newestAl = (root, buildInputs=false) => alFiles(root,[],0,buildInputs).reduce((m, f) => { try { return Math.max(m, fs.statSync(f).mtimeMs); } catch { return m; } }, 0);
 
 /**
  * Last compile result aldc-verify recorded (gate or /aldc-verify:al-verify), and whether code changed after it.
  * status: green | red | stale | not-run | missing (aldc-verify never ran here).
  */
 function build(cwd) {
+  const scoped = require('./build-evidence').aggregate(path.resolve(cwd));
+  if (scoped) return scoped;
   const state = runtime.readState(path.join(cwd, '.claude', '.aldc-verify', 'state.json'));
   const last = (state.history || []).filter((h) => h && h.at && h.status).slice(-1)[0];
   if (!last) return { status: 'missing', reason: 'aldc-verify has no compile record in this project' };
   const at = Date.parse(last.at);
-  const changed = newestAl(cwd);
+  const changed = newestAl(cwd,true);
   if (last.status === 'not-run' || last.status === 'no-projects') return { status: 'not-run', at: last.at, reason: last.reason || last.status };
   if (last.status !== 'green') return { status: 'red', at: last.at, reason: `last compile: ${last.status}` + (last.errorCodes ? ` (${last.errorCodes.join(', ')})` : '') };
   if (!Number.isFinite(at)) return { status:'stale', at:last.at, reason:'invalid timestamp on the last green compile' };
+  const failure = require('./build-evidence').newerReportFailure(cwd,at);
+  if (failure) return failure;
   if (changed > at + 1000) return { status: 'stale', at: last.at, reason: `AL changed at ${new Date(changed).toISOString()}, after the last green compile at ${last.at}` };
   return { status: 'green', at: last.at };
 }
 
-const unquote = (s) => String(s || '').trim().replace(/^"|"$/g, '').toLowerCase();
-
 /** An app.json that is a test app: its name or folder says Test, or it depends on Microsoft test libraries. */
-function isTestApp(dir) {
-  let app; try { app = JSON.parse(fs.readFileSync(path.join(dir, 'app.json'), 'utf8')); } catch { return false; }
-  if (/\btests?\b/i.test(app.name || '') || /^tests?$/i.test(path.basename(dir))) return true;
-  return (app.dependencies || []).some((d) => /^(Library Assert|Tests-TestLibraries|Any|Library Variable Storage|Test Runner)$/i.test(d.name || ''));
-}
-
-function appDirs(root, out = [], depth = 0) {
-  if (depth > 4) return out;
-  let entries; try { entries = fs.readdirSync(root, { withFileTypes: true }); } catch { return out; }
-  if (entries.some((e) => e.isFile() && e.name === 'app.json')) out.push(root);
-  for (const e of entries) if (e.isDirectory() && !SKIP_DIRS.has(e.name)) appDirs(path.join(root, e.name), out, depth + 1);
-  return out;
-}
-
-/** Tables declared in a non-test app that no permissionset or permissionsetextension of that app names as tabledata. */
-function permissionGaps(cwd) {
-  const gaps = [];
-  for (const dir of appDirs(cwd)) {
-    if (isTestApp(dir)) continue;
-    const tables = [];
-    const covered = new Set();
-    for (const f of alFiles(dir)) {
-      const text = runtime.read(f) || '';
-      for (const m of text.matchAll(/^\s*table\s+\d+\s+("[^"]+"|[\w]+)/gim)) tables.push({ name: unquote(m[1]), file: path.relative(cwd, f).split(path.sep).join('/') });
-      if (/^\s*permissionset(extension)?\s+\d+/im.test(text))
-        for (const m of text.matchAll(/tabledata\s+("[^"]+"|[\w]+)\s*=/gi)) covered.add(unquote(m[1]));
-    }
-    for (const t of tables) if (!covered.has(t.name)) gaps.push(t);
+function isTestApp(dir, onError = () => {}) {
+  let app;
+  try { app = JSON.parse(fs.readFileSync(path.join(dir, 'app.json'), 'utf8').replace(/^\uFEFF/, '')); }
+  catch { onError(); return false; }
+  if (!app || typeof app !== 'object' || Array.isArray(app) ||
+      (app.dependencies !== undefined && !Array.isArray(app.dependencies))) {
+    onError();
+    return false;
   }
-  return gaps;
+  if (/\btests?\b/i.test(app.name || '') || /^tests?$/i.test(path.basename(dir))) return true;
+  return (app.dependencies || []).some((d) => /^(Library Assert|Tests-TestLibraries|Any|Library Variable Storage|Test Runner)$/i.test(d?.name || ''));
 }
 
-/** Lines of a report that claim tests passed when no test runner is configured (they can only be compiled). */
-const PASS = /\b(pass(ed|es|ing)?|green|succeeded|successful)\b|✅/i;
-const NOT_RUN = /not[- ]?run|not executed|no (test )?runner|compiled(,| but| only)? not (run|executed)|compiled only|sin ejecutar|no (se )?ejecut/i;
-// Lines about compiling, analyzers or files mention tests without claiming they ran.
-const OTHER_CHECK = /compil|build|analy[sz]er|unchanged|separad|separate|copied|copiad/i;
+const permissionAnalysis = (cwd, buildInfo = require('./build-evidence').aggregate(path.resolve(cwd))) =>
+  permissions.analyze(cwd, SKIP_DIRS, isTestApp, buildInfo?.targets);
+const permissionProblems = (cwd, buildInfo) => permissions.problems(permissionAnalysis(cwd,buildInfo));
+
+// Keep the full diagnostics in JSON and limit only the human-readable messages.
+function inspect(cwd, details = {}) {
+  details.build = build(cwd);
+  details.permissions = permissionAnalysis(cwd,details.build);
+  return permissions.problems(details.permissions);
+}
+
+// Keep the original table-only API for callers that consume {name, file}.
+function permissionGaps(cwd) {
+  const gaps = new Map();
+  for (const f of permissionAnalysis(cwd)) if (f.name && f.code !== 'ALDC-PERM-002')
+    gaps.set([f.file,f.id].join(':'),{name:f.name,file:f.file});
+  return [...gaps.values()];
+}
+
+// Check individual clauses. A build or Python result elsewhere on the line
+// cannot establish (or mask) an AL execution claim.
 function testClaims(text) {
-  return String(text || '').split(/\r?\n/).filter((l) => {
-    if (NOT_RUN.test(l) || OTHER_CHECK.test(l)) return false;
-    const cells = l.split('|').map((c) => c.trim()).filter(Boolean);
-    const row = l.trim().startsWith('|') && cells.length >= 2 && /^(unit |acceptance |integration )?tests?( run| runs| executed| execution| results?)?$/i.test(cells[0])
-      && cells.slice(1).some((c) => PASS.test(c));
-    const prose = /\b(all|\d+(\s*\/\s*\d+)?)\s+(unit |acceptance |integration )?tests?\b[^\n|]{0,30}/i.test(l) && PASS.test(l)
-      || /\btests?\s+(all\s+)?(pass(ed|es)?|green|succeeded)\b/i.test(l);
-    return row || prose;
-  }).map((l) => l.trim()).slice(0, 5);
+  const subject = /\b(?:tests?|pruebas?)\b/i;
+  const positive = /\b(?:pass(?:ed|es|ing)?|green|succeeded|successful|ok|superadas?|correctas?|aprobadas?|exitosas?|pasaron)\b|✅/i;
+  const negative = /\b(?:not[- ]?run|not executed|compiled only|sin ejecutar|no (?:se )?ejecut\w*)\b/i;
+  const external = /\b(?:python|sqlite|simulations?|simulaci[oó]n(?:es)?|external|externas?)\b/i;
+  const claims = [];
+  for (const line of String(text || '').split(/\r?\n/)) {
+    // Bind a Markdown row's label to its result cell only. A neighbouring
+    // external tool or a note in another column cannot cancel a positive claim.
+    const cells = line.replace(/^\s*\|/,'').split('|').map(x=>x.trim());
+    // The plan template names the Test project in its compilation label.
+    // Inspect the result and all other cells independently for actual claims.
+    const label = cells[0].replace(/[*_\x60]/g,'').trim();
+    if (cells.length>1 && /^(?:compilation|compilación|build)\s*\(\s*App\s*,\s*Test\s*\)$/i.test(label))
+      cells[0]='';
+    // "AL tests executed" is also a label. A not-run explanation can itself
+    // mention the test command. Keep contradictory positive results blocking.
+    if (cells.length>1 && /^(?:AL tests executed|pruebas AL ejecutadas)$/i.test(label) &&
+        /^(?:not[- ]?run|not executed|sin ejecutar)\b/i.test(cells[1].replace(/[*_\x60]/g,'').trim()) &&
+        !positive.test(cells[1]) && !/\b[1-9]\d*\s*\/\s*[1-9]\d*\b/.test(cells[1])) cells[0]='';
+    if (cells.length>1 && subject.test(cells[0]) && !positive.test(cells[0]) &&
+        !negative.test(cells[0]) && !subject.test(cells[1]) && !external.test(cells[1]))
+      cells.splice(0,2,cells[0]+' '+cells[1]);
+    for (const cell of cells) for (const s of cell.split(/[,;]|[.!]\s+|\s+(?:and|but|y|pero)\s+/i)) {
+      if (!subject.test(s) || (!/\bAL\b/i.test(s) && external.test(s))) continue;
+      const success = positive.test(s) || /\b[1-9]\d*\s*\/\s*[1-9]\d*\b/.test(s);
+      if (success && !/\b(?:not|no)\s+(?:passed|successful|ok|superadas?|aprobadas?)\b/i.test(s)) {
+        claims.push(s.trim());
+      } else if (!negative.test(s)) {
+        // Drop just the negated phrase. A second execution claim in the
+        // same clause still needs evidence, as does any positive count above.
+        const rest = s.replace(/\bno\s+(?:(?:AL\s+)?tests?\s+(?:(?:was|were|(?:has|have)\s+been)\s+)?executed|executed\s+(?:AL\s+)?tests?)\b/gi,'');
+        if (/\b(?:executed|ejecutadas?|ejecutaron)\b/i.test(rest) &&
+            !/\b0\s+(?:AL\s+)?(?:tests?|pruebas?)\b|\b(?:executed|ejecutadas?)\s*[:=]?\s*0\b/i.test(rest))
+          claims.push(s.trim());
+      }
+    }
+  }
+  return claims;
+}
+
+function executionProblems(cwd, planDir, report) {
+  const claims = testClaims(report);
+  const summaries = String(report || '').split(/\r?\n/).filter(s=>s.startsWith('**ALDC execution**'));
+  if (!claims.length && !summaries.length) return [];
+  let proof;
+  const trace = require('../tools/tickets/trace');
+  if (planDir) {
+    try { proof = trace.matrix(cwd, path.basename(planDir), { write:false }); }
+    catch { /* Missing or unreadable results cannot support a claim. */ }
+  }
+  if (summaries.length && (summaries.length!==1 || !proof || summaries[0]!==trace.executionSummary(proof)))
+    return ['Tests: the recorded execution summary differs from current runner evidence.'];
+  if (!claims.length) return [];
+  const numbers = claims.flatMap(s=>{
+    const counts = s.replace(/\b(?:BC\s*\d+(?:\.\d+)*|(?:T|REQ|AC)-\d+)\b/gi,'');
+    return [...counts.matchAll(/\b(\d+)\b/g)].map(m=>Number(m[1]));
+  });
+  if (proof?.execution === 'pass' && !proof.problems.length && numbers.every(n=>n===proof.executed)) return [];
+  const runner = runtime.testRunner(cwd) ? '' : 'no test runner is configured. ';
+  return ['Tests: '+runner+'No matching AL execution evidence for '+claims.slice(0,5).map(s=>s.slice(0,120)).join(' / ')+'. Report only verified cases.'];
 }
 
 /** Newest certified-review verdict in the project's audits folder (tools/bcquality/certified-review.js). */
@@ -114,13 +169,23 @@ function domainReview(planDir) {
   return data?.provider?.executed === true ? { file, skills: data['skills-run'] || [] } : null;
 }
 
+// The reporter can quote a previous gate rejection or give a zero count.
+// Keep actual partial declarations, positive counts and ambiguous wording blocking.
+function isFinalReport(text) {
+  if (!text?.trim()) return false;
+  const header = text.slice(0,2000)
+    .replace(/(?<![\w.,+-])0[ \t]+partial\b/gi,'')
+    .replace(/["'“‘\x60]Missing or partial report["'”’\x60]/gi,'');
+  return !/\bpartial\b|\bnot\s+complete\b|\bincomplete\b/i.test(header);
+}
+
 /**
  * Problems that keep a final report from closing a plan; empty when the evidence agrees with it.
  * `requireReview` (pre-approved): BCQuality's review skill must have run for this requirement, by domain
  * (`planDir` holds its report; a correction made after it does not void it) or as a certified review of the
  * current code, or the report must say why the BCQuality review did not run.
  */
-function finalReportProblems(cwd, reportText, { requireReview = false, planDir = null } = {}) {
+function finalReportProblems(cwd, reportText, { requireReview = false, planDir = null, details = {} } = {}) {
   const problems = [];
   if (planDir) {
     const req = path.basename(planDir);
@@ -156,18 +221,17 @@ function finalReportProblems(cwd, reportText, { requireReview = false, planDir =
     else if (v && !stale && v.verdict !== 'certified' && !said && !reportText.includes(path.basename(v.file)))
       problems.push(`BCQuality: the review verdict is ${v.verdict} (${v.file}); the report must say "BCQuality review: not certified" and cite that file.`);
   }
-  const b = build(cwd);
-  if (b.status === 'red' || b.status === 'stale')
+  const permissionErrors = inspect(cwd,details);
+  const b = details.build;
+  if (b.targets && b.status !== 'green')
+    problems.push('Build: '+b.reason+'. Capture fresh verification for every required target.');
+  else if (b.status === 'red' || b.status === 'stale')
     problems.push(`Build: ${b.reason}. Run /aldc-verify:al-verify, fix every error, and update the report with the new result.`);
   else if ((b.status === 'not-run' || b.status === 'missing') && !/build[^\n]{0,80}not[- ]?run|not[- ]?run[^\n]{0,40}build/i.test(reportText))
     problems.push(`Build: there is no green compile evidence (${b.reason}). Either compile with /aldc-verify:al-verify or state "build: not-run" with the reason in the report's Verification table.`);
-  if (!runtime.testRunner(cwd)) {
-    const claims = testClaims(reportText);
-    if (claims.length) problems.push(`Tests: no test runner is configured (aldc.yaml testing.runner), so tests were compiled, not executed; these lines claim otherwise: ${claims.map((c) => `"${c.slice(0, 120)}"`).join('; ')}. Report them as not-run.`);
-  }
-  const gaps = permissionGaps(cwd);
-  if (gaps.length) problems.push(`Permissions: no permission set gives tabledata access to ${gaps.slice(0, 10).map((g) => `${g.name} (${g.file})`).join(', ')}${gaps.length > 10 ? ` and ${gaps.length - 10} more` : ''}. Add them to the app's permission set.`);
+  problems.push(...executionProblems(cwd, planDir, reportText));
+  problems.push(...permissionErrors);
   return problems;
 }
 
-module.exports = { build, permissionGaps, testClaims, certifiedVerdict, domainReview, finalReportProblems, alFiles, isTestApp };
+module.exports = { build, inspect, permissionAnalysis, permissionProblems, permissionGaps, testClaims, certifiedVerdict, domainReview, isFinalReport, finalReportProblems, alFiles, isTestApp };

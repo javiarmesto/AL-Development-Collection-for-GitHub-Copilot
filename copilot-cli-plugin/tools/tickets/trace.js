@@ -8,7 +8,7 @@
 //   tickets/criteria.md    AC lines; a line may also name its REQ-NN
 //   tickets/T-NN.md        acceptance list and the Tests table (Criterion column)
 //   <req>-review-final.json  review.criteria {met, unmet, not-evaluated}
-//   factory-run.json / tickets/T-NN.result.md   whether the tests were executed
+//   factory-run.json   typed runner evidence tied to the exact AL inputs
 //
 //   node trace.js check <req> [--project .] [--json]   at the cut: every REQ has a criterion (exit 1 if not)
 //   node trace.js matrix <req> [--project .] [--json]  at the end: writes traceability.md, one verdict per REQ
@@ -16,6 +16,7 @@
 // A spec without a Requirement points table is not traceable: check reports it and passes (5.x specs).
 const fs = require('fs');
 const path = require('path');
+const {hash,testInputs} = require('./build-inputs');
 const { read, plansRoot } = require('./lib');
 
 const ids = (text, kind) => [...new Set([...String(text || '').matchAll(new RegExp(`\\b${kind}-\\d+\\b`, 'gi'))].map((m) => m[0].toUpperCase()))];
@@ -129,7 +130,7 @@ function reviewCriteria(c, report) {
     const by = (re) => list(c.filter((x) => re.test(String(x?.status || '').trim())));
     return { met: by(/^met$/i), unmet: by(/^(unmet|not[- ]met|failed)$/i) };
   }
-  // Codex may emit counts plus a separate evidence row for every AC.
+  // Some clients emit counts plus a separate evidence row for every AC.
   // Never infer success from a count, a completed check or a verdict alone.
   const review = report?.review;
   if (Number.isInteger(c.met) && c.met > 0 && c.declared === c.met &&
@@ -137,8 +138,12 @@ function reviewCriteria(c, report) {
       Array.isArray(c.unmet) && !c.unmet.length &&
       Array.isArray(c['not-evaluated']) && !c['not-evaluated'].length &&
       Array.isArray(review.coverage)) {
-    const rows = review.coverage.filter(r=>/^AC-\d+$/i.test(r?.check));
-    const met = rows.map(r=>id(r.check));
+    const rows = [], met = [];
+    for (const row of review.coverage) {
+      if (typeof row?.check !== 'string') continue;
+      const match = /^(?:acceptance[ \t]+)?(AC-\d+)$/i.exec(row.check.trim());
+      if (match) { rows.push(row); met.push(id(match[1])); }
+    }
     if (met.length === c.met && new Set(met).size === met.length &&
         rows.every(r=>r.status === 'completed' && typeof r.evidence === 'string' && r.evidence.trim()))
       return { met, unmet: [] };
@@ -179,14 +184,44 @@ function ticketTests(t) {
     .map((c) => ({ test: c[0], acs: ids(c.slice(1).join(' '), 'AC') }));
 }
 
-/** Were the tests executed and green? 'pass', 'fail' or 'not-run'. */
-function execution(s) {
-  const tests = (s.run?.steps || []).filter((x) => x.kind === 'test');
-  if (tests.length) return tests.at(-1).result === 'pass' ? 'pass' : tests.at(-1).result === 'fail' ? 'fail' : 'not-run';
-  const rows = s.tickets.map((t) => (/\|\s*Tests\s*\|\s*([^|]+)\|/i.exec(read(t.file.replace(/\.md$/i, '.result.md')) || '') || [])[1] || '');
-  if (rows.length && rows.every((r) => /^\s*pass/i.test(r))) return 'pass';
-  if (rows.some((r) => /^\s*fail/i.test(r))) return 'fail';
-  return 'not-run';
+const types = new Set(['al-runtime','simulation','external-test','compile','analyzer','static-review','manual-acceptance']);
+const caseKey = c => JSON.stringify([c.ticket,c.criterion,c.test]);
+function validateTests(data) {
+  const text = s => typeof s === 'string' && !!s.trim();
+  if (!types.has(data?.type) || !text(data.runner) || !text(data.environment) || !Array.isArray(data.cases) || !data.cases.length)
+    throw Error('Invalid ALDC-RESULT header or cases');
+  const seen = new Set();
+  for (const c of data.cases) {
+    if (!text(c?.test) || !['pass','fail','not-run'].includes(c.result) ||
+        !/^T-\d+$/.test(c.ticket) || !/^AC-\d+$/.test(c.criterion)) throw Error('Invalid ALDC-RESULT case');
+    if (seen.has(caseKey(c))) throw Error('Duplicate ALDC-RESULT case');
+    seen.add(caseKey(c));
+  }
+}
+
+// Only the configured command can emit this line. Do not infer success from prose or exit 0.
+function captureTests(stdout, inputs) {
+  const lines = stdout.split(/\r?\n/).filter(s=>/^ALDC-RESULT\b/.test(s));
+  if (!lines.length) return null;
+  if (lines.length !== 1) throw Error('Expected one ALDC-RESULT line');
+  const data = JSON.parse(lines[0].slice('ALDC-RESULT'.length));
+  validateTests(data);
+  const cases = data.cases.map(({ticket,criterion,test,result})=>({ticket,criterion,test,result}));
+  return {type:data.type,runner:data.runner,environment:data.environment,cases,inputs};
+}
+
+function execution(project, s) {
+  const step = (s.run?.steps || []).filter(x=>x.kind==='test').at(-1);
+  if (['fail','cannot-run'].includes(step?.result)) return {status:'fail'};
+  if (!step?.evidence) return {status:'not-run'};
+  const data = step.evidence;
+  try {
+    validateTests(data);
+    if (step.exit!==0 || step.result!=='pass' || !step.command || data.inputs!==testInputs(project)) return {status:'stale'};
+  }
+  catch { return {status:'stale'}; }
+  if (data.cases.some(c=>c.result==='fail')) return {status:'fail',data};
+  return {status:'not-run',data};
 }
 
 /** At the end: one verdict per requirement point, written to traceability.md. */
@@ -195,34 +230,56 @@ function matrix(project, req, { write = true } = {}) {
   const c = check(project, req);
   if (!c.traceable) return { traceable: false, note: c.note, rows: [] };
   const map = links(s);
-  const exec = execution(s);
+  const proof = execution(project,s);
+  const passed = new Set(proof.data?.type === 'al-runtime' ?
+    proof.data.cases.filter(c=>c.result==='pass').map(caseKey) : []);
+  const planned = s.tickets.flatMap(t=>ticketTests(t).map(x=>({...x,ticket:t.data.id})));
+  const credited = new Set();
   const status = (a) => !s.review ? 'pending' : s.review.unmet.includes(a) ? 'unmet' : s.review.met.includes(a) ? 'met' : 'not evaluated';
   const rows = [...map].map(([r, acs]) => {
     const p = s.points.find((x) => x.id === r) || { asked: '', source: '' };
     const list = [...acs];
     const tickets = s.tickets.filter((t) => (t.data.acceptance || []).some((a) => acs.has(String(a).toUpperCase()))).map((t) => t.data.id);
-    const tests = s.tickets.flatMap(ticketTests).filter((x) => x.acs.some((a) => acs.has(a)) && !/^review\b|^manual\b/i.test(x.test)).map((x) => x.test);
+    const cases = planned.filter(x=>!/^(review|manual)\b/i.test(x.test)).flatMap(x=>
+      x.acs.filter(a=>acs.has(a)).map(criterion=>({ticket:x.ticket,criterion,test:x.test})));
+    const tests = cases.map(x=>x.test);
+    const executed = cases.filter(c=>passed.has(caseKey(c)));
+    executed.forEach(c=>credited.add(caseKey(c)));
+    const complete = executed.length===tests.length && list.every(a=>executed.some(c=>c.criterion===a));
     const st = list.map(status);
     let verdict;
     if (!list.length) verdict = 'not covered';
     else if (st.includes('unmet')) verdict = 'unmet';
     else if (st.includes('pending')) verdict = 'pending review';
     else if (st.includes('not evaluated')) verdict = 'not evaluated';
-    else if (tests.length && exec === 'pass') verdict = 'met, executed';
-    else if (exec === 'fail') verdict = 'met in review, tests fail';
+    else if (proof.status === 'fail') verdict = 'met in review, tests fail';
+    else if (complete) verdict = 'met, executed';
+    else if (executed.length) verdict = 'met, partially executed';
     else verdict = tests.length ? 'met, not executed' : 'met by review only';
-    return { req: r, asked: p.asked, source: p.source, acs: list, review: st, tickets, tests, verdict };
+    return { req: r, asked: p.asked, source: p.source, acs: list, review: st, tickets, tests, executed, verdict };
   });
   const counts = rows.reduce((o, r) => { o[r.verdict] = (o[r.verdict] || 0) + 1; return o; }, {});
-  const out = { traceable: true, execution: exec, rows, counts, derived: c.derived, problems: c.problems };
+  if (proof.status==='stale') c.problems.push('Stale or invalid test execution evidence');
+  const exec = proof.status !== 'not-run' || !credited.size ? proof.status :
+    credited.size===proof.data.cases.length && rows.every(r=>r.verdict==='met, executed') ? 'pass' : 'partial';
+  const out = { traceable:true, execution:exec, executed:credited.size, evidence:proof.data,
+    executionDigest:hash(JSON.stringify([proof,planned])), rows, counts, derived:c.derived, problems:c.problems };
   if (write) fs.writeFileSync(path.join(s.dir, 'traceability.md'), render(req, out));
   return out;
+}
+
+// Generated by Factory. Only method/criterion links with fresh runner
+// evidence count, even when the report writer uses another language.
+function executionSummary(m) {
+  return '**ALDC execution** · '+(m.execution || 'not-run')+' · '+(m.executed || 0)+
+    ' linked AL cases · evidence '+(m.evidence?.type || 'none');
 }
 
 function render(req, m) {
   return [
     `# Traceability: ${req}`, '',
     `Generated by tools/tickets/trace.js on ${new Date().toISOString()}. Tests: ${m.execution}.`, '',
+    ...(m.evidence ? ['Runner evidence (' + m.evidence.type + ') · ' + m.executed + ' linked AL cases passed.', ''] : []),
     '| REQ | What was asked | Source | Criteria | Review | Tickets | Tests listed | Verdict |', '|---|---|---|---|---|---|---|---|',
     ...m.rows.map((r) => `| ${r.req} | ${r.asked.replace(/\|/g, '/')} | ${r.source} | ${r.acs.join(', ') || '-'} | ${r.review.join(', ') || '-'} | ${r.tickets.join(', ') || '-'} | ${r.tests.length} | **${r.verdict}** |`),
     '', `**Summary:** ${Object.entries(m.counts).map(([k, v]) => `${v} ${k}`).join(' · ')}`,
@@ -265,5 +322,5 @@ function main(argv) {
 }
 
 // The gate loads coherence.js, which also consumes the trace helpers.
-module.exports = { requirementPoints, decisions, gate, decisionGate, criteria, reviewCriteria, check, matrix, main };
+module.exports = { executionSummary, requirementPoints, decisions, gate, decisionGate, criteria, reviewCriteria, check, matrix, main, captureTests, testInputs };
 if (require.main === module) process.exitCode = main(process.argv);

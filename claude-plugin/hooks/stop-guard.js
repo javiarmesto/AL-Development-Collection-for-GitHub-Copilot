@@ -14,7 +14,7 @@ const tickets = require('../tools/tickets/tickets');
 const MAX_BLOCKS = 3;
 
 const isFinalReport = (dir, f) => /-complete\.md$/.test(f) && !/-phase-\d+-complete\.md$/.test(f)
-  && !/\bPARTIAL\b|NOT complete|\bincomplete\b/i.test((runtime.read(path.join(dir, f)) || '').slice(0, 2000));
+  && evidence.isFinalReport(runtime.read(path.join(dir, f)));
 
 /** A requirement on the ticket path that this session touched and that is not closed. */
 function ticketPlan(dir, files, since) {

@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
-const { execFileSync } = require('node:child_process');
+const { delivery } = require('./delivery');
 const trace = require('../tickets/trace');
 const hash = data => createHash('sha256').update(data).digest('hex');
 const text = file => fs.readFileSync(file, 'utf8');
@@ -62,25 +62,6 @@ function baseline(project, dir, req, request, previous) {
   }
   check();
   return { manifest, points, files, check, sealCut };
-}
-
-// Include new, staged and unstaged AL, not just HEAD. Never load a model-supplied path.
-function delivery(project) {
-  const git = (...args) => execFileSync('git',args,{cwd:project,encoding:'utf8',windowsHide:true,maxBuffer:64<<20});
-  const names = git('ls-files','--cached','--others','--exclude-standard','-z','--')
-    .split('\0').filter(f=>/\.al$|(^|\/)app\.json$/i.test(f)).sort();
-  const sources = new Map(), hashes = [], root = fs.realpathSync(project);
-  for (const name of names) {
-    const file = path.join(project,name);
-    if (!fs.existsSync(file)) continue;
-    const real = relative(root,fs.realpathSync(file));
-    if (real.startsWith('../') || path.isAbsolute(real) || fs.lstatSync(file).isSymbolicLink())
-      throw Error('Cannot attest linked source '+name);
-    const bytes = fs.readFileSync(file);
-    hashes.push([name,hash(bytes)]);
-    if (/\.al$/i.test(name)) sources.set(name,bytes.toString('utf8'));
-  }
-  return { commit:git('rev-parse','HEAD').trim(), tree:hash(JSON.stringify(hashes)), sources };
 }
 
 const prompt = [

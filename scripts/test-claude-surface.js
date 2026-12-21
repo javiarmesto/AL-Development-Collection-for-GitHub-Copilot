@@ -563,8 +563,10 @@ test('6.0.0: the 5.4.0 aliases, the al-spec-create alias and the extras pointers
   const rev = fs.readFileSync(path.join(AGENTS_DIR, 'al-reviewer.md'), 'utf8');
   for (const s of ['phase', 'increment', 'audit']) assert.ok(rev.includes('`' + s + '`'), 'reviewer scope ' + s);
   assert.doesNotMatch(front(path.join(AGENTS_DIR, 'al-reviewer.md')).data.tools, /\b(Write|Edit|Bash|Task|Agent)\b/, 'reviewer stays read-only in every scope');
-  // The Doctor finds a 6.0.0 Claude install by its spec entry skill.
-  assert.match(fs.readFileSync(path.join(PLUGIN, 'tools', 'context-doctor', 'aldc_context_doctor.py'), 'utf8'), /"claude": \[\("agents\/al-architect\.md", "skills\/spec\/SKILL\.md"\)/);
+  // The shared layout is exercised by test-doctor.py for each CLI host.
+  const doctor = fs.readFileSync(path.join(PLUGIN, 'tools', 'context-doctor', 'aldc_context_doctor.py'), 'utf8');
+  assert.ok(doctor.includes('"agents/al-architect.md", "skills/spec/SKILL.md"'));
+  for (const host of ['claude', 'cli', 'codex']) assert.ok(doctor.includes('"'+host+'": [plugin,'), host);
 });
 
 // ─── 5.4.0: the slimmed Conductor keeps every gate, hard stop and artifact path ─────────────
@@ -668,11 +670,11 @@ test('5.4.0: aldc-extras holds the moved roles, depends on aldc and both plugins
   assert.ok(!fs.existsSync(path.join(EXTRAS, 'rules')), 'extras ships no copy of the core rules');
   const manifest = JSON.parse(fs.readFileSync(path.join(EXTRAS, '.claude-plugin', 'plugin.json'), 'utf8'));
   assert.strictEqual(manifest.name, 'aldc-extras');
-  assert.strictEqual(manifest.version, '6.2.0');
+  assert.strictEqual(manifest.version, '6.2.1');
   // 6.0.1: no version ranges. A range resolves only against <plugin>--v<version> git tags, which none of these repositories has.
   assert.deepStrictEqual(manifest.dependencies, [{ name: 'aldc' }]);
   const coreManifest = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'plugin.json'), 'utf8'));
-  assert.strictEqual(coreManifest.version, '6.2.0');
+  assert.strictEqual(coreManifest.version, '6.2.1');
   assert.ok(coreManifest.dependencies.every((d) => d.version === undefined), 'no version ranges in the core dependencies');
   // The root marketplace is repository-only; the npm package does not ship it.
   const rootMarket = path.resolve(PLUGIN, '..', '.claude-plugin', 'marketplace.json');
@@ -682,9 +684,9 @@ test('5.4.0: aldc-extras holds the moved roles, depends on aldc and both plugins
     assert.deepStrictEqual(market.plugins.map((p) => p.name).sort(), ['aldc', 'aldc-extras', 'aldc-verify']);
     assert.strictEqual(entry('aldc').source, './claude-plugin');
     assert.strictEqual(entry('aldc-extras').source, './claude-plugin-extras');
-    for (const n of ['aldc', 'aldc-extras']) assert.strictEqual(entry(n).version, '6.2.0', n + ' version');
+    for (const n of ['aldc', 'aldc-extras']) assert.strictEqual(entry(n).version, '6.2.1', n + ' version');
   }
-  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'marketplace.json'), 'utf8')).plugins[0].version, '6.2.0');
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'marketplace.json'), 'utf8')).plugins[0].version, '6.2.1');
 });
 
 test('5.4.0: core and extras name only files they ship; extras reach the core through <aldc-root>', () => {
@@ -1258,4 +1260,39 @@ test('a live ALDC marketplace resolves BCQuality from the selected Copilot profi
   configure(false, {source:'directory', path:local});
   assert.strictEqual(rt.bcqualityResolve(env).root, null);
   assert.strictEqual(rt.bcqualityResolve({...env, BCQUALITY_HOME:installed}).root, installed);
+});
+
+test('relevance keeps barcode APIs but rejects codeunit and unrelated Code fields', () => {
+  const rt = require(path.join(HOOKS, 'aldc-runtime.js'));
+  const root = fakeBcq(), cwd = project();
+  const rel = 'microsoft/knowledge/data-modeling/report-barcodes.md';
+  fs.mkdirSync(path.dirname(path.join(root,rel)),{recursive:true});
+  fs.writeFileSync(path.join(root,rel),'---\ndomain: data-modeling\nkeywords: [barcode, qr-code, barcode-font-provider, barcode-font-provider-2d, report-layout, saas, idautomation, code-39, checksum]\n---\n# Barcodes\n');
+  function select(src) {
+    fs.writeFileSync(path.join(cwd,'Demo.Codeunit.al'),src);
+    return rt.bcqualitySelection(cwd,'Demo.Codeunit.al',15,{root,env:{BCQUALITY_ENABLED_LAYERS:'microsoft'}}).articles.filter(a=>a.path===rel);
+  }
+  assert.deepEqual(select('codeunit 50110 "Demo Sign" { procedure Positive(Value: Integer): Boolean begin exit(Value > 0); end; }'),[]);
+  assert.deepEqual(select('codeunit 50111 "Code Helper" { var Ref: Code[20]; }'),[]);
+  assert.deepEqual(select('report 50112 "A" { // SaaS report layout\n layout { } }'),[]);
+  for (const src of [
+    'report 50113 "Label" { var Font: Interface "Barcode Font Provider"; }',
+    'codeunit 50114 "Encode" { procedure Generate() begin BarcodeFontProvider.EncodeFont(TextValue,BarcodeSymbology); end; }',
+    'report 50115 "Label" { var BarcodeFontProvider2D: Interface "Barcode Font Provider 2D"; }',
+  ]) {
+    const articles=select(src);
+    assert.equal(articles.length,1,src);
+    assert.ok(articles[0].matchedKeywords.includes('barcode-font-provider'));
+  }
+});
+
+test('relevance keeps compound AL API and security signals but ignores duplicate keyword aliases', () => {
+  const rt=require(path.join(HOOKS,'aldc-runtime.js')),root=fakeBcq(),cwd=project();
+  const dir=path.join(root,'microsoft','knowledge','security');
+  fs.mkdirSync(dir,{recursive:true});
+  for(const [name,keys] of [['secure','secret-text, isolated-storage'],['duplicate','secret-text, SECRET-TEXT']])
+    fs.writeFileSync(path.join(dir,name+'.md'),'---\ndomain: security\nkeywords: ['+keys+']\n---\n# '+name);
+  fs.writeFileSync(path.join(cwd,'Vault.al'),'codeunit 50110 Vault { var Key: SecretText; procedure Save() begin IsolatedStorage.Set(KeyName,Key); end; }');
+  const sel=rt.bcqualitySelection(cwd,'Vault.al',20,{root,env:{BCQUALITY_ENABLED_LAYERS:'microsoft'}});
+  assert.deepEqual(sel.articles.filter(a=>a.domain==='security').map(a=>path.basename(a.path)),['secure.md']);
 });

@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
-const { delivery } = require('./coherence');
+const { delivery } = require('./delivery');
 const sha = value => crypto.createHash('sha256').update(value).digest('hex');
 const flat = s => String(s || '').replace(/\s+/g,' ').trim();
 const fail = message => { throw Error('Article review: '+message); };

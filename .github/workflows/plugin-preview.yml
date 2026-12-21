@@ -1,4 +1,4 @@
-name: Build ALDC plugin preview
+name: Build ALDC plugin
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 jobs:
-  preview:
+  package:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -38,7 +38,7 @@ jobs:
           sha256sum --check *.zip.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: aldc-plugin-preview
+          name: aldc-plugin
           path: |
             dist/plugin/*.zip
             dist/plugin/*.zip.sha256

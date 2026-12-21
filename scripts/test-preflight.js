@@ -124,11 +124,48 @@ test('BCQuality is optional design guidance and cannot turn an exclusion into ap
 test('all distributions include the independent control and read-only review adapters',()=>{
   for(const [rel,name] of [['claude-plugin/tools','claude'],['copilot-cli-plugin/tools','copilot'],['plugins/aldc-codex/skills/aldc/scripts','codex']]){
     const root=path.join(__dirname,'..',rel);
-    for(const f of ['factory/preflight.js','tickets/build-inputs.js','tickets/trace.js','factory/factory.js'])
+    for(const f of ['factory/preflight.js','factory/delivery.js','tickets/build-inputs.js','tickets/trace.js','factory/factory.js'])
       assert.equal(fs.readFileSync(path.join(root,f),'utf8').replaceAll('\r\n','\n'),fs.readFileSync(path.join(__dirname,'../tools',f),'utf8').replaceAll('\r\n','\n'));
     const adapter=require(path.join(root,'factory/hosts',name)).create({bin:name+'.exe'});
     if(name==='codex')continue;
     const args=adapter.argsFor({role:'preflight',prompt:'plain',cwd:process.cwd()});
     assert.ok(!args.includes('bypassPermissions')&&!args.includes('--allow-all'));
   }
+});
+
+test('P2 checks repeated evidence once per review without losing a conflict or accepting invented proof',async t=>{
+  const x=fixture(t), first=x.review.claims[0];
+  const extra={...first,proof:'assigned to the signed-in user appear.',why:'Secondary evidence for the same binding.'};
+  for(const [claim,want] of [[extra,true],[first,true],[{...extra,status:'conflict',proof:null},false]]){
+    const review={claims:[first,claim],context:[3]};
+    const result=await PF.run({...x,base:x.base(),host:'codex',ask:async()=>({ok:true,text:JSON.stringify(review)})});
+    assert.equal(result.attempts.length,1);
+    assert.equal(result.ok,want);
+    assert.equal(result.gaps.length,want?0:1);
+    if(want)assert.ok(PF.verify(x.base(),x.file).ok);
+  }
+  const bad={claims:[first,{...extra,proof:'No such proof in the criterion'}],context:[3]};
+  assert.equal(PF.evaluate(PF.inputs(x.base()),bad).ok,false);
+});
+
+test('P2 cannot erase a conflict when repairing an invalid claim on the same line',async t=>{
+  const x=fixture(t),c=x.review.claims[0];
+  const invalid={claims:[{...c,status:'conflict',proof:null},{...c,proof:'fabricated evidence'}],context:[3]};
+  const result=await PF.run({...x,base:x.base(),host:'codex',ask:async(_,q)=>({ok:true,text:JSON.stringify(q.attempt===1?invalid:{claims:[c],context:[]})})});
+  assert.equal(result.ok,false);
+  assert.equal(result.gaps[0].status,'conflict');
+});
+
+test('P2 still verifies a 6.2.0 receipt and detects a mismatched prompt version',async t=>{
+  const x=fixture(t),base=x.base();
+  const r=await PF.run({...x,base,host:'codex',ask:async()=>({ok:true,text:JSON.stringify(x.review)})});
+  assert.equal(r.promptVersion,2);
+  const old=PF.prompt(PF.inputs(base),r.guidance,undefined,1);
+  r.attempts[0].promptSHA256=require('node:crypto').createHash('sha256').update(old).digest('hex');
+  const file=PF.filename(x.dir,x.req);
+  fs.writeFileSync(file,JSON.stringify(r));
+  assert.throws(()=>PF.verify(base,file),/Altered preflight/);
+  delete r.promptVersion;
+  fs.writeFileSync(file,JSON.stringify(r));
+  assert.equal(PF.verify(base,file).ok,true);
 });

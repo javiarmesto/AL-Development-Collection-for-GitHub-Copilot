@@ -1,8 +1,8 @@
-# ALDC en Codex CLI · 6.2.0 Public Preview
+# ALDC en Codex CLI · 6.2.1
 
 [English](codex-6.md) · **Español**
 
-El plugin compartido se instala como **aldc@aldc-marketplace** en los tres clientes. Descomprime el ZIP de la [Public Preview](preview-6-2-es.md) y conserva el directorio. La distribución aldc-codex 5.x sigue su propio ciclo. Consulta los [resultados con modelos reales](cronus-042-regenerado-es.md) y las [reglas de ejecución](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/claude-plugin/docs/codex-runtime.md).
+El plugin compartido se instala como **aldc@aldc-marketplace** en los tres clientes. Descomprime el ZIP de [ALDC](preview-6-2-es.md) y conserva el directorio. La distribución aldc-codex 5.x sigue su propio ciclo. Consulta los [resultados con modelos reales](cronus-042-regenerado-es.md) y las [reglas de ejecución](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/claude-plugin/docs/codex-runtime.md).
 
 ## Primera prueba en Windows
 
@@ -11,7 +11,7 @@ Abre una ventana nueva de PowerShell en la carpeta descomprimida, donde están `
 ```powershell
 $repo = (Get-Location).Path
 $aldc = Join-Path $repo 'claude-plugin'
-$env:CODEX_HOME = Join-Path ([IO.Path]::GetTempPath()) ('aldc-preview-' + [guid]::NewGuid())
+$env:CODEX_HOME = Join-Path ([IO.Path]::GetTempPath()) ('aldc-check-' + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $env:CODEX_HOME | Out-Null
 @('[windows]', 'sandbox = "unelevated"') | Set-Content -LiteralPath (Join-Path $env:CODEX_HOME 'config.toml') -Encoding ascii
 codex plugin marketplace add "$repo"

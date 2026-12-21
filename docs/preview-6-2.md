@@ -1,6 +1,8 @@
-# ALDC 6.2.0 Public Preview
+# ALDC 6.2.1
 
-**New in 6.2.0** · Factory checks permissions and evidence before closing a delivery in all three clients. Only a table declared temporary is exempt from the tabledata check. Temporary record variables leave the underlying table in scope.
+**6.2.1** · Preflight checks each proof, including repeated obligations. The article selector keeps short keyword qualifiers. Doctor recognizes the shared plugin in all three clients. Delivery verification loads without a circular import.
+
+The factory checks permissions and evidence before closing a delivery in all three clients. Only a table declared temporary is exempt from the tabledata check. Temporary record variables leave the underlying table in scope.
 
 Use `aldc.build.json` for project and variant results. To credit AL execution, the test command must emit `ALDC-RESULT` cases linked to tickets and criteria. Rerun older tests that lack current fingerprints. See `claude-plugin/docs/verification-evidence.md` in the ZIP. Optional package comparisons require Python 3.9+ and an adapter that writes each package to its assigned path for that run.
 
@@ -8,7 +10,7 @@ Use `aldc.build.json` for project and variant results. To credit AL execution, t
 
 **One AL factory, three clients.** Use Claude Code, GitHub Copilot CLI or Codex CLI to build extensions for Microsoft Dynamics 365 Business Central.
 
-[Download the ZIP](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.0-preview.1/aldc-6.2.0-public-preview.zip) · [SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.0-preview.1/aldc-6.2.0-public-preview.zip.sha256) · [Release notes](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.2.0-preview.1) · [Evaluation](cronus-042-regenerado.md)
+[GitHub Releases](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases) · Look for `aldc-6.2.1.zip` and `aldc-6.2.1.zip.sha256` under the same release. · [Evaluation](cronus-042-regenerado.md)
 
 ![Check the spec, approve scope, build in parallel and review the code.](assets/images/aldc-editions.svg)
 
@@ -21,7 +23,7 @@ Use `aldc.build.json` for project and variant results. To credit AL execution, t
 Use Git, Node.js 20 or later, your chosen CLI and a test copy of an AL project. These steps were tested on Windows. Open PowerShell in the folder containing the two downloaded files.
 
 ```powershell
-$zip = 'aldc-6.2.0-public-preview.zip'
+$zip = 'aldc-6.2.1.zip'
 $expected = ((Get-Content "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Checksum mismatch' }
 ```
@@ -34,7 +36,7 @@ $aldc = Join-Path $repo 'claude-plugin'
 (Get-Content "$aldc/.claude-plugin/plugin.json" -Raw | ConvertFrom-Json).version
 ```
 
-Expect `6.2.0`. Check the source of any existing `aldc-marketplace` before replacing it. For an isolated trial, start with a clean profile. Choose one client below.
+Expect `6.2.1`. Check the source of any existing `aldc-marketplace` before replacing it. For an isolated trial, start with a clean profile. Choose one client below.
 
 ## Claude Code
 
@@ -86,7 +88,7 @@ codex plugin add bcquality@bcquality
 
 ## Check the installation
 
-Confirm `aldc` 6.2.0 and restart the client. Keep your PowerShell window open. Set `$client` to `claude`, `copilot` or `codex` and point `$app` to a test project outside the distribution folder.
+Confirm `aldc` 6.2.1 and restart the client. Keep your PowerShell window open. Set `$client` to `claude`, `copilot` or `codex` and point `$app` to a test project outside the distribution folder.
 
 ```powershell
 $client = 'codex'
@@ -96,7 +98,7 @@ node "$aldc/tools/factory/factory.js" demo --step probe --host $client --project
 
 The probe runs locally without calling a model. `available` means the client found BCQuality. `not-available` includes a reason. Discovery alone does not establish that a review ran.
 
-For proposals awaiting acceptance, the [read-only assessment guide](proposal-assessment.md) covers the 6.2.0 workflow and its client requirements.
+For proposals awaiting acceptance, the [read-only assessment guide](proposal-assessment.md) covers the 6.2.1 workflow and its client requirements.
 
 ## First requirement
 
@@ -110,6 +112,6 @@ For proposals awaiting acceptance, the [read-only assessment guide](proposal-ass
 
 The [5.4.x extension](https://marketplace.visualstudio.com/items?itemName=JavierArmestoGonzalez.al-development-collection) retains the stable 5.3.0 toolkit. Use ALDC Visor to follow plans. In **AL Collection: Open Project Manager**, select **Preview the move** and review the [migration and recovery steps](migrate-from-5.3.md) before adopting Copilot CLI.
 
-## Preview limits
+## Scope and limits
 
-The [real-model evaluation](cronus-042-regenerado.md) used the 6.0.16 development build. All three deliveries compiled and accounted for 60 articles each. All stopped before acceptance. The initial audit was partial. Delivery checks can request AL references for documentary evidence. Business Central runtime tests and certified BCQuality review remain outstanding. Keep production credentials out of preview projects.
+The [real-model evaluation](cronus-042-regenerado.md) used the 6.0.16 development build. All three deliveries compiled and accounted for 60 articles each. All stopped before acceptance. The initial audit was partial. Delivery checks can request AL references for documentary evidence. Business Central runtime tests and certified BCQuality review remain outstanding. Keep production credentials out of evaluation projects.

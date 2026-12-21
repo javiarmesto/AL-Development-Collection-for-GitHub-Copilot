@@ -16,6 +16,14 @@ const ID = ['-c', 'user.name=t', '-c', 'user.email=t@localhost'];
 const RANGES = { 'T-01': 50100, 'T-02': 50110, 'T-03': 50120 };
 const PERMS = 'App/src/Demo.PermissionSet.al';
 
+test('the cutter requests verbatim AC text before validating ticket structure', () => {
+  const prompt = F.P.cutter('limits');
+  assert.match(prompt, /limits/);
+  assert.match(prompt, /copy each AC line verbatim/i);
+  assert.match(prompt, /only append.*REQ-/i);
+  assert.match(prompt, /tickets\.js validate/);
+});
+
 /** A git repo with one AL app and an approved spec under .github/plans (the root tools' default). */
 function project() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-factory-'));

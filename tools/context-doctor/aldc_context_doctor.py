@@ -120,6 +120,9 @@ def discover_projects(root):
 
 def inspect_layout(root, host):
     """One selected host; presence is configuration, never host loading."""
+    # All three CLI hosts can load the same ALDC 6 plugin. Keep legacy
+    # layouts available when a user diagnoses the standalone 5.x packages.
+    plugin = ("agents/al-architect.md", "skills/spec/SKILL.md")
     layouts = {
         # Chat workflows are skills since VS Code Copilot sessions stopped loading prompt
         # files; the prompt pairs keep diagnosing installations from 5.2.x and earlier.
@@ -131,11 +134,11 @@ def inspect_layout(root, host):
         # be model-invocable, and a workflow is explicit. commands/ no longer exists.
         # The plugin's spec entry is skills/spec since 6.0.0; al-spec-create keeps
         # diagnosing installations from 5.4.x and earlier.
-        "claude": [("agents/al-architect.md", "skills/spec/SKILL.md"),
+        "claude": [plugin,
                    ("agents/al-architect.md", "skills/al-spec-create/SKILL.md"),
                    (".claude/agents/al-architect.md", ".claude/skills/al-spec-create/SKILL.md")],
-        "cli": [("agents/al-architect.agent.md", "commands/al-spec-create.md")],
-        "codex": [("skills/aldc/references/agents/al-architect.md", "skills/aldc/references/commands/al-spec-create.md"),
+        "cli": [plugin, ("agents/al-architect.agent.md", "commands/al-spec-create.md")],
+        "codex": [plugin, ("skills/aldc/references/agents/al-architect.md", "skills/aldc/references/commands/al-spec-create.md"),
                   (".agents/skills/aldc/references/agents/al-architect.md", ".agents/skills/aldc/references/commands/al-spec-create.md")],
     }
     candidates = []
@@ -145,7 +148,7 @@ def inspect_layout(root, host):
     count, present, missing, directory, selected = max(candidates, key=lambda c: c[0])
     spec_path = root / selected[0].replace("al-architect", "al-spec-agent")
     workflow = root / selected[1]
-    required = workflow.is_file() and bool(re.search(r"\]\((?:\.\./)+agents/al-spec-agent(?:\.agent)?\.md\)", workflow.read_text(encoding="utf-8-sig")))
+    required = workflow.is_file() and bool(re.search(r"\]\((?:(?:\.\./)+|\$\{CLAUDE_PLUGIN_ROOT\}/)agents/al-spec-agent(?:\.agent)?\.md\)", workflow.read_text(encoding="utf-8-sig")))
     available = spec_path.is_file() and spec_path.stat().st_size > 0
     if required and not available:
         missing.append(str(spec_path))

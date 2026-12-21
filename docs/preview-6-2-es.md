@@ -1,6 +1,8 @@
-# ALDC 6.2.0 Public Preview
+# ALDC 6.2.1
 
-**Novedades de 6.2.0** · La factoría comprueba los permisos y las evidencias antes de cerrar una entrega en cualquiera de los tres clientes. Una tabla declarada temporal queda fuera del control de datos. Una variable temporal sobre una tabla persistente conserva ese control.
+**6.2.1** · El control previo valida cada evidencia aunque se repita la obligación. El selector de artículos conserva los términos cortos. Doctor reconoce el plugin compartido en los tres clientes. La verificación de entregas carga sin dependencias circulares.
+
+La factoría comprueba los permisos y las evidencias antes de cerrar una entrega en cualquiera de los tres clientes. Una tabla declarada temporal queda fuera del control de datos. Una variable temporal sobre una tabla persistente conserva ese control.
 
 La compilación por proyecto y variante se configura con `aldc.build.json`. Para acreditar la ejecución AL, el comando de pruebas debe emitir casos `ALDC-RESULT` vinculados al ticket y al criterio. Las pruebas antiguas que carecen de las nuevas huellas deben repetirse. Consulta `claude-plugin/docs/verification-evidence.md` en el ZIP. El contraste opcional de paquetes requiere Python 3.9 o posterior y un adaptador que genere el archivo en la ruta de esta ejecución.
 
@@ -28,7 +30,7 @@ El plugin `aldc` ofrece una factoría multirrol para desarrollar extensiones AL 
 
 ## Prueba local desde el ZIP
 
-Descarga [el ZIP de la versión 6.2.0](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.0-preview.1/aldc-6.2.0-public-preview.zip) y [su archivo SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.0-preview.1/aldc-6.2.0-public-preview.zip.sha256).
+En [GitHub Releases](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases), busca `aldc-6.2.1.zip` y `aldc-6.2.1.zip.sha256` dentro de la misma versión.
 
 Usa Git, Node.js 20 o posterior, una CLI instalada y una copia de prueba de una extensión AL. Las instrucciones se han ensayado en Windows. Comprueba el SHA-256 del archivo contra el fichero de sumas entregado y descomprime el ZIP en una carpeta estable. Abre PowerShell en la carpeta que contiene `.claude-plugin` y `claude-plugin`. Un catálogo local puede seguir leyendo esa ruta directamente. No la borres mientras esté en uso.
 
@@ -38,7 +40,7 @@ $aldc = Join-Path $repo 'claude-plugin'
 (Get-Content "$aldc/.claude-plugin/plugin.json" -Raw | ConvertFrom-Json).version
 ```
 
-El resultado debe ser `6.2.0`. Si tienes otro catálogo llamado `aldc-marketplace`, empieza con un perfil aislado o revisa el origen antes de reemplazarlo. Elige un solo cliente para la primera prueba.
+El resultado debe ser `6.2.1`. Si tienes otro catálogo llamado `aldc-marketplace`, empieza con un perfil aislado o revisa el origen antes de reemplazarlo. Elige un solo cliente para la primera prueba.
 
 ### Claude Code
 
@@ -58,7 +60,7 @@ if ($LASTEXITCODE -ne 0) { throw "No se pudo obtener BCQuality" }
 claude plugin marketplace add "$bq"
 ```
 
-Claude resuelve las dependencias `aldc-verify` y `bcquality`. Reinicia la sesión y verifica `aldc` 6.2.0.
+Claude resuelve las dependencias `aldc-verify` y `bcquality`. Reinicia la sesión y verifica `aldc` 6.2.1.
 
 ### GitHub Copilot CLI
 
@@ -71,7 +73,7 @@ copilot plugin install bcquality@bcquality
 copilot plugin list
 ```
 
-Instala las dependencias por separado. Comprueba que `aldc` 6.2.0 está activo y que `aldc-verify` es 0.4.3 o posterior. En Windows, la versión 0.4.2 puede bloquear los comandos de Copilot CLI antes de compilar. La CLI probada admite la instalación directa de `aldc-verify` con un aviso de retirada futura. El plugin principal se instala desde el catálogo. Mantén `aldc-cli` 5.3.0 desactivado para evitar instrucciones y agentes duplicados. Si ya hay un proyecto de Copilot Chat, consulta la guía de migración antes de inicializar.
+Instala las dependencias por separado. Comprueba que `aldc` 6.2.1 está activo y que `aldc-verify` es 0.4.3 o posterior. En Windows, la versión 0.4.2 puede bloquear los comandos de Copilot CLI antes de compilar. La CLI probada admite la instalación directa de `aldc-verify` con un aviso de retirada futura. El plugin principal se instala desde el catálogo. Mantén `aldc-cli` 5.3.0 desactivado para evitar instrucciones y agentes duplicados. Si ya hay un proyecto de Copilot Chat, consulta la guía de migración antes de inicializar.
 
 ### Codex CLI
 
@@ -104,7 +106,7 @@ node "$aldc/tools/factory/factory.js" demo --step probe --host $client --project
 
 Elige un cambio pequeño y conserva el ticket original en `.claude/plans/demo/request.md` y el borrador en `.claude/plans/demo/demo.spec.md`. Una vez autorizado el consumo del modelo, ejecuta [P2](control-previo-especificacion-es.md). En Codex, usa también el presupuesto explícito indicado en su guía. No cambies la especificación aprobada para silenciar un fallo de entrega. Para cambiar de anfitrión detén la ejecución activa, conserva el mismo checkout y revisa las decisiones y resultados antes de reanudar.
 
-Si el alcance está pendiente de aprobación, consulta la [guía de evaluación de propuestas](proposal-assessment-es.md) para probar el flujo de 6.2.0.
+Si el alcance está pendiente de aprobación, consulta la [guía de evaluación de propuestas](proposal-assessment-es.md) para probar el flujo de 6.2.1.
 
 ## Si trabajas con Copilot Chat en VS Code
 
@@ -112,8 +114,8 @@ La [extensión AL Development Collection](https://marketplace.visualstudio.com/i
 
 Abre `AL Collection: Open Project Manager` y consulta la edición del proyecto. Puedes seguir los planes del plugin desde Visor sin migrar. Para adoptar la factoría en Copilot CLI guarda los cambios, previsualiza el traslado con `Preview the move` y [revisa los pasos de recuperación (EN)](migrate-from-5.3.md). Copilot Chat sigue su propio ciclo de mantenimiento.
 
-## Alcance de la preview
+## Alcance y límites
 
 - **La prueba con modelos reales procede de la rama de desarrollo de 6.0.16.** Las tres entregas de CRONUS-042 compilaron y cada una acreditó 60 artículos. Las tres quedaron bloqueadas antes de la aceptación. Las pruebas de instalación del paquete 6.1.0 se registran por separado.
 - La auditoría inicial fue parcial. Los controles de entrega todavía pueden pedir referencias AL para evidencias documentales. No se verificaron los resultados de interfaz en una instancia de Business Central ni se ejecutó una revisión certificada de BCQuality.
-- Prueba los permisos, el acceso a símbolos, la migración y el presupuesto en un entorno aislado. Revisa los comandos de compilación y pruebas del proyecto antes de autorizar la factoría. No uses credenciales de producción para evaluar la preview.
+- Prueba los permisos, el acceso a símbolos, la migración y el presupuesto en un entorno aislado. Revisa los comandos de compilación y pruebas del proyecto antes de autorizar la factoría. No uses credenciales de producción para evaluar el plugin.

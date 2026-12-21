@@ -2,7 +2,7 @@
 
 [Install ALDC](start.md) · [Español](start-es.md)
 
-For Claude Code, GitHub Copilot CLI or Codex CLI, follow the [6.2.0 factory setup](preview-6-2.md). This guide covers the stable 5.3.0 toolkit for Copilot Chat in VS Code.
+For Claude Code, GitHub Copilot CLI or Codex CLI, follow the [6.2.1 factory setup](preview-6-2.md). This guide covers the stable 5.3.0 toolkit for Copilot Chat in VS Code.
 
 Welcome to the **AL Development Collection**.
 This guide helps you start developing Business Central extensions

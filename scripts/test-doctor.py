@@ -44,6 +44,21 @@ class DoctorTest(unittest.TestCase):
     def cli(self, *args, script=SCRIPT):
         return subprocess.run([sys.executable, "-B", str(script), "--workspace", str(self.root), "--json", *args], capture_output=True, text=True)
 
+    def test_shared_plugin_workflow_and_required_spec_agent(self):
+        self.put("agents/al-architect.md", "Architect contract")
+        self.put("skills/spec/SKILL.md", "Read [Spec](" + "$" + "{CLAUDE_PLUGIN_ROOT}/agents/al-spec-agent.md)")
+        for host in ("codex", "cli", "claude"):
+            layout = doctor.inspect_layout(self.root, host)
+            self.assertTrue(layout["spec_agent"]["required_by_workflow"], host)
+            self.assertFalse(layout["configured"], host)
+        self.put("agents/al-spec-agent.md", "Spec contract")
+        for host in ("codex", "cli", "claude"):
+            layout = doctor.inspect_layout(self.root, host)
+            self.assertTrue(layout["configured"], host)
+            self.assertEqual(layout["missing"], [])
+            self.assertIsNone(layout["loaded"])
+            self.assertTrue(doctor.inspect_layout(ROOT / "claude-plugin", host)["configured"])
+
     def test_new_workflow_requires_linked_role_while_legacy_remains_valid(self):
         self.app()
         self.assertFalse(self.report()['layout']['spec_agent']['required_by_workflow'])

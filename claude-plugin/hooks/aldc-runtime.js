@@ -377,11 +377,29 @@ function bcqualitySelection(cwd, brief, max = 15, opts = {}) {
   const files = briefFiles(cwd, brief);
   const source = files.length ? files.map((f) => (read(f) || '').toLowerCase()).join('\n') : alSource(cwd);
   const haystack = source + '\n' + String(brief || '').toLowerCase();
-  const words = (k) => k.toLowerCase().split('-').filter((w) => w.length > 3);
+  // Keep the short qualifiers of compound keywords. Dropping "qr" and "39"
+  // made both qr-code and code-39 score on every occurrence of "codeunit".
+  const tokens = new Set(haystack.match(/[\p{L}\p{N}]+/gu) || []);
+  const matches = (keyword) => {
+    const parts = keyword.split('-').filter(Boolean);
+    if (!parts.length) return false;
+    if (parts.length === 1) return keyword.length > 3 && haystack.includes(keyword);
+    // AL APIs may use one identifier (BarcodeFontProvider) or several words.
+    const joined = parts.join('');
+    if (joined.length >= 5 && haystack.includes(joined)) return true;
+    return parts.every(w => w.length <= 3 || w === 'code' ? tokens.has(w) : haystack.includes(w));
+  };
+  const cues = (a) => {
+    const keywords = [...new Set(a.keywords.map(k => k.toLowerCase()))];
+    const matchedKeywords = keywords.filter(matches);
+    // Layout, SaaS and checksum alone are not barcode evidence.
+    if (keywords.includes('barcode') && !matchedKeywords.some(k =>
+        /^(?:barcode(?:-|$)|qr-code$|code-39$|idautomation$)/.test(k))) return null;
+    return matchedKeywords.length >= 2 ? { ...a, matchedKeywords } : null;
+  };
   const scored = bcqualityArticles(root, bcqualityLayers(opts.env || process.env))
-    .map((a) => ({ a, s: a.keywords.reduce((n, k) => n + (words(k).length && words(k).every((w) => haystack.includes(w)) ? 1 : 0), 0) }))
-    .filter((x) => x.s >= 2).sort((x, y) => y.s - x.s).slice(0, max);
-  return { root: root.split(path.sep).join('/'), rawRoot: root, problem: null, articles: scored.map((x) => x.a), scope: files.length ? `${files.length} file(s) named in the brief` : 'whole project' };
+    .map(cues).filter(Boolean).sort((a,b) => b.matchedKeywords.length - a.matchedKeywords.length).slice(0,max);
+  return { root: root.split(path.sep).join('/'), rawRoot: root, problem: null, articles: scored, scope: files.length ? `${files.length} file(s) named in the brief` : 'whole project' };
 }
 
 /** Whether a plugin id prefix is installed for this user (installed_plugins.json). */

@@ -1,8 +1,8 @@
-# Codex CLI · ALDC 6.2.0 Public Preview
+# Codex CLI · ALDC 6.2.1
 
 **English** · [Español](codex-6-es.md)
 
-Use the shared `aldc@aldc-marketplace` plugin from the [preview ZIP](preview-6-2.md). The older `aldc-codex` 5.x package has its own lifecycle.
+Use the shared `aldc@aldc-marketplace` plugin from the [plugin ZIP](preview-6-2.md). The older `aldc-codex` 5.x package has its own lifecycle.
 
 ## Isolated Windows setup
 
@@ -11,7 +11,7 @@ Open a new PowerShell window in the extracted folder containing `.claude-plugin/
 ```powershell
 $repo = (Get-Location).Path
 $aldc = Join-Path $repo 'claude-plugin'
-$env:CODEX_HOME = Join-Path ([IO.Path]::GetTempPath()) ('aldc-preview-' + [guid]::NewGuid())
+$env:CODEX_HOME = Join-Path ([IO.Path]::GetTempPath()) ('aldc-check-' + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $env:CODEX_HOME | Out-Null
 @('[windows]', 'sandbox = "unelevated"') | Set-Content -LiteralPath (Join-Path $env:CODEX_HOME 'config.toml') -Encoding ascii
 codex plugin marketplace add "$repo"
@@ -66,7 +66,7 @@ Check changed and untracked code, subscribers, permissions and `build.status`. A
 
 Point `ALDC_VERIFY_ROOT` at the trusted folder containing `scripts/al-verify.js`. Prepare the compiler and symbols. Use `BCQUALITY_HOME` to select the correct installation when several exist. Configure `testing.runner` in `aldc.yaml` or `ALDC_TEST_RUNNER` for Business Central tests. Inspect these commands before running them from the project root.
 
-The following steps can call a model. Knowledge reads questions from `research.md`. Domain review records the provider, scope and articles. Certified review is disabled for Codex in this preview.
+The following steps can call a model. Knowledge reads questions from `research.md`. Domain review records the provider, scope and articles. Certified review is disabled for Codex in 6.2.1.
 
 ```powershell
 node $factory $req --project "$app" --host codex --step knowledge

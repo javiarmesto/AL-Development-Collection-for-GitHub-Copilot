@@ -126,7 +126,12 @@ test('recheck rejects changed code, unstaged files, altered validation and stale
   assert.equal(JSON.parse(cli('check')).ok,true);
   const proof=JSON.parse(fs.readFileSync(path.join(dir,'demo-coherence.json')));
   assert.deepEqual(gate.verify(root,dir,'demo',proof),[]);
-  assert.equal(JSON.parse(cli('verify')).ok,true);
+  const verified = require('node:child_process').spawnSync(process.execPath,
+    ['--trace-warnings', require.resolve('../tools/factory/coherence'), 'verify', 'demo', '--project', root],
+    {encoding:'utf8', windowsHide:true});
+  assert.equal(verified.status,0,verified.stderr);
+  assert.equal(JSON.parse(verified.stdout).ok,true);
+  assert.doesNotMatch(verified.stderr,/circular dependency|delivery is not a function/i);
   const ticket=path.join(dir,'tickets/T-01.md');
   const previous=fs.readFileSync(ticket,'utf8');
   write('tickets/T-01.md',previous+'\n## Tests\n\n| Test | Criterion |\n|---|---|\n| NewTest | AC-01 |\n');

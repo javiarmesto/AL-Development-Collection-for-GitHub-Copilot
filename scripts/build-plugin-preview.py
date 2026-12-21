@@ -9,8 +9,8 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "6.2.0"
-NAME = f"aldc-{VERSION}-public-preview"
+VERSION = "6.2.1"
+NAME = f"aldc-{VERSION}"
 PACKAGES = {"aldc": "claude-plugin", "aldc-extras": "claude-plugin-extras"}
 
 
@@ -111,7 +111,7 @@ def build(output):
                 "docs/assets/images/aldc-two-hosts.svg", "docs/assets/images/aldc-factory-flow.svg"]:
         add(rel)
     files["README.md"] = (
-        f"# ALDC {VERSION} Public Preview\n\n"
+        f"# ALDC {VERSION}\n\n"
         "[English](docs/preview-6-2.md) · [Español](docs/preview-6-2-es.md)\n\n"
         "Claude Code · GitHub Copilot CLI · Codex CLI\n\n"
         "Extract the full archive, including hidden directories. Keep this folder in place. "

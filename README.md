@@ -2,11 +2,13 @@
 
 **Build AL extensions for Microsoft Dynamics 365 Business Central with Claude Code, GitHub Copilot CLI or Codex CLI.**
 
-[**Download 6.2.0 Public Preview (ZIP)**](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.0-preview.1/aldc-6.2.0-public-preview.zip) · [SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.0-preview.1/aldc-6.2.0-public-preview.zip.sha256) · [Release notes](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.2.0-preview.1) · [Interactive demo](#factory-demo) · [Quick start](#quick-start) · [English](https://javiarmesto.github.io/ALDC-AL-Development-Collection/) / [Español](https://javiarmesto.github.io/ALDC-AL-Development-Collection/index-es/)
+[**ALDC 6.2.1**](docs/preview-6-2.md) · [Releases and checksums](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases) · [Changelog](CHANGELOG.md) · [Interactive demo](#factory-demo) · [Quick start](#quick-start) · [English](https://javiarmesto.github.io/ALDC-AL-Development-Collection/) / [Español](https://javiarmesto.github.io/ALDC-AL-Development-Collection/index-es/)
 
 [![One AL factory, three clients. Check the spec, approve scope, build in parallel and review the code.](docs/assets/images/aldc-editions.svg)](docs/preview-6-2.md)
 
-**New in 6.2.0** · All three clients check table permissions, build inputs and linked AL test results before closing a delivery. [Build and test evidence](claude-plugin/docs/verification-evidence.md) · [Guía en español](docs/preview-6-2-es.md).
+**New in 6.2.1** · Preflight accepts multiple valid proofs for one obligation. Article selection keeps short qualifiers such as “QR” and “39”. Doctor recognizes the shared plugin layout in all three clients. [What changed](CHANGELOG.md)
+
+All three clients check table permissions, build inputs and linked AL test results before closing a delivery. [Build and test evidence](claude-plugin/docs/verification-evidence.md) · [Guía en español](docs/preview-6-2-es.md).
 
 ## Before you write the spec
 
@@ -36,10 +38,10 @@ In this six-stage simulation, catch the missing rule, approve the revised spec a
 
 | Where you work | What to install | Start here |
 | --- | --- | --- |
-| Claude Code, GitHub Copilot CLI or Codex CLI | **[aldc 6.2.0 Public Preview](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.2.0-preview.1)** | [Install the shared factory](#quick-start) |
+| Claude Code, GitHub Copilot CLI or Codex CLI | **[aldc 6.2.1](docs/preview-6-2.md)** | [Install the shared factory](#quick-start) |
 | VS Code with Copilot Chat | **[Stable toolkit 5.3.0](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/v5.3.0)** with the [VS Code extension 5.4.x](https://marketplace.visualstudio.com/items?itemName=JavierArmestoGonzalez.al-development-collection) | [Keep the toolkit](#collection-530-maintenance-only) or [move to Copilot CLI](docs/migrate-from-5.3.md) |
 
-GitHub marks the stable toolkit as **Latest**. For the three-client factory, select `aldc@aldc-marketplace` from the preview ZIP. The older `aldc-cli` and `aldc-codex` packages have separate release cycles.
+Choose the `aldc` plugin for the three CLI clients. The VS Code extension and toolkit have separate versions. The older `aldc-cli` and `aldc-codex` packages have separate release cycles.
 
 <a id="start-here"></a>
 
@@ -49,9 +51,9 @@ GitHub marks the stable toolkit as **Latest**. For the three-client factory, sel
 
 Use Git, Node.js 20+, your chosen CLI and a test copy of an AL project. To build and test, prepare the compiler, symbols and a Business Central sandbox.
 
-1. [Download the ZIP](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.0-preview.1/aldc-6.2.0-public-preview.zip) and its [checksum](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.0-preview.1/aldc-6.2.0-public-preview.zip.sha256). [Verify the checksum](docs/preview-6-2.md#verify-the-download) and extract the complete archive, including hidden directories. Keep the folder in place.
+1. Select the ALDC plugin version in [GitHub Releases](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases). For 6.2.1, use `aldc-6.2.1.zip` and `aldc-6.2.1.zip.sha256`. [Verify the checksum](docs/preview-6-2.md#verify-the-download) and extract the complete archive, including hidden directories. Keep the folder in place.
 2. Open PowerShell in the extracted folder containing `.claude-plugin` and `claude-plugin`. If `aldc-marketplace` already exists, check its source or use a clean profile.
-3. Run **one** of the following blocks. Confirm `aldc` **6.2.0** in the plugin list and start a new session.
+3. Run **one** of the following blocks. Confirm `aldc` **6.2.1** in the plugin list and start a new session.
 
 #### Claude Code
 
@@ -114,7 +116,7 @@ node .\claude-plugin\tools\factory\factory.js demo --step probe --host $client -
 | Build in parallel | Agents implement tickets in separate worktrees. A compiler failure recorded by ALDC Verify blocks integration until a successful build clears it. |
 | [Review the code](docs/control-coherencia.md) | Compare the approved spec, the original request and the delivery. Inspect `blocked.md` if a check fails. You decide whether to merge. ALDC does not deploy to Business Central automatically. |
 
-**Preview limits.** In the [CRONUS-042 evaluation](docs/cronus-042-regenerado.md) on the 6.0.16 development build, all three clients compiled the extension and all three stopped before acceptance. Runtime testing in Business Central and certified review remain open. The 6.1.0 installation checks are separate.
+**Evidence limits.** In the [CRONUS-042 evaluation](docs/cronus-042-regenerado.md) on the 6.0.16 development build, all three clients compiled the extension and all three stopped before acceptance. Runtime testing in Business Central and certified review remain open. The 6.1.0 installation checks are separate.
 
 [Share a project across clients](docs/two-hosts.md) · [BCQuality](docs/bcquality.md) · [Doctor](docs/doctor.md) · [LinkedIn announcement](https://www.linkedin.com/feed/update/urn:li:activity:7539354403330457600/)
 

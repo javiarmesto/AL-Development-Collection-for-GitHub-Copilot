@@ -127,7 +127,7 @@ nav:
   - Home: index.md
   - Factory demo: factory-demo.md
   - Proposal assessment: proposal-assessment.md
-  - ALDC 6.2.0 Public Preview: preview-6-2.md
+  - ALDC 6.2.1: preview-6-2.md
   - Codex CLI: codex-6.md
   - Factory checks:
     - Before approval: control-previo-especificacion.md

@@ -172,6 +172,21 @@ test('parenthesis-free operations and conditional Rec remain visible',t=>{
   assert.match(evidence.permissionProblems(cwd).join(),/ALDC-PERM-007/);
 });
 
+test('verification rows distinguish Test app compilation and explicit not-run from AL execution',()=>{
+  const rows=[
+    '| Compilation (App, Test) | Runner recorded verification pass before changes and after integration | factory-run.json |',
+    '| AL tests executed | not-run: no test command; 0 linked AL cases. | traceability.md |',
+    '| AL tests executed | not-run: no test runner configured; 0 linked AL cases | Tests: not-run |'
+  ];
+  assert.deepEqual(evidence.testClaims(rows.join('\n')),[]);
+  for (const claim of ['| Compilation (App, Test) | 317 AL tests passed |',
+      '| AL tests executed | not-run: no test command; 317 AL tests passed |',
+      '| AL tests executed | 2 passed | not-run |','| AL tests executed | not-run: 317 passed |',
+      '| AL tests executed | not-run: no test command | 2 AL tests executed |',
+      'AL tests executed','AL tests passed after compilation (App, Test)'])
+    assert.ok(evidence.testClaims(claim).length,claim);
+});
+
 test('AL success in a report cannot be masked by a different column or clause',t=>{
   const {cwd}=project(t,temporary);
   for (const text of ['Pruebas AL: 317/317 OK','AL tests: 10/10 OK','317 AL tests passed | simulations not-run',

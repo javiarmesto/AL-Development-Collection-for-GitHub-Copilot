@@ -95,6 +95,16 @@ function testClaims(text) {
     // Bind a Markdown row's label to its result cell only. A neighbouring
     // external tool or a note in another column cannot cancel a positive claim.
     const cells = line.replace(/^\s*\|/,'').split('|').map(x=>x.trim());
+    // The plan template names the Test project in its compilation label.
+    // Inspect the result and all other cells independently for actual claims.
+    const label = cells[0].replace(/[*_\x60]/g,'').trim();
+    if (cells.length>1 && /^(?:compilation|compilación|build)\s*\(\s*App\s*,\s*Test\s*\)$/i.test(label))
+      cells[0]='';
+    // "AL tests executed" is also a label. A not-run explanation can itself
+    // mention the test command. Keep contradictory positive results blocking.
+    if (cells.length>1 && /^(?:AL tests executed|pruebas AL ejecutadas)$/i.test(label) &&
+        /^(?:not[- ]?run|not executed|sin ejecutar)\b/i.test(cells[1].replace(/[*_\x60]/g,'').trim()) &&
+        !positive.test(cells[1]) && !/\b[1-9]\d*\s*\/\s*[1-9]\d*\b/.test(cells[1])) cells[0]='';
     if (cells.length>1 && subject.test(cells[0]) && !positive.test(cells[0]) &&
         !negative.test(cells[0]) && !subject.test(cells[1]) && !external.test(cells[1]))
       cells.splice(0,2,cells[0]+' '+cells[1]);

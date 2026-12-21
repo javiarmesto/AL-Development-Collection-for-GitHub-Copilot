@@ -144,12 +144,16 @@ test('an unreadable receipt is reported, not thrown', t => {
     assert.equal(idx.status(ws).status, 'not-attempted');
 });
 
-test('a build this machine could never attempt does not fail the caller', t => {
-    withoutEnvHome(t);
-    const { ws, home } = fixture(t);
+function addIndexGenerator(home) {
     // The generator has to exist, or the run stops earlier for a different reason.
     fs.mkdirSync(path.join(home, 'tools'), { recursive: true });
     fs.writeFileSync(path.join(home, 'tools', 'Build-KnowledgeIndex.ps1'), '# fixture');
+}
+
+test('a build this machine could never attempt does not fail the caller', t => {
+    withoutEnvHome(t);
+    const { ws, home } = fixture(t);
+    addIndexGenerator(home);
     const result = idx.build(ws);
     if (result.attemptable !== false) return t.skip('PowerShell 7 is available here');
     assert.equal(result.status, 'not-attempted');
@@ -176,6 +180,7 @@ test('the exit rule separates nothing-to-do from something-to-fix', t => {
 test('status and build agree about what this machine can do', t => {
     withoutEnvHome(t);
     const { ws, home } = fixture(t);
+    addIndexGenerator(home);
     const observed = idx.status(ws);
     const attempted = idx.build(ws);
     if (attempted.attemptable !== false) return t.skip('PowerShell 7 is available here');

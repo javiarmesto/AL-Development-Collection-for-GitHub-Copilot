@@ -28,6 +28,8 @@ El plugin `aldc` ofrece una factoría multirrol para desarrollar extensiones AL 
 
 **Riesgo conocido de dependencias (21 de diciembre de 2026).** El plugin mantiene `al-mcp-server@2.5.0` para los símbolos AL. Al resolver sus dependencias, npm señaló cuatro paquetes con severidad moderada (`al-mcp-server`, `glob`, `minimatch` y `stream-json`). npm no ofrecía una corrección automática. Revisa el [paquete del proveedor](https://www.npmjs.com/package/al-mcp-server/v/2.5.0) antes de habilitar el servidor. Usa datos de confianza en un perfil aislado.
 
+**Consulta de símbolos sin conexión.** El servidor arranca mediante `npx`. Con la caché vacía y npm en modo sin conexión, la prueba aislada devolvió `ENOTCACHED`. Revisa el aviso de dependencias antes de habilitarlo. Para trabajar sin conexión, prepara el paquete aprobado y sus dependencias en la caché de npm que use el cliente. Con el paquete en caché, una prueba local independiente encontró la tabla 18 (Customer) en los símbolos BC28 del proyecto. El compilador AL puede usar `.alpackages` aunque el servidor MCP no esté conectado.
+
 ## Prueba local desde el ZIP
 
 En [GitHub Releases](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases), busca `aldc-6.2.1.zip` y `aldc-6.2.1.zip.sha256` dentro de la misma versión.

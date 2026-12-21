@@ -18,6 +18,8 @@ Use `aldc.build.json` for project and variant results. To credit AL execution, t
 
 **Known dependency risk (21 December 2026).** The plugin still declares `al-mcp-server@2.5.0` for AL symbols. A fresh npm audit reported four packages at moderate severity in its dependency tree (`al-mcp-server`, `glob`, `minimatch`, `stream-json`). npm offered no automatic fix. Review the [upstream package](https://www.npmjs.com/package/al-mcp-server/v/2.5.0) before enabling the server. Use trusted inputs in an isolated profile.
 
+**Offline symbol lookup.** The symbol server starts through `npx`. An empty npm cache with offline mode enabled returned `ENOTCACHED` in the isolated test. Review the dependency notice before enabling it. For offline use, make the approved package and dependencies available in the npm cache used by the client. With the package cached, a separate local check found table 18 (Customer) in the project's BC28 symbol packages. The AL compiler can use `.alpackages` independently of the MCP connection.
+
 ## Verify the download
 
 Use Git, Node.js 20 or later, your chosen CLI and a test copy of an AL project. These steps were tested on Windows. Open PowerShell in the folder containing the two downloaded files.

@@ -172,6 +172,17 @@ test('parenthesis-free operations and conditional Rec remain visible',t=>{
   assert.match(evidence.permissionProblems(cwd).join(),/ALDC-PERM-007/);
 });
 
+test('negated execution in prose does not mask a separate AL claim',()=>{
+  for (const phrase of ['No tests were executed.', 'with no executed test.',
+    'No AL tests have been executed', 'No test was executed', 'No AL tests executed']) {
+    assert.deepEqual(evidence.testClaims(phrase),[],phrase);
+    for (const extra of ['317 AL tests passed','AL tests executed','AL tests: 2/2 OK'])
+      assert.ok(evidence.testClaims(phrase+'; '+extra).length,extra);
+  }
+  assert.ok(evidence.testClaims('No tests were executed (317 AL tests passed)').length);
+  assert.ok(evidence.testClaims('No tests were executed (2 AL tests executed)').length);
+});
+
 test('verification rows distinguish Test app compilation and explicit not-run from AL execution',()=>{
   const rows=[
     '| Compilation (App, Test) | Runner recorded verification pass before changes and after integration | factory-run.json |',

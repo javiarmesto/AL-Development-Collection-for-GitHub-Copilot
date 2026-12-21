@@ -113,9 +113,13 @@ function testClaims(text) {
       const success = positive.test(s) || /\b[1-9]\d*\s*\/\s*[1-9]\d*\b/.test(s);
       if (success && !/\b(?:not|no)\s+(?:passed|successful|ok|superadas?|aprobadas?)\b/i.test(s)) {
         claims.push(s.trim());
-      } else if (!negative.test(s) && /\b(?:executed|ejecutadas?|ejecutaron)\b/i.test(s) &&
-          !/\b0\s+(?:AL\s+)?(?:tests?|pruebas?)\b|\b(?:executed|ejecutadas?)\s*[:=]?\s*0\b/i.test(s)) {
-        claims.push(s.trim());
+      } else if (!negative.test(s)) {
+        // Drop just the negated phrase. A second execution claim in the
+        // same clause still needs evidence, as does any positive count above.
+        const rest = s.replace(/\bno\s+(?:(?:AL\s+)?tests?\s+(?:(?:was|were|(?:has|have)\s+been)\s+)?executed|executed\s+(?:AL\s+)?tests?)\b/gi,'');
+        if (/\b(?:executed|ejecutadas?|ejecutaron)\b/i.test(rest) &&
+            !/\b0\s+(?:AL\s+)?(?:tests?|pruebas?)\b|\b(?:executed|ejecutadas?)\s*[:=]?\s*0\b/i.test(rest))
+          claims.push(s.trim());
       }
     }
   }

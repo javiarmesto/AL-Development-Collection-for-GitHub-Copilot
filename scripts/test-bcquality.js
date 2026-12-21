@@ -166,6 +166,31 @@ try {
         {id:'agent:multi-turn',domain:'Agents',severity:'minor',confidence:'medium'}]},
     ]}));
   assert.match(run('python3',[path.join(root,'tools/bcquality/validate_evidence.py'),'--bcquality-root',path.join(temp,'corpus')]),/citation resolution CHECKED/);
+  // The runner writes one summary around individual BCQuality skill reports.
+  // An inapplicable domain has no nested report, but still records the skill.
+  const aggregate=path.join(reportDir,'test-bcquality-review.json');
+  const summary={
+    requirement:'test',commit:'a'.repeat(40),
+    provider:{name:'bcquality',execution:'runner-domain-scoped',executed:true},
+    selectedArticles:['missing.md'],findings:[],rejected:[],
+    'skills-run':['al-style-review','al-testing-review'],
+    domains:[{domain:'style',skill:'al-style-review',outcome:'completed',findings:0},
+      {domain:'testing',skill:'al-testing-review',outcome:'not-applicable',findings:0}],
+    'sub-results':[{skill:{id:'al-style-review',version:1},outcome:'completed',findings:[]}]
+  };
+  const evidenceArgs=[path.join(root,'tools/bcquality/validate_evidence.py'),'--bcquality-root',path.join(temp,'corpus')];
+  fs.writeFileSync(aggregate,JSON.stringify(summary));
+  assert.match(run('python3',evidenceArgs),/1 selected article/);
+  for(const change of [
+    {'sub-results':[]},{'skills-run':[]},{provider:{...summary.provider,executed:false}},
+    {domains:[]},{selectedArticles:['never-selected.md']},{selectedArticles:['../aldc.yaml']},
+    {'sub-results':[{skill:{id:'al-style-review',version:1},outcome:'completed',findings:[{id:'bogus'}]}]},
+    {findings:[{id:'agent:x',severity:'blocker'}]}, {outcome:'BANANA',skill:1},
+  ]){
+    fs.writeFileSync(aggregate,JSON.stringify({...summary,...change}));
+    assert.match(run('python3',evidenceArgs,false),/validation FAILED/);
+  }
+  fs.unlinkSync(aggregate);
   // --- `ref` has to actually track its branch ------------------------------
   // The promise of `ref` is that the clone follows it. Fetching alone never delivered
   // that: `checkout main` while already on main is a no-op, so a clone created once sat

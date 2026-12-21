@@ -133,22 +133,66 @@ def check_criteria(where: str, scope: str, section: dict, report: dict, errors: 
                           f"retained finding (match is on references[0].path).")
 
 
+def is_domain_summary(report: dict) -> bool:
+    provider = report.get("provider")
+    return isinstance(provider, dict) and provider.get("execution") == "runner-domain-scoped"
+
+
+def check_domain_summary(where: str, report: dict, errors: list[str]) -> None:
+    """The factory summary is not a skill. Individual reports are checked recursively."""
+    provider = report["provider"]
+    if (provider.get("name") != "bcquality" or not nonempty_str(report.get("requirement"))
+            or not nonempty_str(report.get("commit")) or "skill" in report or "outcome" in report):
+        errors.append(f"{where}invalid BCQuality domain summary header.")
+    selection = report.get("selectedArticles")
+    if not isinstance(selection, list) or not selection or not all(map(nonempty_str, selection)):
+        errors.append(f"{where}expected selected article paths.")
+    domains = report.get("domains")
+    subs = report.get("sub-results")
+    if not isinstance(domains, list) or not domains or not isinstance(subs, list):
+        errors.append(f"{where}expected domains and sub-results.")
+        return
+    ran, expected = [], []
+    for row in domains:
+        if not isinstance(row, dict) or not nonempty_str(row.get("domain")):
+            errors.append(f"{where}invalid domain row.")
+            continue
+        outcome, skill = row.get("outcome"), row.get("skill")
+        if outcome in ("completed", "partial", "not-applicable", "no-knowledge"):
+            if skill != "al-" + row["domain"] + "-review":
+                errors.append(f"{where}unexpected skill for {row['domain']}.")
+            ran.append(skill)
+            if outcome in ("completed", "partial"):
+                expected.append((skill, outcome))
+        elif outcome not in ("failed", "unreadable", "unverified", "other-root", "no-match"):
+            errors.append(f"{where}unknown domain outcome.")
+    if report.get("skills-run") != ran or provider.get("executed") is not bool(ran):
+        errors.append(f"{where}inconsistent executed skills.")
+    actual = [(sub["skill"].get("id"), sub.get("outcome")) for sub in subs
+              if isinstance(sub, dict) and isinstance(sub.get("skill"), dict)]
+    if actual != expected:
+        errors.append(f"{where}domain results differ from the nested skill reports.")
+
+
 def check_shape(rel: str, report: dict, errors: list[str], depth: int = 0) -> None:
     where = f"{rel}: " if depth == 0 else f"{rel}: sub-result: "
 
-    skill = report.get("skill")
-    if not isinstance(skill, dict):
-        errors.append(f"{where}'skill' must be an object with id and version.")
+    if depth == 0 and rel.endswith("-bcquality-review.json") and is_domain_summary(report):
+        check_domain_summary(where, report, errors)
     else:
-        if not nonempty_str(skill.get("id")):
-            errors.append(f"{where}'skill.id' must be a non-empty string.")
-        version = skill.get("version")
-        if not isinstance(version, int) or isinstance(version, bool):
-            errors.append(f"{where}'skill.version' must be an integer.")
+        skill = report.get("skill")
+        if not isinstance(skill, dict):
+            errors.append(f"{where}'skill' must be an object with id and version.")
+        else:
+            if not nonempty_str(skill.get("id")):
+                errors.append(f"{where}'skill.id' must be a non-empty string.")
+            version = skill.get("version")
+            if not isinstance(version, int) or isinstance(version, bool):
+                errors.append(f"{where}'skill.version' must be an integer.")
 
-    outcome = report.get("outcome")
-    if outcome not in OUTCOMES:
-        errors.append(f"{where}'outcome' must be one of {', '.join(OUTCOMES)} (got {outcome!r}).")
+        outcome = report.get("outcome")
+        if outcome not in OUTCOMES:
+            errors.append(f"{where}'outcome' must be one of {', '.join(OUTCOMES)} (got {outcome!r}).")
 
     findings = report.get("findings")
     if not isinstance(findings, list):
@@ -336,7 +380,11 @@ def main() -> int:
             errors.append(f"{rel}: invalid report/citation shape ({exc}).")
             continue
         total_cites += len(cites)
-        for c in cites:
+        # Selection is additional input to resolve, never evidence of a citation or a read.
+        selected = report.get("selectedArticles") if is_domain_summary(report) else []
+        if not isinstance(selected, list) or not all(map(nonempty_str, selected)):
+            selected = []  # check_domain_summary already recorded the error.
+        for c in cites + selected:
             if not populated:
                 continue
             # A citation must resolve to a file INSIDE the BCQuality clone. Reject
@@ -349,7 +397,8 @@ def main() -> int:
                 errors.append(f"{rel}: citation escapes the BCQuality clone (absolute path or '..' traversal): {c}")
             elif not os.path.isfile(target):
                 errors.append(f"{rel}: citation does not resolve in BCQuality clone: {c}")
-        notes.append(f"{rel}: outcome={report.get('outcome', '?')}, {len(cites)} citation(s).")
+        label = f"domain summary, {len(selected)} selected article(s)" if is_domain_summary(report) else f"outcome={report.get('outcome', '?')}"
+        notes.append(f"{rel}: {label}, {len(cites)} citation(s).")
 
     # --- Report --------------------------------------------------------------
     for n in notes:

@@ -169,3 +169,63 @@ test('P2 still verifies a 6.2.0 receipt and detects a mismatched prompt version'
   fs.writeFileSync(file,JSON.stringify(r));
   assert.equal(PF.verify(base,file).ok,true);
 });
+
+for(const mode of ['unavailable','missing module','fixed','mixed','no fresh reads','no initial reads'])
+test('BCQ preflight: '+mode,async t=>{
+  const x=fixture(t);
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'aldc-python-'));
+  const original=process.env.ALDC_PYTHON;
+  t.after(()=>{
+    if(original===undefined) delete process.env.ALDC_PYTHON; else process.env.ALDC_PYTHON=original;
+    fs.rmSync(root,{recursive:true,force:true,maxRetries:4});
+  });
+  const put=(name,data)=>{
+    const dest=path.join(root,name);
+    fs.mkdirSync(path.dirname(dest),{recursive:true});
+    fs.writeFileSync(dest,data);
+  };
+  const article='microsoft/knowledge/security/test.md',body='Rules for orders.';
+  put(article,body);
+  put('skills/al-knowledge/SKILL.md','knowledge');
+  put('skills/al-code-review/SKILL.md','review');
+  put('schemas/knowledge-response.schema.json','{}');
+  process.env.ALDC_PYTHON=mode==='unavailable'?path.join(root,'unavailable'):process.execPath;
+  put('tools/validate_knowledge_response.py',mode==='missing module'?
+    "throw Error('No module named jsonschema')":`
+    if(process.argv[2]==='--help') process.exit(0);
+    const valid=JSON.parse(require('fs').readFileSync(process.argv[2])).answer==='Rechecked';
+    const errors=valid?[]:['Schema: missing applicability'];
+    if('${mode}'==='mixed') errors.push('Invalid evidence');
+    console.log(JSON.stringify({valid,errors}));
+    process.exitCode=valid?0:1;`);
+  const bcquality=F.bcqProvider(x.project,{BCQUALITY_HOME:root});
+  const calls=[], host=fake.create({calls,script:()=>({text:JSON.stringify(x.review)})});
+  const probe=await F.bcqStep({...x.opts,bcquality,step:'probe'});
+  const offline=['unavailable','missing module'].includes(mode);
+  assert.equal(probe.review,true);
+  assert.equal(probe.knowledge,!offline);
+  const baseRun=host.run;
+  let count=0;
+  host.run=async call=>{
+    const result=await baseRun(call);
+    if(call.role!=='knowledge') return result;
+    const question=call.prompt.split('\n')[0].slice('question: '.length);
+    const response={question,outcome:'completed',answer:++count===1?'First':'Rechecked',references:[{path:article}]};
+    const fence=String.fromCharCode(96).repeat(3);
+    result.text=fence+'json\n'+JSON.stringify({response,invocation:{pluginRoot:root}})+'\n'+fence;
+    result.reads=(count===2&&mode==='no fresh reads'||mode==='no initial reads')?[]:
+      [{path:article,complete:true,sha256:require('../tools/factory/evidence').sha(body),bytes:body.length}];
+    return result;
+  };
+  const r=await F.runFactory({...x.opts,host,bcquality});
+  assert.equal(calls.at(-1).role,'preflight');
+  assert.equal(count,offline?0:['mixed','no initial reads'].includes(mode)?1:2);
+  assert.equal(JSON.parse(fs.readFileSync(x.file)).guidance.length,mode==='fixed'?1:0);
+  const note=r.steps.find(s=>s.kind==='preflight-knowledge');
+  if(offline) assert.match(note.reason,/ALDC_PYTHON|jsonschema/);
+  if(count===2){
+    const attempt=p=>JSON.parse(fs.readFileSync(path.join(x.dir,note.folder,'knowledge',p,'K-01.json')));
+    assert.equal(attempt('first').kept,false);
+    assert.notEqual(attempt('first').validation.runId,attempt('').validation.runId);
+  }
+});

@@ -1,6 +1,6 @@
-# ALDC 6.2.1
+# ALDC 6.2.2
 
-**6.2.1** · Preflight checks each proof, including repeated obligations. The article selector keeps short keyword qualifiers. Doctor recognizes the shared plugin in all three clients. Delivery verification loads without a circular import.
+**6.2.2** · The factory records `not-applicable` after confirming zero BCQuality matches with no additional review reads or provider execution. Every selected article still needs a disposition even if its domain has no reviewer. Claude Code respects project overrides when checking `aldc-verify`.
 
 The factory checks permissions and evidence before closing a delivery in all three clients. Only a table declared temporary is exempt from the tabledata check. Temporary record variables leave the underlying table in scope.
 
@@ -10,18 +10,18 @@ Use `aldc.build.json` for project and variant results. To credit AL execution, t
 
 **One AL factory, three clients.** Use Claude Code, GitHub Copilot CLI or Codex CLI to build extensions for Microsoft Dynamics 365 Business Central.
 
-[Download ZIP](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.1/aldc-6.2.1.zip) · [SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.1/aldc-6.2.1.zip.sha256) · [Stable release 6.2.1](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.2.1) · [Evaluation](cronus-042-regenerado.md)
+[Download ZIP](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.2/aldc-6.2.2.zip) · [SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.2/aldc-6.2.2.zip.sha256) · [Stable release 6.2.2](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.2.2) · [Evaluation](cronus-042-regenerado.md)
 
 ![Check the spec, approve scope, build in parallel and review the code.](assets/images/aldc-editions.svg)
 
 [**▶ Try the demo**](https://javiarmesto.github.io/ALDC-AL-Development-Collection/factory-demo/) · Follow a request through six stages, from the first draft to delivery review, with simulated data.
 
-**Known dependency risk (21 December 2026).** The plugin still declares `al-mcp-server@2.5.0` for AL symbols. A fresh npm audit reported four packages at moderate severity in its dependency tree (`al-mcp-server`, `glob`, `minimatch`, `stream-json`). npm offered no automatic fix. Review the [upstream package](https://www.npmjs.com/package/al-mcp-server/v/2.5.0) before enabling the server. Use trusted inputs in an isolated profile.
+**Known dependency risk (22 December 2026).** The plugin still declares `al-mcp-server@2.5.0` for AL symbols. A fresh npm audit reported four packages at moderate severity in its dependency tree (`al-mcp-server`, `glob`, `minimatch`, `stream-json`). npm offered no automatic fix. Review the [upstream package](https://www.npmjs.com/package/al-mcp-server/v/2.5.0) before enabling the server. Use trusted inputs in an isolated profile.
 
 | Resolved package | Severity | Reported by npm |
 |---|---|---|
 | `al-mcp-server@2.5.0` | Moderate | Via `glob` and `stream-json` |
-| `glob@11.1.0` | Moderate | [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g), via `minimatch` |
+| `glob@11.1.0` | Moderate | [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), via `minimatch` |
 | `minimatch@10.2.6` | Moderate | [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249), [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) |
 | `stream-json@1.9.1` | Moderate | [GHSA-528h-pc64-c93x](https://github.com/advisories/GHSA-528h-pc64-c93x), [GHSA-hqr4-qq8f-hg3x](https://github.com/advisories/GHSA-hqr4-qq8f-hg3x), [GHSA-mjw6-4jj6-33hc](https://github.com/advisories/GHSA-mjw6-4jj6-33hc) |
 
@@ -32,7 +32,7 @@ Use `aldc.build.json` for project and variant results. To credit AL execution, t
 Use Git, Node.js 20 or later, your chosen CLI and a test copy of an AL project. These steps were tested on Windows. Open PowerShell in the folder containing the two downloaded files.
 
 ```powershell
-$zip = 'aldc-6.2.1.zip'
+$zip = 'aldc-6.2.2.zip'
 $expected = ((Get-Content "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Checksum mismatch' }
 ```
@@ -45,7 +45,7 @@ $aldc = Join-Path $repo 'claude-plugin'
 (Get-Content "$aldc/.claude-plugin/plugin.json" -Raw | ConvertFrom-Json).version
 ```
 
-Expect `6.2.1`. Check the source of any existing `aldc-marketplace` before replacing it. For an isolated trial, start with a clean profile. Choose one client below.
+Expect `6.2.2`. Check the source of any existing `aldc-marketplace` before replacing it. For an isolated trial, start with a clean profile. Choose one client below.
 
 ## Claude Code
 
@@ -97,7 +97,7 @@ codex plugin add bcquality@bcquality
 
 ## Check the installation
 
-Confirm `aldc` 6.2.1 and restart the client. Keep your PowerShell window open. Set `$client` to `claude`, `copilot` or `codex` and point `$app` to a test project outside the distribution folder.
+Confirm `aldc` 6.2.2 and restart the client. Keep your PowerShell window open. Set `$client` to `claude`, `copilot` or `codex` and point `$app` to a test project outside the distribution folder.
 
 ```powershell
 $client = 'codex'
@@ -107,7 +107,7 @@ node "$aldc/tools/factory/factory.js" demo --step probe --host $client --project
 
 The probe runs locally without calling a model. `available` means the client found BCQuality. `not-available` includes a reason. Discovery alone does not establish that a review ran.
 
-For proposals awaiting acceptance, the [read-only assessment guide](proposal-assessment.md) covers the 6.2.1 workflow and its client requirements.
+For proposals awaiting acceptance, the [read-only assessment guide](proposal-assessment.md) covers the 6.2.2 workflow and its client requirements.
 
 ## First requirement
 
@@ -121,9 +121,9 @@ For proposals awaiting acceptance, the [read-only assessment guide](proposal-ass
 
 The [5.4.x extension](https://marketplace.visualstudio.com/items?itemName=JavierArmestoGonzalez.al-development-collection) retains the stable 5.3.0 toolkit. Use ALDC Visor to follow plans. In **AL Collection: Open Project Manager**, select **Preview the move** and review the [migration and recovery steps](migrate-from-5.3.md) before adopting Copilot CLI.
 
-## Local factory evaluation with 6.2.1
+## Local factory evaluation with 6.2.2
 
-Three isolated Windows profiles used the same synthetic project and BC28 symbols. The request asked for two independent integer helpers, one for a positive value and one for an inclusive range. The first specification treated zero as positive. All three clients detected the conflict before creating tickets. Each reviewed both drafts in one attempt per draft. The 6.2.0 reference run with Codex took two attempts per draft.
+Three isolated Windows profiles tested the release code before the version bump with one synthetic project and BC28 symbols. The request asked for two independent integer helpers, one for a positive value and one for an inclusive range. All three clients detected that the first draft treated zero as positive and stopped before ticket creation. Claude also required the two-object limit to be explicit in an acceptance criterion before approval.
 
 | Client | Model | Integrated tickets | AL compilation | Passing simulations |
 |---|---|---:|---|---:|
@@ -133,9 +133,9 @@ Three isolated Windows profiles used the same synthetic project and BC28 symbols
 
 (1) Codex used the model selected in its native CLI profile. The factory log does not attest the served model ID for each call.
 
-- Copilot initially paraphrased the criteria. The coherence check stopped the run. We archived that cut and repeated it with an explicit instruction to copy the text verbatim. Claude and Codex also repeated the revised ticket step. The approved criteria remained unchanged.
-- Each client verified two BCQuality responses during preflight. With the 1.11.0 catalog, the selector excluded barcode guidance from the integer helpers and retained it for an explicit `Barcode Font Provider` use. Claude's review applied one of six selected articles and dismissed the other five. Codex and Copilot had no matching review domain. Neither run took credit for an article review.
-- Each set of 1,010 simulations evaluated expressions extracted from source. An independent check rejected four deliberate changes in disposable copies. The AL compiler built the package locally. **No tests ran inside Business Central.** The five existing compiler warnings and the temporary table diagnostic remained. The run did not deploy or perform certified review.
+- Each client verified two BCQuality responses during the accepted preflight. ALDC checks the Python interpreter selected by `ALDC_PYTHON` and the validator dependencies. If unavailable, it skips optional consultations and continues the independent review. Preflight retries a consultation once if all reported errors concern the response schema. ALDC retains the first attempt and requires fresh reads.
+- With BCQuality 1.11.0, Claude verified five articles, Copilot four and Codex five. A separate Codex review of the original incident files confirmed zero matches and no provider execution. The delivery check rejects a `not-applicable` claim that conflicts with articles, executed skills or review records.
+- Each set of 1,010 simulations evaluated expressions extracted from source. The AL compiler built the package locally. **No tests ran inside Business Central.** The five existing compiler warnings and the temporary table diagnostic remained. The run did not deploy or perform certified review.
 
 ## Scope and limits
 

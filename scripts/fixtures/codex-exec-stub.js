@@ -45,13 +45,18 @@ switch (role) {
   case 'preflight':
     text=JSON.stringify({claims:[{line:1,quote:'Build three features.',status:'covered',req:'REQ-01',ac:'AC-01',proof:'first',why:'The criterion covers the feature.'}],context:[]});
     break;
-  case 'spec-reviewer':
-    if (process.env.ALDC_TEST_EXTRA_OBJECT) {
-      text = json('Review-Report',{review:{verdict:'NEEDS_REVISION'},findings:[{severity:'major',message:'Extract a shared permission set'}]});
-      break;
-    }
-    text = json('Review-Report',{review:{verdict:'APPROVED',criteria:{met:['AC-01','AC-02','AC-03'],unmet:[]},security:{checks:['write-scope','permission-sets','secrets','event-bypass','table-validation'].map(check=>({check,status:'pass'}))},bcquality:{outcome:'not-applicable'}},findings:[]});
+  case 'spec-reviewer': {
+    // Both verdicts pass the structural review check. The correction tests
+    // must reach the integrator to exercise the approved-input/scope guards.
+    const review={
+      security:{checks:['write-scope','permission-sets','secrets','event-bypass','table-validation'].map(check=>({check,status:'pass'}))},
+      bcquality:{outcome:'not-applicable',provider:{executed:false,execution:'not-run'},articles:[],'skills-run':[]}
+    };
+    text = process.env.ALDC_TEST_EXTRA_OBJECT
+      ? json('Review-Report',{review:{...review,verdict:'NEEDS_REVISION'},findings:[{severity:'major',message:'Extract a shared permission set'}]})
+      : json('Review-Report',{review:{...review,verdict:'APPROVED',criteria:{met:['AC-01','AC-02','AC-03'],unmet:[]}},findings:[]});
     break;
+  }
   case 'validator':
     if (process.env.ALDC_TEST_INTERRUPT) process.exit(1);
     text=json('Validation-Report',{requirements:[{req:'REQ-01',verdict:'covered',parts:[1,2,3].map(n=>({

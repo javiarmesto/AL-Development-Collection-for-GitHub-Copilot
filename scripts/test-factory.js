@@ -1730,7 +1730,9 @@ test('6.0.16: one BCQuality root per run: the copy the steps load, never a silen
   let asked = null;
   const rt = runtimeStub({ bcqualitySelection: (p, f, max, opts) => { asked = opts; return { articles: [] }; } });
   F.bcqProvider(root, { BCQUALITY_HOME: pilot }, rt).select(['App/src/A.Page.al']);
-  assert.deepStrictEqual(asked, { root: pilot });
+  assert.deepStrictEqual(asked, {
+    root: pilot, files: ['App/src/A.Page.al'], strict: true, env: { BCQUALITY_HOME: pilot },
+  });
   // A review domain answered from another copy is not used.
   const other = project();
   fs.writeFileSync(path.join(other.root, 'App', 'src', 'One.Page.al'), 'page 50100 One\n{\n}\n');

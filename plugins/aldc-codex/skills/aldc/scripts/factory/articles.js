@@ -244,6 +244,49 @@ async function run({project,dir,req,bcq,selection,files,base,ask,note,parallel=3
   return {file,receipt,hash:sha(fs.readFileSync(file)),findings:findings(receipt.articles)};
 }
 
+// A legacy report may omit negative fields. A positive or malformed claim is
+// never evidence of an empty selection, even when the outcome says otherwise.
+function inactive(b, allowSelection = false) {
+  const p=b.provider;
+  return (p===undefined || (p && typeof p==='object' && !Array.isArray(p) &&
+    (p.executed===undefined || p.executed===false) && !p.report &&
+    (p.execution===undefined || ['none','not-run'].includes(p.execution) ||
+      (allowSelection && p.execution==='aldc-selection')))) &&
+    !b.selectionEvidence && ['articles','selectedArticles','skills-run'].every(key=>
+      b[key]===undefined || (Array.isArray(b[key]) && !b[key].length));
+}
+
+// The runner owns domain execution and the verified selection. Extra articles
+// read by the independent reviewer still require individual dispositions.
+function finalize(report,{provider,emptySelection,selectedArticles},result) {
+  const review=(report['Review-Report']||report).review;
+  if (!review) fail('missing independent review');
+  const b=review.bcquality ||= {};
+  if (b.outcome==='not-applicable' && (provider || result || selectedArticles?.length || !inactive(b)))
+    fail('not-applicable conflicts with BCQuality evidence');
+  if (selectedArticles?.length && !result) fail('missing article dispositions');
+  if (result) attach(report,result);
+  if (provider) {
+    b.outcome='completed';
+    b.provider={...b.provider,executed:true,execution:'runner-domain-scoped',report:provider.file};
+    b['skills-run']=provider.skills;
+  } else if (result || emptySelection) {
+    if (!inactive({...b,articles:[],selectedArticles:[],selectionEvidence:null},true))
+      fail('no provider execution supports the review');
+    if (b.articles?.length) {
+      b.outcome='selection-completed';
+      b.provider={...b.provider,executed:false,execution:'aldc-selection'};
+    } else {
+      if (!inactive(b,true) || !['selection-completed','not-applicable',undefined].includes(b.outcome))
+        fail('empty selection conflicts with the review');
+      b.outcome='not-applicable';
+      b.provider={...b.provider,executed:false,execution:'not-run',detail:'No BCQuality article matched the changed AL files.'};
+      b.articles=[];
+    }
+    b['skills-run']=[];
+  }
+}
+
 function attach(report,result) {
   const body=report['Review-Report']||report;
   const review=body.review;
@@ -299,4 +342,4 @@ if (require.main===module) {
     console.log(JSON.stringify({ok:true,verified:receipt.articles.length,commit:receipt.commit}));
   } catch(e) {console.error(e.message);process.exitCode=1;}
 }
-module.exports={run,verify,assertCurrent,checkBinding,collect,anchors,batches,prompt,parse,check,fileName,attach};
+module.exports={run,verify,assertCurrent,checkBinding,collect,anchors,batches,prompt,parse,check,fileName,attach,finalize,inactive};

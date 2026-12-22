@@ -108,7 +108,12 @@ completing Entry → dispatch → leaves there; one domain with a focused goal h
 factory run with a real model: four domain skills completed). So:
 1. **ALDC selection (always).** The plugin's *BCQuality selection* is an ALDC keyword
    match over the installed BCQuality root, not a provider execution. Read every
-   selected article and give each a disposition, then set
+   selected article and give each a disposition, even without a domain skill.
+   When the runner verified zero matches and no independent review articles,
+   provider execution or receipts exist, use `not-applicable` with empty
+   `articles` and `skills-run`, `provider.executed: false` and
+   `provider.execution: "not-run"`. Keep the native security checks. A failed
+   lookup is not a zero match. For a nonempty selection without provider execution set
    `review.bcquality.outcome: "selection-completed"`, `provider.execution:
    "aldc-selection"` with the number of articles, and `provider.executed: false`.
    `selection-completed` means **ALDC selection dispositions completed; BCQuality

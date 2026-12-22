@@ -7,6 +7,13 @@
 > plugin for Claude Code, GitHub Copilot CLI and Codex CLI.
 > Migration guide in the distribution: `docs/migrate-from-5.3.md`.
 
+## [ALDC plugin 6.2.2 stable](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.2.2) - 2026-12-22
+
+- Claude Code, Copilot CLI and Codex now distinguish zero BCQuality matches from reviewed articles and executed domain skills. The delivery check rejects contradictory `not-applicable` reports and still requires individual dispositions for selected articles without a domain skill.
+- The factory checks the configured Python and BCQuality validator before optional consultations. Preflight retries a schema-only rejection once, retains the first attempt and requires fresh read evidence.
+- Claude Code now checks `aldc-verify` at startup using the first setting defined for each plugin ID in `.claude/settings.local.json`, project `.claude/settings.json`, then user settings. With no setting, an applicable installation counts as enabled. From a subdirectory, ALDC uses the nearest folder with project settings, a registered project path or a Git root. It still warns about multiple enabled copies.
+- The [dependency notice](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/aldc-v6.2.2/docs/preview-6-2.md) lists four moderate findings in the dependency tree of the unchanged `al-mcp-server@2.5.0`. The repository and validator audits were clean.
+
 ## [ALDC plugin 6.2.1 stable](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.2.1) - 2026-12-21
 
 - Preflight checks each cited proof against its criterion. Multiple valid citations for one obligation no longer trigger another model call. An invalid proof or a conflicting requirement still blocks approval. Existing 6.2.0 receipts can still be checked.

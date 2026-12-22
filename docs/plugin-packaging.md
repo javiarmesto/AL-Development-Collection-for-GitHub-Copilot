@@ -1,6 +1,6 @@
 # ALDC plugins and recoverable installation
 
-**For ALDC 6.2.1**, [install the shared factory](preview-6-2.md) on Claude Code, GitHub Copilot CLI or Codex CLI. All three use `aldc@aldc-marketplace`. Keep your extracted folder while its local catalog is active.
+**For ALDC 6.2.2**, [install the shared factory](preview-6-2.md) on Claude Code, GitHub Copilot CLI or Codex CLI. All three use `aldc@aldc-marketplace`. Keep your extracted folder while its local catalog is active.
 
 ## Update the shared factory
 

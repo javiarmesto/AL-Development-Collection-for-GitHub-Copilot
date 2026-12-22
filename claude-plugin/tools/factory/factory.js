@@ -422,13 +422,23 @@ function bcqProvider(project, env = process.env, rt = pluginRuntime()) {
   const manifest = (() => { try { return JSON.parse(read(path.join(root, 'plugin.json')) || read(path.join(root, '.claude-plugin', 'plugin.json')) || '{}'); } catch { return {}; } })();
   const skill = (name) => { const f = path.join(root, 'skills', name, 'SKILL.md'); return fs.existsSync(f) ? f : null; };
   const LAYERS = ['custom', 'community', 'microsoft'];
+  // Older providers did not ship the validator. A damaged modern install
+  // must never silently downgrade to the legacy path.
+  const [major,minor]=String(manifest.version || '').split('.').map(Number);
+  const verifyReads=fs.existsSync(path.join(root,'tools/validate_knowledge_response.py')) ||
+    !(major===1 && minor<11);
+  let validator;
   return {
-    root, verifyReads: fs.existsSync(path.join(root,'tools/validate_knowledge_response.py')), requireRoot: defaultHost(env) === 'codex', source: resolved.source || null, index: bcqIndex(root, project, env, rt), version: manifest.version || null, knowledge: skill('al-knowledge'), review: skill('al-code-review'), runtime: !!rt,
+    get validator() { return verifyReads ? (validator ||= E.knowledgeReadiness(root)) : null; },
+    root, verifyReads, requireRoot: defaultHost(env) === 'codex', source: resolved.source || null, index: bcqIndex(root, project, env, rt), version: manifest.version || null, knowledge: skill('al-knowledge'), review: skill('al-code-review'), runtime: !!rt,
     /** The review skill of a knowledge domain, in the layer that takes precedence; null when BCQuality has none. */
     leaf: (domain) => LAYERS.map((l) => path.join(root, l, 'skills', 'review', `al-${domain}-review.md`)).find((f) => fs.existsSync(f)) || null,
     /** Knowledge domains of the articles ALDC's keyword selection picks for these files, most articles first. */
     select: (files, selectedArticles = []) => {
-      const sel = rt && files.length ? rt.bcqualitySelection(project, files.join('\n'), 60, { root }) : null;
+      const sel = rt && files.length ? rt.bcqualitySelection(project, files.join('\n'), 60, { root, files, strict: true, env }) : null;
+      if (rt && files.length && (sel?.problem || !Array.isArray(sel?.articles) ||
+          sel.articles.some(a => typeof a?.path !== 'string' || !a.path)))
+        throw Error(sel?.problem || 'Invalid BCQuality article selection');
       const count = {};
       for (const a of sel?.articles || []) {
         const d = (String(a.path).match(/(?:^|\/)knowledge\/([^/]+)\//) || [])[1] || a.domain;
@@ -579,10 +589,12 @@ const P = {
   ].join('\n'),
   // 6.0.7: only say that a certified review follows when one is configured. Told so on a host with none,
   // a reviewer marked 15 BCQuality articles "covered by the certified review" that never ran (cronus-042).
-  reviewer: (req, dir, files, criteria, certified = true, evidence = '', provider = null, articles = null, disabled = false) => [
+  reviewer: (req, dir, files, criteria, certified = true, evidence = '', provider = null, articles = null, disabled = false, emptySelection = false) => [
     `final`, `Final review of requirement ${req}, scope phase, spec axis. ${articles ? 'The runner separately supplied every selected article in full and verified individual quotes and AL references. The runner merges those rows. Do not reclassify them, claim their reading as your own or exempt a domain. Only include additional articles you personally opened. Review the supplied evidence and code independently.' : certified ? 'The certified BCQuality review runs after you.' : 'No certified BCQuality review runs after you in this run: give every selected BCQuality article its own disposition from the changed code, and mark none as covered by a later review.'}`,
     `Changed files:`, ...files.map((f) => `- ${f}`), '', `Criteria to check (tickets/criteria.md):`, criteria || '(missing)',
     'Use exact IDs in review.criteria.met, unmet and not-evaluated arrays, never totals. Include one review.coverage row per criterion with check equal to its bare ID (e.g. AC-01), status and concrete evidence.',
+    ...(emptySelection && !provider && !articles ? ['The runner checked the installed BCQuality corpus against the changed AL files and selected zero articles. No review provider ran. Use review.bcquality outcome "not-applicable", articles: [], skills-run: [], provider.executed: false and provider.execution: "not-run". Knowledge consultations are separate. If you independently read additional review articles, give their dispositions instead. Keep all native security checks.'] : []),
+    ...(articles && !provider ? ['The runner verified selected articles without provider execution. Use outcome "selection-completed", provider.executed: false, provider.execution: "aldc-selection" and skills-run: [].'] : []),
     ...(disabled && !provider && !articles ? ['BCQuality is explicitly disabled. No selection or provider run was supplied. Use review.bcquality outcome "not-applicable", articles: [], skills-run: [], provider.executed: false and provider.execution: "not-run". Keep all native security checks.'] : []),
     // 6.0.8: a reviewer has no shell, so what only a shell shows is handed over (cronus-042, second run:
     // "unchanged" and "compiles" stayed not-evaluated for want of a diff and of build evidence).
@@ -602,6 +614,7 @@ const P = {
   knowledge: (q, bcq, version = null) => [
     `question: ${q.question}`, ...(version ? [`bc-version: ${version}`] : []), 'technologies: al', '',
     `Run one BCQuality knowledge consultation for the question above, passed verbatim. Load the skill \`bcquality:al-knowledge\` with the skill tool; if this host does not list that skill, read ${bcq.knowledge} and execute it inline, which is BCQuality's documented route for a host with no skill tool, and record "route": "skill-file" instead of "skill-tool". Loading runs nothing: execute the loaded instructions now, in this turn. The BCQuality root (PLUGIN_ROOT) is ${bcq.root}: in invocation.pluginRoot write the folder you actually loaded the skill or its file from, as an absolute path; if it is not that root, say so instead of answering. ${indexLine(bcq)}`,
+    'Check the installed knowledge-response schema. Include outcome-reason for partial answers, applicability and unknown for each reference, and suppressed even if empty.',
     `Final message, nothing before or after: one fenced json block { "invocation": { "route", "pluginRoot", "pluginVersion", "index", "articlesRead": [...] }, "response": <the knowledge-response, unchanged> }. Cite only articles you read in full in this run.`,
   ].join('\n'),
   // 6.0.12: one BCQuality review domain. A focused goal makes Entry route to the domain skill, which
@@ -654,6 +667,8 @@ async function bcqKnowledge({ req, dir, project, bcq, queries, limits = { questi
   const asked = queries || knowledgeQuestions(read(path.join(dir, 'research.md')), limits.questions);
   if (!asked) return skip('the research has no "Knowledge questions" section');
   if (!asked.length) return skip('the researcher named no knowledge question');
+  const validator = bcq.validator || (bcq.verifyReads && E.knowledgeReadiness(bcq.root));
+  if (validator?.available===false) return skip(validator.reason);
   const version = bcVersion(project);
   const settled = await Promise.allSettled(asked.map((q, i) => ask('knowledge', { prompt: P.knowledge(q, bcq, version), detail: { consultation: `K-${String(i + 1).padStart(2, '0')}` } })));
   const stop = settled.find((x) => x.status === 'rejected' && x.reason instanceof Blocked);
@@ -689,15 +704,15 @@ async function bcqKnowledge({ req, dir, project, bcq, queries, limits = { questi
       }
     }
     fs.writeFileSync(path.join(dir, 'knowledge', `${id}.json`), JSON.stringify({ id, domain: q.domain, question: q.question, kept: !why, validation, ...(why ? { reason: why } : {}), invocation: parsed?.invocation || null, response: r }, null, 2) + '\n');
-    // Proposal mode only. Keep the failed evidence and require fresh reads on the second call.
-    if (retrySchema && validation?.provider === 'failed' && validation.errors.length === 1 &&
-        /^\s*\{\s*"valid"\s*:\s*false,\s*"errors"\s*:\s*\[\s*"Schema:/.test(validation.errors[0])) {
+    // Proposal and preflight only. Never retry a failed read, identity check
+    // or provider error. The second answer gets its own reads and run ID.
+    if (retrySchema && E.schemaOnly(validation)) {
       const first = path.join(dir, 'knowledge', 'first');
       fs.mkdirSync(first, {recursive:true});
       for (const ext of ['.json','.reads.json','.response.json','.question.txt'])
         fs.renameSync(path.join(dir,'knowledge',id+ext), path.join(first,id+ext));
       const prompt = P.knowledge(q, bcq, version) + '\nThe previous response failed schema validation. Repeat this consultation independently, reading every cited article again. Check the response against the installed schema before returning it.';
-      const next = await ask('knowledge', {prompt, detail:{consultation:id, retry:true}});
+      const next = await ask('knowledge', {prompt, attempt:2, detail:{consultation:id, retry:true}});
       return collect(q, id, next, false);
     }
     note('bcquality', { phase: 'knowledge', consultation: id, domain: q.domain, skill: 'al-knowledge', result: why ? 'not kept' : 'kept', ...(why ? { reason: why } : {}), outcome: r?.outcome || null, route: parsed?.invocation?.route || null, references: cited.length, ...(validation ? {validator:validation.provider, evidence:validation.runId} : {}), ...(missing.length ? { missing } : {}) });
@@ -738,7 +753,7 @@ function touchedDomains(project, files) {
 async function bcqReview({ req, dir, project, bcq, limits = { domains: 5, priority: ['security', 'privacy'] }, role = true, certified = false, files, evidence = '', ask, note, by = 'the factory runner', out = null }) {
   const none = { findings: [], provider: null };
   if (bcq === undefined) return none;
-  const skip = (reason) => { note('bcquality', { phase: 'review', result: 'not-run', reason }); return none; };
+  const skip = (reason) => { note('bcquality', { phase: 'review', result: 'not-run', reason, ...(none.emptySelection ? {selection:'empty'} : {}) }); return none; };
   if (!bcq || !bcq.root) return skip(bcq?.reason || 'turned off');
   if (certified) return skip('the certified BCQuality review runs the whole composition in this run');
   if (!bcq.review) return skip('the installed BCQuality has no al-code-review skill');
@@ -757,7 +772,9 @@ async function bcqReview({ req, dir, project, bcq, limits = { domains: 5, priori
   // provider budget. Counts alone cannot support per-article dispositions.
   const selectedArticles = [];
   none.selectedArticles=selectedArticles;
-  const matched = bcq.select(al,selectedArticles).filter((d) => bcq.leaf(d.domain)).map((d, i) => ({ ...d, i })).sort((a, b) => rank(a) - rank(b) || a.i - b.i).map(({ i, ...d }) => d);
+  const domainsSelected = bcq.select(al,selectedArticles);
+  none.emptySelection = !domainsSelected.length && !selectedArticles.length;
+  const matched = domainsSelected.filter((d) => bcq.leaf(d.domain)).map((d, i) => ({ ...d, i })).sort((a, b) => rank(a) - rank(b) || a.i - b.i).map(({ i, ...d }) => d);
   const picked = matched.slice(0, limits.domains);
   if (!picked.length) return skip('no BCQuality review domain matched the changed files');
   out = out || path.join(dir, `${req}-bcquality-review.json`);
@@ -839,9 +856,10 @@ async function bcqStep(opts) {
   // told the researcher to skip the knowledge questions and never ran the knowledge step.
   if (which === 'probe') {
     if (!bcq || !bcq.root) return { step: 'probe', requirement: req, result: 'not-available', reason: bcq?.reason || 'turned off' };
-    const knowledge = !!bcq.knowledge && limits.questions > 0 && !!crew.roles.knowledge;
+    const validator = bcq.knowledge && (bcq.validator || (bcq.verifyReads && E.knowledgeReadiness(bcq.root)));
+    const knowledge = !!bcq.knowledge && limits.questions > 0 && !!crew.roles.knowledge && validator?.available!==false;
     const review = !!bcq.review && limits.domains > 0 && !!crew.roles.standards;
-    return { step: 'probe', requirement: req, result: 'available', root: bcq.root, version: bcq.version, knowledge, review,
+    return { step: 'probe', requirement: req, result: 'available', root: bcq.root, version: bcq.version, knowledge, review, ...(validator ? {validator} : {}),
       questions: knowledge ? limits.questions : 0, 'domain-limit': review ? limits.domains : 0, domains: knowledgeDomains(bcq.root) };
   }
   const logFile = path.join(dir, 'bcquality-steps.json');
@@ -885,7 +903,7 @@ async function bcqStep(opts) {
     if (articles) r.findings.push(...articles.findings);
     // 6.0.13: fix true marks what a correction takes (gating findings, and minor ones that fixable() accepts).
     const brief = (x) => ({ id: x.id || null, severity: x.severity, confidence: x.confidence || null, fix: /^(blocker|major)$/i.test(String(x.severity)) || fixable(x), message: clip(x.message || x.title, 300), file: x.location?.file || null, line: x.location?.line || null, skill: x['from-sub-skill'] || null, ...(x['fix-hint'] ? { 'fix-hint': clip(x['fix-hint'], 300) } : {}), ...(x['suggested-code'] ? { 'suggested-code': clip(String(x['suggested-code']), 600) } : {}) });
-    result = n.result === 'not-run' ? { result: 'not-run', reason: n.reason }
+    result = n.result === 'not-run' ? { result: 'not-run', reason: n.reason, ...(r.emptySelection ? {selection:'empty',outcome:'not-applicable'} : {}) }
       : { result: n.result || 'failed', execution: n.execution, 'skills-run': n['skills-run'] || [], domains: n.domains || {}, ...(n['not-run'] ? { 'not-run': n['not-run'] } : {}), ...(n.replaced ? { replaced: n.replaced } : {}), counts: n.findings || {}, ...(n.rejected ? { rejected: n.rejected } : {}),
         file: r.provider?.file || (n.file ? path.join(dir, n.file) : null), gating: r.findings.filter((x) => /^(blocker|major)$/i.test(String(x.severity))).map(brief), other: r.findings.filter((x) => !/^(blocker|major)$/i.test(String(x.severity))).map(brief) };
     if(articles) result.articleReview={file:articles.file,verified:articles.receipt.articles.length,sha256:articles.hash};
@@ -1265,16 +1283,21 @@ async function runLocked(opts) {
           note('preflight-knowledge',{result:'not-run',reason:bcq?.reason||'al-knowledge unavailable or disabled'});
           return [];
         }
+        const validator=bcq.validator || (bcq.verifyReads && E.knowledgeReadiness(bcq.root));
+        if(validator?.available===false){
+          note('preflight-knowledge',{result:'not-run',reason:validator.reason});
+          return [];
+        }
         // Keep pre-approval advice apart from later research and its cache.
         const folder=fs.mkdtempSync(path.join(dir,'preflight-knowledge-'));
         const queries=points.slice(0,limits.questions).map(p=>({domain:'al',
           question:'Which Business Central AL constraints or edge cases should acceptance criteria check for this behavior? '+p.asked}));
-        await bcqKnowledge({req,dir:folder,project,bcq:{...bcq,requireRoot:true},queries,limits,ask:step,note,by:'ALDC preflight'});
+        await bcqKnowledge({req,dir:folder,project,bcq:{...bcq,validator,requireRoot:true,retrySchema:true},queries,limits,ask:step,note,by:'ALDC preflight'});
         const advice=[];
         for(const [i,p] of points.slice(0,queries.length).entries()){
           const id='K-'+String(i+1).padStart(2,'0');
           const k=JSON.parse(read(path.join(folder,'knowledge',id+'.json')));
-          if(k.kept && k.response?.answer && k.response.references?.length)
+          if(k?.kept && k.response?.answer && k.response.references?.length)
             advice.push({req:p.id,answer:clip(k.response.answer,750),articles:k.response.references.map(x=>x.path).slice(0,4)});
         }
         note('preflight-knowledge',{folder:path.basename(folder),version:bcq.version,consulted:queries.length,used:advice.length});
@@ -1486,23 +1509,36 @@ async function runLocked(opts) {
       const sev = (f) => String(f.severity || '').toLowerCase();
       const sent = (list) => { std.provider.sent.push(...list); stdLeft = stdLeft.filter((f) => !list.includes(f)); };
       for (let i = 0; ; i++) {
-        if (baseline || std.selectedArticles?.length) reviewed = enforce(()=>C.delivery(project));
-        if (std.selectedArticles?.length && (!articleReport || articleReport.receipt.commit!==reviewed.commit ||
-            articleReport.receipt.tree!==reviewed.tree)) {
+        // Re-evaluate even a previous zero after a correction. Provider findings
+        // are independent of whether the selected domains have review skills.
+        if (baseline || std.selectedArticles?.length || std.emptySelection) reviewed = enforce(()=>C.delivery(project));
+        if ((std.emptySelection || std.selectedArticles?.length) && (!articleReport ||
+            articleReport.receipt.commit!==reviewed.commit || articleReport.receipt.tree!==reviewed.tree)) {
           const selected = [];
-          bcq.select(changed().filter(f=>/\.al$/i.test(f) && reviewed.sources.has(f)), selected);
-          if (!selected.length) throw new Blocked('Article selection unexpectedly disappeared after integration');
-          try {
-            articleReport=await A.run({project,dir,req,bcq,selection:selected,files:changed(),base,
-              ask:step,note,parallel:limits.articleParallel});
-          } catch(e) { throw new Blocked('BCQuality evidence: '+e.message); }
+          const files = changed().filter(f=>/\.al$/i.test(f) && reviewed.sources.has(f));
+          if (!files.length) throw new Blocked('No changed AL sources left for BCQuality selection');
+          enforce(()=>bcq.select(files,selected));
+          if (!selected.length && !std.emptySelection) throw new Blocked('Article selection unexpectedly disappeared after integration');
+          if (selected.length) {
+            std.emptySelection=false;
+            std.selectedArticles=selected;
+            try {
+              articleReport=await A.run({project,dir,req,bcq,selection:selected,files:changed(),base,
+                ask:step,note,parallel:limits.articleParallel});
+            } catch(e) { throw new Blocked('BCQuality evidence: '+e.message); }
+          }
         }
-        const res = await step('spec-reviewer', { prompt: P.reviewer(req, dir, changed(), read(path.join(dir, 'tickets', 'criteria.md')), !!commands.certified, reviewEvidence(base), std.provider, articleReport, pluginRuntime()?.bcqualityDisabled(project)), attempt: i + 1 });
+        const res = await step('spec-reviewer', { prompt: P.reviewer(req, dir, changed(), read(path.join(dir, 'tickets', 'criteria.md')), !!commands.certified, reviewEvidence(base), std.provider, articleReport, pluginRuntime()?.bcqualityDisabled(project), std.emptySelection), attempt: i + 1 });
         const report = reviewReport(res.text);
         if (!report) throw new Blocked('the final review returned no Review-Report JSON');
-        if (articleReport) enforce(()=>{
-          A.assertCurrent(project,articleReport,bcq.root);
-          A.attach(report,articleReport);
+        enforce(()=>{
+          if (articleReport) A.assertCurrent(project,articleReport,bcq.root);
+          if (articleReport || std.emptySelection || std.provider) A.finalize(report,std,articleReport);
+          if (sharedDelivery) {
+            const gate = require(path.join(pluginRuntime().PLUGIN_ROOT,'hooks/artifact-gate'));
+            const errors = gate.reviewProblems(JSON.stringify(report['Review-Report'] || report),project,dir);
+            if (errors.length) throw Error(errors.join('; '));
+          }
         });
         fs.writeFileSync(finalFile, JSON.stringify(report, null, 2) + '\n');
         const sg = stdLeft.filter((f) => ['blocker', 'major'].includes(sev(f)));

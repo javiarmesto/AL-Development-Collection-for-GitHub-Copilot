@@ -193,6 +193,65 @@ test('5.5.0: aldc declares aldc-verify and bcquality as dependencies and the ses
   assert.doesNotMatch(warnIn(), /aldc-verify is enabled/, 'disabled in the project settings');
 });
 
+// Exercise the real SessionStart hook with a private install registry and settings.
+const verifyId = 'aldc-verify@aldc-marketplace';
+function verifyStartup(t, { user, shared, local, scopes, duplicate, nested, host = 'claude' }) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-verify-settings-'));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const cfg = path.join(tmp, 'profile');
+  const root = path.join(tmp, 'project');
+  const cwd = nested ? path.join(root, 'App', 'src') : root;
+  const write = (dir, file, data) => {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, file), JSON.stringify(data));
+  };
+  const settings = value => ({ enabledPlugins: { [verifyId]: value } });
+  write(cwd, 'app.json', { application: '28.0.0.0' });
+  if (nested === 'worktree') fs.writeFileSync(path.join(root, 'App', '.git'), 'gitdir: ../worktrees/App');
+  write(cfg, 'settings.json', settings(user));
+  write(path.join(root, '.claude'), 'settings.json', settings(shared));
+  write(path.join(root, '.claude'), 'settings.local.json', settings(local));
+  const plugins = { [verifyId]: scopes.map(scope => ({
+    scope: scope === 'other' ? 'local' : scope,
+    projectPath: scope === 'user' ? undefined : scope === 'other' ? path.join(tmp, 'proj') :
+      process.platform === 'win32' ? root.toUpperCase() : root
+  })) };
+  if (duplicate) plugins['aldc-verify@second'] = [{ scope: 'user' }];
+  write(path.join(cfg, 'plugins'), 'installed_plugins.json', { plugins });
+  const result = run('session-context.js', { cwd, session_id: sid() }, {
+    CLAUDE_CONFIG_DIR: cfg, ALDC_FACTORY_HOST: host, COPILOT_CLI: host === 'copilot' ? '1' : '',
+    COPILOT_HOME: cfg, CODEX_HOME: cfg, BCQUALITY_HOME: ''
+  });
+  assert.equal(result.hookSpecificOutput.hookEventName, 'SessionStart');
+  return [result.systemMessage, result.hookSpecificOutput.additionalContext].join('\n');
+}
+
+for (const [label, options, expected] of [
+  ['local true overrides user false', { user:false, local:true, scopes:['user','local','other'] }, 'on'],
+  ['user false without override', { user:false, scopes:['user','local'] }, 'off'],
+  ['local false disables a user install', { user:true, local:false, scopes:['user'] }, 'off'],
+  ['local true overrides shared false', { shared:false, local:true, scopes:['project'] }, 'on'],
+  ['local install in a sibling with a common prefix', { local:true, scopes:['other'] }, 'off'],
+  ['two enabled ids, not two scopes', { user:false, local:true, scopes:['user','local'], duplicate:true }, 'duplicate'],
+  ['shared false disables user install from subfolder', { user:true, shared:false, nested:true, scopes:['user'] }, 'off'],
+  ['shared true overrides user false from subfolder', { user:false, shared:true, nested:true, scopes:['local'] }, 'on'],
+  ['no setting defaults to enabled', { scopes:['project'], nested:true }, 'on'],
+  ['nested worktree stops parent overrides', { user:false, local:true, nested:'worktree', scopes:['user'] }, 'off'],
+  ['Copilot keeps its existing lookup', { host:'copilot', user:false, local:true, scopes:['user'] }, 'off'],
+  ['Copilot keeps the shared veto', { host:'copilot', shared:false, local:true, scopes:['local'] }, 'off'],
+  ['Codex checks verify separately', { host:'codex', user:false, scopes:['user'] }, 'separate']
+]) {
+  test('verify startup: ' + label, t => {
+    const text = verifyStartup(t, options);
+    if (expected === 'off') assert.match(text, /aldc-verify is not installed or is disabled/);
+    else if (expected === 'duplicate') assert.match(text, /aldc-verify is enabled 2 times .*aldc-verify@second/);
+    else {
+      assert.doesNotMatch(text, /aldc-verify is (not installed|enabled \d+ times)/);
+      if (expected === 'separate') assert.match(text, /Check aldc-verify separately/);
+    }
+  });
+}
+
 test('agent-brief: no duplica reglas que ya van completas y no toca otros agentes', () => {
   const cwd = project();
   const first = run('agent-brief.js', { cwd, tool_input: { subagent_type: 'aldc:al-reviewer', prompt: 'x' } }).hookSpecificOutput.updatedInput.prompt;
@@ -670,11 +729,11 @@ test('5.4.0: aldc-extras holds the moved roles, depends on aldc and both plugins
   assert.ok(!fs.existsSync(path.join(EXTRAS, 'rules')), 'extras ships no copy of the core rules');
   const manifest = JSON.parse(fs.readFileSync(path.join(EXTRAS, '.claude-plugin', 'plugin.json'), 'utf8'));
   assert.strictEqual(manifest.name, 'aldc-extras');
-  assert.strictEqual(manifest.version, '6.2.1');
+  assert.strictEqual(manifest.version, '6.2.2');
   // 6.0.1: no version ranges. A range resolves only against <plugin>--v<version> git tags, which none of these repositories has.
   assert.deepStrictEqual(manifest.dependencies, [{ name: 'aldc' }]);
   const coreManifest = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'plugin.json'), 'utf8'));
-  assert.strictEqual(coreManifest.version, '6.2.1');
+  assert.strictEqual(coreManifest.version, '6.2.2');
   assert.ok(coreManifest.dependencies.every((d) => d.version === undefined), 'no version ranges in the core dependencies');
   // The root marketplace is repository-only; the npm package does not ship it.
   const rootMarket = path.resolve(PLUGIN, '..', '.claude-plugin', 'marketplace.json');
@@ -684,9 +743,9 @@ test('5.4.0: aldc-extras holds the moved roles, depends on aldc and both plugins
     assert.deepStrictEqual(market.plugins.map((p) => p.name).sort(), ['aldc', 'aldc-extras', 'aldc-verify']);
     assert.strictEqual(entry('aldc').source, './claude-plugin');
     assert.strictEqual(entry('aldc-extras').source, './claude-plugin-extras');
-    for (const n of ['aldc', 'aldc-extras']) assert.strictEqual(entry(n).version, '6.2.1', n + ' version');
+    for (const n of ['aldc', 'aldc-extras']) assert.strictEqual(entry(n).version, '6.2.2', n + ' version');
   }
-  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'marketplace.json'), 'utf8')).plugins[0].version, '6.2.1');
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin', 'marketplace.json'), 'utf8')).plugins[0].version, '6.2.2');
 });
 
 test('5.4.0: core and extras name only files they ship; extras reach the core through <aldc-root>', () => {
@@ -1295,4 +1354,24 @@ test('relevance keeps compound AL API and security signals but ignores duplicate
   fs.writeFileSync(path.join(cwd,'Vault.al'),'codeunit 50110 Vault { var Key: SecretText; procedure Save() begin IsolatedStorage.Set(KeyName,Key); end; }');
   const sel=rt.bcqualitySelection(cwd,'Vault.al',20,{root,env:{BCQUALITY_ENABLED_LAYERS:'microsoft'}});
   assert.deepEqual(sel.articles.filter(a=>a.domain==='security').map(a=>path.basename(a.path)),['secure.md']);
+});
+
+test('BCQ state: not-applicable cannot conceal execution, selection or receipts',()=>{
+  const cwd=project(),dir=path.join(cwd,'.claude','plans','feat');
+  fs.mkdirSync(dir,{recursive:true});
+  const {reviewProblems}=require(path.join(HOOKS,'artifact-gate'));
+  const security={checks:['write-scope','permission-sets','secrets','event-bypass','table-validation'].map(check=>({check}))};
+  const empty={outcome:'not-applicable',provider:{executed:false,execution:'not-run'},articles:[],'skills-run':[]};
+  const check=patch=>reviewProblems(JSON.stringify({review:{security,bcquality:{...empty,...patch}}}),cwd,dir);
+  assert.deepEqual(check(),[]);
+  for(const patch of [{provider:{executed:true}}, {provider:{execution:'runner-domain-scoped'}},
+    {articles:[{path:'x',status:'applied'}]}, {articles:'bad'}, {'skills-run':['x']},
+    {selectedArticles:['x']},{selectionEvidence:{verified:1}}])
+    assert.match(check(patch).join(' '),/not-applicable/);
+  for(const suffix of ['bcquality-review','article-review']){
+    const file=path.join(dir,'feat-'+suffix+'.json');
+    fs.writeFileSync(file,'{}');
+    assert.match(check().join(' '),/not-applicable/);
+    fs.unlinkSync(file);
+  }
 });

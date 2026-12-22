@@ -266,27 +266,31 @@ function bcqualitySkill(name, root = bcqualityRoot()) {
 /** BCQuality knowledge articles {path, domain, keywords, title} of the enabled layers. 6.0.16: the cache is keyed by
  *  root, layers and a fingerprint of every article's path, size and modification time, so an edit without a version
  *  change, or a layer turned off, is seen at once (it was keyed by root, version and HEAD only). */
-function bcqualityArticles(root, layers = bcqualityLayers()) {
+function bcqualityArticles(root, layers = bcqualityLayers(), strict = false) {
   const files = [];
-  const walk = (dir) => {
-    let entries; try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+  const walk = (dir, optional = false) => {
+    let entries; try { entries = fs.readdirSync(dir, { withFileTypes: true }); }
+    catch (err) {
+      if (strict && !(optional && err.code === 'ENOENT')) throw err;
+      return;
+    }
     for (const e of entries) {
       const full = path.join(dir, e.name);
       if (e.isDirectory()) walk(full);
       else if (e.name.endsWith('.md') && e.name !== 'README.md') {
-        let st; try { st = fs.statSync(full); } catch { continue; }
+        let st; try { st = fs.statSync(full); } catch (err) { if (strict) throw err; continue; }
         files.push({ full, stamp: `${path.relative(root, full)}|${st.size}|${st.mtimeMs}` });
       }
     }
   };
-  for (const layer of layers) walk(path.join(root, layer, 'knowledge'));
+  for (const layer of layers) walk(path.join(root, layer, 'knowledge'), true);
   const fingerprint = crypto.createHash('sha256').update([root, layers.join(','), ...files.map((f) => f.stamp)].join('\n')).digest('hex');
   const cache = path.join(os.tmpdir(), 'aldc-claude-bcq-' + fingerprint.slice(0, 32) + '.json');
-  const cached = readJson(cache);
+  const cached = !strict && readJson(cache);
   if (cached?.root === root && cached.fingerprint === fingerprint) return cached.articles;
   const articles = [];
   for (const { full } of files) {
-    const text = read(full) || '';
+    const text = strict ? fs.readFileSync(full, 'utf8') : read(full) || '';
     const front = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
     if (!front) continue;
     const keywords = ((front[1].match(/^keywords:\s*\[(.*)\]/m) || [])[1] || '').split(',').map((k) => k.trim()).filter(Boolean);
@@ -374,8 +378,9 @@ function bcqualitySelection(cwd, brief, max = 15, opts = {}) {
   if (resolved.problem) return { root: null, problem: resolved.problem, articles: [], scope: null };
   const root = resolved.root;
   if (!root) return null;
-  const files = briefFiles(cwd, brief);
-  const source = files.length ? files.map((f) => (read(f) || '').toLowerCase()).join('\n') : alSource(cwd);
+  // The factory already has exact paths, including spaces and non-ASCII names.
+  const files = opts.files ? opts.files.map(f => path.resolve(cwd, f)) : briefFiles(cwd, brief);
+  const source = files.length ? files.map(f => (opts.strict ? fs.readFileSync(f, 'utf8') : read(f) || '').toLowerCase()).join('\n') : alSource(cwd);
   const haystack = source + '\n' + String(brief || '').toLowerCase();
   // Keep the short qualifiers of compound keywords. Dropping "qr" and "39"
   // made both qr-code and code-39 score on every occurrence of "codeunit".
@@ -397,7 +402,9 @@ function bcqualitySelection(cwd, brief, max = 15, opts = {}) {
         /^(?:barcode(?:-|$)|qr-code$|code-39$|idautomation$)/.test(k))) return null;
     return matchedKeywords.length >= 2 ? { ...a, matchedKeywords } : null;
   };
-  const scored = bcqualityArticles(root, bcqualityLayers(opts.env || process.env))
+  const corpus = bcqualityArticles(root, bcqualityLayers(opts.env || process.env), opts.strict);
+  if (opts.strict && !corpus.length) throw Error('BCQuality corpus has no readable keyword articles');
+  const scored = corpus
     .map(cues).filter(Boolean).sort((a,b) => b.matchedKeywords.length - a.matchedKeywords.length).slice(0,max);
   return { root: root.split(path.sep).join('/'), rawRoot: root, problem: null, articles: scored, scope: files.length ? `${files.length} file(s) named in the brief` : 'whole project' };
 }
@@ -409,13 +416,22 @@ function pluginInstalled(prefix) {
   return Object.keys(data.plugins || data).some((k) => k.startsWith(prefix + '@'));
 }
 
-/**
- * Installed ids of a plugin (`<name>@<marketplace>`) that apply to `cwd` and are not disabled. Installation
- * does not certify loading (phase 0, spike D), but two enabled copies of one plugin run every hook twice.
- * A user-scope install applies everywhere; a project- or local-scope install only inside its projectPath
- * (6.0.2: a copy installed in another folder no longer counts). User settings can disable any copy; the
- * project's own settings can disable its project copy.
- */
+// From a subdirectory use the nearest folder with Claude settings, a registered
+// projectPath or a Git root (including worktrees). Never mix settings from two
+// projects or mistake the user's ~/.claude for an enclosing project.
+function claudeProjectSettings(cwd, roots) {
+  for (let dir = path.resolve(cwd); !samePath(dir, os.homedir()); dir = path.dirname(dir)) {
+    const config = path.join(dir, '.claude');
+    const local = readJson(path.join(config, 'settings.local.json'));
+    const shared = readJson(path.join(config, 'settings.json'));
+    if (local || shared || roots.some(root => samePath(root, dir)) || fs.existsSync(path.join(dir, '.git')))
+      return { ...shared?.enabledPlugins, ...local?.enabledPlugins };
+    if (path.dirname(dir) === dir) break;
+  }
+  return {};
+}
+
+/** Count applicable enabled ids once per marketplace, even when installed at several scopes. */
 function enabledPluginIds(name, cwd = process.cwd()) {
   const data = readJson(path.join(pluginsDir(), 'installed_plugins.json'));
   if (!data) return null;
@@ -423,14 +439,20 @@ function enabledPluginIds(name, cwd = process.cwd()) {
   const norm = (p) => { const r = path.resolve(p); return process.platform === 'win32' ? r.toLowerCase() : r; };
   const here = norm(cwd);
   const inside = (root) => { const r = norm(root); return here === r || here.startsWith(r.endsWith(path.sep) ? r : r + path.sep); };
-  const projectEnabled = (root, id) => ['settings.json', 'settings.local.json']
-    .map((f) => readJson(path.join(root, '.claude', f))?.enabledPlugins || {})
-    .every((e) => e[id] !== false);
-  return Object.entries(data.plugins || data).filter(([id, entries]) => {
-    if (!id.startsWith(name + '@') || userEnabled[id] === false) return false;
+  const plugins = data.plugins || data;
+  const copilot = process.env.ALDC_FACTORY_HOST === 'copilot' || process.env.COPILOT_CLI;
+  const enabled = copilot ? userEnabled : {
+    ...userEnabled,
+    ...claudeProjectSettings(cwd, Object.values(plugins).flat().map(e => e?.projectPath).filter(Boolean))
+  };
+  return Object.entries(plugins).filter(([id, entries]) => {
+    if (!id.startsWith(name + '@') || enabled[id] === false) return false;
     return [].concat(entries).some((e) => {
       if (!e || !e.scope || e.scope === 'user') return true;
-      return !!e.projectPath && inside(e.projectPath) && projectEnabled(e.projectPath, id);
+      if (!e.projectPath || !inside(e.projectPath)) return false;
+      // Copilot's existing registry check treats either project file as a veto.
+      return !copilot || ['settings.json', 'settings.local.json'].every(f =>
+        readJson(path.join(e.projectPath, '.claude', f))?.enabledPlugins?.[id] !== false);
     });
   }).map(([id]) => id);
 }

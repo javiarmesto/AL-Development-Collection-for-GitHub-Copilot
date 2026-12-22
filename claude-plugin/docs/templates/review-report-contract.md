@@ -63,8 +63,12 @@ Return one fenced JSON block headed `### Review-Report (JSON)`:
   report, inspect it and return only additional articles that you read in full.
   `review.bcquality.outcome` is `selection-completed` when every selected article has a
   disposition and the provider's Entry flow was not run, `completed` when the provider
-  flow completed, and `not-applicable` when BCQuality is absent or explicitly
-  disabled with no selection and no provider run. In that case use empty
+  flow completed, and `not-applicable` when BCQuality is absent, explicitly
+  disabled or the runner verified zero matches in a readable keyword corpus.
+  This last outcome requires no provider execution, selected or independently read
+  review articles, skills run or review receipts. A missing review skill does
+  not exempt selected articles. A failed selection is not a zero match.
+  Preflight knowledge is separate from review. For `not-applicable` use empty
   `articles` and `skills-run` arrays, `provider.executed: false` and
   `provider.execution: "not-run"`. Neither of the
   first two makes the review `partial` (see the review pipeline, *Two paths*).

@@ -9,7 +9,7 @@ hide:
 <div class="hero">
 <a class="hero-banner" href="preview-6-2/">
   <span class="hero-banner__badge">NEW</span>
-  <span class="hero-banner__text">ALDC 6.2.1 · Claude Code · GitHub Copilot CLI · Codex CLI</span>
+  <span class="hero-banner__text">ALDC 6.2.2 · Claude Code · GitHub Copilot CLI · Codex CLI</span>
   <span class="hero-banner__arrow">→</span>
 </a>
 <div class="hero-eyebrow">ALDC · The AL Development Factory · Business Central · <a href="index-es/">Español</a></div>
@@ -22,12 +22,12 @@ hide:
   <a class="md-button" href="preview-6-2/">Installation guide</a>
   <a class="md-button" href="preview-6-2/#verify-the-download">Verify ZIP</a>
 </div>
-<p class="hero-subnote">Claude Code, Copilot CLI and Codex CLI share the 6.2.1 factory. VS Code extension 5.4.x lets Copilot Chat users follow tickets and preview a move to Copilot CLI. The toolkit stays at 5.3.0.</p>
+<p class="hero-subnote">Claude Code, Copilot CLI and Codex CLI share the 6.2.2 factory. VS Code extension 5.4.x lets Copilot Chat users follow tickets and preview a move to Copilot CLI. The toolkit stays at 5.3.0.</p>
 <div class="hero-pills">
   <span class="pill">Architect → Spec → Conductor</span>
   <span class="pill pill--accent">Copilot Chat · CLI · Claude Code · Codex</span>
   <span class="pill pill--accent">AL18 · Tools · MCP</span>
-  <span class="pill pill--version"><b>6.2.1</b> · MIT</span>
+  <span class="pill pill--version"><b>6.2.2</b> · MIT</span>
 </div>
 </div>
 
@@ -93,9 +93,9 @@ BCQuality is optional and installed separately. Choose plugin or external-worksp
 <p class="section-lead">Choose where you work. Get the installation steps, checks and a first request for that surface.</p>
 <div class="aldc-install-grid">
 <a class="aldc-install-card" href="start/?surface=vscode"><span class="resource-kicker">Published extension</span><h3>GitHub Copilot</h3><p>VS Code</p><span class="resource-arrow">→</span></a>
-<a class="aldc-install-card" href="start/?surface=copilot-cli"><span class="resource-kicker">ALDC · 6.2.1</span><h3>GitHub Copilot</h3><p>CLI · Plugin</p><span class="resource-arrow">→</span></a>
-<a class="aldc-install-card" href="start/?surface=claude"><span class="resource-kicker">ALDC · 6.2.1</span><h3>Claude Code</h3><p>Plugin</p><span class="resource-arrow">→</span></a>
-<a class="aldc-install-card" href="start/?surface=codex"><span class="resource-kicker">ALDC · 6.2.1</span><h3>Codex</h3><p>Plugin</p><span class="resource-arrow">→</span></a>
+<a class="aldc-install-card" href="start/?surface=copilot-cli"><span class="resource-kicker">ALDC · 6.2.2</span><h3>GitHub Copilot</h3><p>CLI · Plugin</p><span class="resource-arrow">→</span></a>
+<a class="aldc-install-card" href="start/?surface=claude"><span class="resource-kicker">ALDC · 6.2.2</span><h3>Claude Code</h3><p>Plugin</p><span class="resource-arrow">→</span></a>
+<a class="aldc-install-card" href="start/?surface=codex"><span class="resource-kicker">ALDC · 6.2.2</span><h3>Codex</h3><p>Plugin</p><span class="resource-arrow">→</span></a>
 </div>
 <p class="hero-subnote">The VSIX updates the VS Code extension. Each project toolkit and each terminal plugin has its own update step.</p>
 
@@ -260,7 +260,7 @@ Four ways to make ALDC better. No contribution is too small.
 
 <div class="status-footer" markdown="1">
 
-`✓ ALDC Core v1.2 COMPLIANT` &nbsp;·&nbsp; `6.2.1` · `Toolkit 5.3.0` &nbsp;·&nbsp; `MIT` &nbsp;·&nbsp; Made by [Javier Armesto](https://www.linkedin.com/in/jarmesto/)
+`✓ ALDC Core v1.2 COMPLIANT` &nbsp;·&nbsp; `6.2.2` · `Toolkit 5.3.0` &nbsp;·&nbsp; `MIT` &nbsp;·&nbsp; Made by [Javier Armesto](https://www.linkedin.com/in/jarmesto/)
 Reference model: [AI Native-Instructions Architecture](https://danielmeppiel.github.io/awesome-ai-native/)
 
 </div>

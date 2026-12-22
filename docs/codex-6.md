@@ -1,10 +1,10 @@
-# Codex CLI · ALDC 6.2.1
+# Codex CLI · ALDC 6.2.2
 
 **English** · [Español](codex-6-es.md)
 
 Use the shared `aldc@aldc-marketplace` plugin from the [plugin ZIP](preview-6-2.md). The older `aldc-codex` 5.x package has its own lifecycle.
 
-The [6.2.1 evaluation](preview-6-2.md#local-factory-evaluation-with-621) used Codex CLI 0.179.0 with `gpt-6.3-astra` selected in its profile. The factory used the native CLI with no launcher or model override. Check `codex --version` in the shell that will run the factory. Model availability depends on the client and account. This test does not establish a minimum CLI version.
+The [6.2.2 evaluation](preview-6-2.md#local-factory-evaluation-with-622) used Codex CLI 0.179.0 with `gpt-6.3-astra` selected in its profile. The factory used the native CLI with no launcher or model override. Check `codex --version` in the shell that will run the factory. Model availability depends on the client and account. This test does not establish a minimum CLI version.
 
 ## Isolated Windows setup
 
@@ -68,7 +68,7 @@ Check changed and untracked code, subscribers, permissions and `build.status`. A
 
 Point `ALDC_VERIFY_ROOT` at the trusted folder containing `scripts/al-verify.js`. Prepare the compiler and symbols. Use `BCQUALITY_HOME` to select the correct installation when several exist. Configure `testing.runner` in `aldc.yaml` or `ALDC_TEST_RUNNER` for Business Central tests. Inspect these commands before running them from the project root.
 
-The following steps can call a model. Knowledge reads questions from `research.md`. Domain review records the provider, scope and articles. Certified review is disabled for Codex in 6.2.1.
+The following steps can call a model. Knowledge reads questions from `research.md`. Domain review records the provider, scope and articles. Certified review is disabled for Codex in 6.2.2.
 
 ```powershell
 node $factory $req --project "$app" --host codex --step knowledge

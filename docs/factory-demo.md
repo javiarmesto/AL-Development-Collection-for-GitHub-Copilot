@@ -116,7 +116,7 @@ title: From request to delivery review
 
 ## Step-by-step guide
 
-**English** · [Español](factory-demo-es.md) · [Install ALDC 6.2.1](preview-6-2.md)
+**English** · [Español](factory-demo-es.md) · [Install ALDC 6.2.2](preview-6-2.md)
 
 Claude Code, GitHub Copilot CLI and Codex CLI share this workflow. The example uses fictional data. A simulated result provides no evidence of a test in Business Central.
 

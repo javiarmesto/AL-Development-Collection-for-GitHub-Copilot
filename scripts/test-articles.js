@@ -171,3 +171,46 @@ test('each packaged host blocks an incomplete selection before reporting success
     assert.deepEqual(calls,['standards','article-review','article-review']);
   }
 });
+
+test('BCQ state: only a real zero selection permits the empty Codex report',async t=>{
+  const F=require('../tools/factory/factory');
+  const x=fixture(t), home=x.bcq.root;
+  const skill=path.join(home,'skills/al-code-review');
+  fs.mkdirSync(skill,{recursive:true});
+  fs.writeFileSync(path.join(skill,'SKILL.md'),'review');
+  const bcq=F.bcqProvider(x.project,{BCQUALITY_HOME:home});
+  const run=()=>F.bcqReview({...x,bcq});
+  const file=path.join(home,x.selection[0]);
+  assert.throws(()=>bcq.select(x.files),/corpus|keyword/i);
+  const article=keywords=>fs.writeFileSync(file,'---\nkeywords: ['+keywords+']\ndomain: ui\n---\n# Rule\n'+sentence+'\n');
+  article('purchasing, invoicing');
+  const zero=await run();
+  assert.equal(zero.emptySelection,true);
+  const report={review:{bcquality:{outcome:'selection-completed',provider:{executed:false,execution:'aldc-selection'},articles:[],'skills-run':[]}}};
+  A.finalize(report,zero);
+  assert.equal(report.review.bcquality.outcome,'not-applicable');
+  assert.equal(report.review.bcquality.provider.execution,'not-run');
+  assert.match(F.P.reviewer('demo',x.dir,x.files,'',false,'',null,null,false,true),/not-applicable/);
+  const manual={review:{bcquality:{outcome:'selection-completed',articles:[{path:'extra',status:'applied'}]}}};
+  A.finalize(manual,zero);
+  assert.equal(manual.review.bcquality.articles.length,1);
+  assert.equal(manual.review.bcquality.outcome,'selection-completed');
+  article('page, card');
+  const selected=await run();
+  assert.equal(selected.provider,null);
+  assert.deepEqual(selected.selectedArticles,x.selection);
+  assert.ok(!selected.emptySelection);
+  assert.throws(()=>A.finalize(report,selected),/not-applicable|missing/i);
+  const receipt=await A.run({...x,ask:async(_,call)=>({ok:true,text:JSON.stringify({articles:response(call.prompt)})})});
+  const positive={review:{bcquality:{outcome:'selection-completed'}}};
+  A.finalize(positive,selected,receipt);
+  assert.equal(positive.review.bcquality.outcome,'selection-completed');
+  assert.equal(positive.review.bcquality.provider.executed,false);
+  assert.equal(positive.review.bcquality.selectionEvidence.verified,1);
+  const provider={skills:['al-ui-review'],file:'review.json'};
+  A.finalize(positive,{...selected,provider},receipt);
+  assert.equal(positive.review.bcquality.outcome,'completed');
+  assert.equal(positive.review.bcquality.provider.executed,true);
+  assert.deepEqual(positive.review.bcquality['skills-run'],provider.skills);
+  assert.throws(()=>A.finalize(report,{...selected,provider},receipt),/not-applicable/);
+});

@@ -83,6 +83,30 @@ function execute(cmd,args,cwd) {
   return r.stdout;
 }
 const python = () => process.env.ALDC_PYTHON || (process.platform==='win32'?'python':'python3');
+// Use the very same executable, working directory and validator imports as
+// the real check. A missing optional dependency must not cost a consultation.
+function knowledgeReadiness(root) {
+  const script=path.join(root,'tools/validate_knowledge_response.py');
+  try {
+    if (!fs.existsSync(script)) throw Error('missing validate_knowledge_response.py');
+    JSON.parse(fs.readFileSync(path.join(root,'schemas/knowledge-response.schema.json'),'utf8').replace(/^\uFEFF/,''));
+    const res=spawnSync(python(),[script,'--help'],{cwd:root,encoding:'utf8',timeout:10000,windowsHide:true});
+    if (res.error || res.status!==0) throw Error(res.error?.message || res.stderr?.trim().split(/\r?\n/).at(-1) || 'validator unavailable');
+    return {available:true,python:python()};
+  } catch (e) {
+    return {available:false,python:python(),reason:'BCQuality knowledge validator unavailable. Check ALDC_PYTHON and jsonschema. '+e.message.slice(0,240)};
+  }
+}
+
+function schemaOnly(validation) {
+  if (validation?.provider!=='failed' || validation.errors.length!==1) return false;
+  try {
+    const {valid,errors}=JSON.parse(validation.errors[0]);
+    return valid===false && Array.isArray(errors) && errors.length>0 &&
+      errors.every(e=>typeof e==='string' && e.startsWith('Schema:'));
+  } catch { return false; }
+}
+
 function knowledge(dir, id, question, response, root, reads) {
   const runId = crypto.randomUUID(), file = path.join(dir,id);
   const evidence = {runId, questionSha256:sha(question), reads};
@@ -102,6 +126,7 @@ function knowledge(dir, id, question, response, root, reads) {
       provider='valid';
     } catch(e) {errors.push(e.message);}
   }
+  else errors.push('BCQuality knowledge validator unavailable');
   return {runId,provider,errors};
 }
 
@@ -138,4 +163,4 @@ function feature(dir, root, request, report, reads) {
     return {errors,unused,references:names.length,outcome:report.outcome};
   } catch(e) {return {errors:[...errors,e.message]};}
 }
-module.exports={sha,write,events,collect,checkReads,knowledge,registry,feature,execute,python};
+module.exports={sha,write,events,collect,checkReads,knowledge,knowledgeReadiness,schemaOnly,registry,feature,execute,python};

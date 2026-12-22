@@ -1,6 +1,6 @@
-# ALDC 6.2.1
+# ALDC 6.2.2
 
-**6.2.1** · El control previo valida cada evidencia aunque se repita la obligación. El selector de artículos conserva los términos cortos. Doctor reconoce el plugin compartido en los tres clientes. La verificación de entregas carga sin dependencias circulares.
+**6.2.2** · La factoría registra `not-applicable` cuando comprueba que ningún artículo coincide y no hay más lecturas ni ejecución del proveedor. Si hay artículos seleccionados, exige un dictamen por artículo aunque falte el revisor del dominio. Claude Code respeta la activación del proyecto al comprobar `aldc-verify`.
 
 La factoría comprueba los permisos y las evidencias antes de cerrar una entrega en cualquiera de los tres clientes. Una tabla declarada temporal queda fuera del control de datos. Una variable temporal sobre una tabla persistente conserva ese control.
 
@@ -26,12 +26,12 @@ El plugin `aldc` ofrece una factoría multirrol para desarrollar extensiones AL 
 
 [**▶ Probar la demo**](https://javiarmesto.github.io/ALDC-AL-Development-Collection/factory-demo-es/) · Del requisito a la revisión de la entrega en seis etapas, con datos simulados.
 
-**Riesgo conocido de dependencias (21 de diciembre de 2026).** El plugin mantiene `al-mcp-server@2.5.0` para los símbolos AL. Al resolver sus dependencias, npm señaló cuatro paquetes con severidad moderada (`al-mcp-server`, `glob`, `minimatch` y `stream-json`). npm no ofrecía una corrección automática. Revisa el [paquete del proveedor](https://www.npmjs.com/package/al-mcp-server/v/2.5.0) antes de habilitar el servidor. Usa datos de confianza en un perfil aislado.
+**Riesgo conocido de dependencias (22 de diciembre de 2026).** El plugin mantiene `al-mcp-server@2.5.0` para los símbolos AL. Al resolver sus dependencias, npm señaló cuatro paquetes con severidad moderada (`al-mcp-server`, `glob`, `minimatch` y `stream-json`). npm no ofrecía una corrección automática. Revisa el [paquete del proveedor](https://www.npmjs.com/package/al-mcp-server/v/2.5.0) antes de habilitar el servidor. Usa datos de confianza en un perfil aislado.
 
 | Paquete resuelto | Severidad | Origen según npm |
 |---|---|---|
 | `al-mcp-server@2.5.0` | Moderada | Por `glob` y `stream-json` |
-| `glob@11.1.0` | Moderada | [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g), por `minimatch` |
+| `glob@11.1.0` | Moderada | [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), por `minimatch` |
 | `minimatch@10.2.6` | Moderada | [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249), [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) |
 | `stream-json@1.9.1` | Moderada | [GHSA-528h-pc64-c93x](https://github.com/advisories/GHSA-528h-pc64-c93x), [GHSA-hqr4-qq8f-hg3x](https://github.com/advisories/GHSA-hqr4-qq8f-hg3x), [GHSA-mjw6-4jj6-33hc](https://github.com/advisories/GHSA-mjw6-4jj6-33hc) |
 
@@ -39,7 +39,7 @@ El plugin `aldc` ofrece una factoría multirrol para desarrollar extensiones AL 
 
 ## Prueba local desde el ZIP
 
-[Descargar el ZIP](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.1/aldc-6.2.1.zip) · [SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.1/aldc-6.2.1.zip.sha256) · [Versión estable 6.2.1](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.2.1)
+[Descargar el ZIP](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.2/aldc-6.2.2.zip) · [SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.2.2/aldc-6.2.2.zip.sha256) · [Versión estable 6.2.2](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.2.2)
 
 Usa Git, Node.js 20 o posterior, una CLI instalada y una copia de prueba de una extensión AL. Las instrucciones se han ensayado en Windows. Comprueba el SHA-256 del archivo contra el fichero de sumas entregado y descomprime el ZIP en una carpeta estable. Abre PowerShell en la carpeta que contiene `.claude-plugin` y `claude-plugin`. Un catálogo local puede seguir leyendo esa ruta directamente. No la borres mientras esté en uso.
 
@@ -49,7 +49,7 @@ $aldc = Join-Path $repo 'claude-plugin'
 (Get-Content "$aldc/.claude-plugin/plugin.json" -Raw | ConvertFrom-Json).version
 ```
 
-El resultado debe ser `6.2.1`. Si tienes otro catálogo llamado `aldc-marketplace`, empieza con un perfil aislado o revisa el origen antes de reemplazarlo. Elige un solo cliente para la primera prueba.
+El resultado debe ser `6.2.2`. Si tienes otro catálogo llamado `aldc-marketplace`, empieza con un perfil aislado o revisa el origen antes de reemplazarlo. Elige un solo cliente para la primera prueba.
 
 ### Claude Code
 
@@ -69,7 +69,7 @@ if ($LASTEXITCODE -ne 0) { throw "No se pudo obtener BCQuality" }
 claude plugin marketplace add "$bq"
 ```
 
-Claude resuelve las dependencias `aldc-verify` y `bcquality`. Reinicia la sesión y verifica `aldc` 6.2.1.
+Claude resuelve las dependencias `aldc-verify` y `bcquality`. Reinicia la sesión y verifica `aldc` 6.2.2.
 
 ### GitHub Copilot CLI
 
@@ -82,7 +82,7 @@ copilot plugin install bcquality@bcquality
 copilot plugin list
 ```
 
-Instala las dependencias por separado. Comprueba que `aldc` 6.2.1 está activo y que `aldc-verify` es 0.4.3 o posterior. En Windows, la versión 0.4.2 puede bloquear los comandos de Copilot CLI antes de compilar. La CLI probada admite la instalación directa de `aldc-verify` con un aviso de retirada futura. El plugin principal se instala desde el catálogo. Mantén `aldc-cli` 5.3.0 desactivado para evitar instrucciones y agentes duplicados. Si ya hay un proyecto de Copilot Chat, consulta la guía de migración antes de inicializar.
+Instala las dependencias por separado. Comprueba que `aldc` 6.2.2 está activo y que `aldc-verify` es 0.4.3 o posterior. En Windows, la versión 0.4.2 puede bloquear los comandos de Copilot CLI antes de compilar. La CLI probada admite la instalación directa de `aldc-verify` con un aviso de retirada futura. El plugin principal se instala desde el catálogo. Mantén `aldc-cli` 5.3.0 desactivado para evitar instrucciones y agentes duplicados. Si ya hay un proyecto de Copilot Chat, consulta la guía de migración antes de inicializar.
 
 ### Codex CLI
 
@@ -115,7 +115,7 @@ node "$aldc/tools/factory/factory.js" demo --step probe --host $client --project
 
 Elige un cambio pequeño y conserva el ticket original en `.claude/plans/demo/request.md` y el borrador en `.claude/plans/demo/demo.spec.md`. Una vez autorizado el consumo del modelo, ejecuta [P2](control-previo-especificacion-es.md). En Codex, usa también el presupuesto explícito indicado en su guía. No cambies la especificación aprobada para silenciar un fallo de entrega. Para cambiar de anfitrión detén la ejecución activa, conserva el mismo checkout y revisa las decisiones y resultados antes de reanudar.
 
-Si el alcance está pendiente de aprobación, consulta la [guía de evaluación de propuestas](proposal-assessment-es.md) para probar el flujo de 6.2.1.
+Si el alcance está pendiente de aprobación, consulta la [guía de evaluación de propuestas](proposal-assessment-es.md) para probar el flujo de 6.2.2.
 
 ## Si trabajas con Copilot Chat en VS Code
 
@@ -123,9 +123,9 @@ La [extensión AL Development Collection](https://marketplace.visualstudio.com/i
 
 Abre `AL Collection: Open Project Manager` y consulta la edición del proyecto. Puedes seguir los planes del plugin desde Visor sin migrar. Para adoptar la factoría en Copilot CLI guarda los cambios, previsualiza el traslado con `Preview the move` y [revisa los pasos de recuperación (EN)](migrate-from-5.3.md). Copilot Chat sigue su propio ciclo de mantenimiento.
 
-## Prueba local de ALDC 6.2.1
+## Prueba local de ALDC 6.2.2
 
-Se usaron tres perfiles aislados en Windows y el mismo proyecto sintético con símbolos BC28. La solicitud pedía dos funciones independientes para comprobar el signo de un entero y su pertenencia a un intervalo con límites incluidos. La primera especificación aceptaba el cero como positivo. Los tres clientes detectaron el conflicto antes de crear tickets. Cada uno evaluó ambos borradores en un intento por borrador. En la ejecución de referencia de 6.2.0, Codex necesitó dos intentos por borrador.
+Se probó el código de la versión antes del cambio de numeración en tres perfiles aislados de Windows con un proyecto sintético y símbolos BC28. La solicitud pedía dos funciones independientes para comprobar el signo de un entero y su pertenencia a un intervalo con límites incluidos. Los tres clientes detectaron que el primer borrador aceptaba el cero como positivo y detuvieron el proceso antes de crear tickets. En Claude se explicitó además el límite de dos objetos en un criterio de aceptación antes de aprobar el borrador.
 
 | Cliente | Modelo | Tickets integrados | Compilación AL | Simulaciones correctas |
 |---|---|---:|---|---:|
@@ -135,9 +135,9 @@ Se usaron tres perfiles aislados en Windows y el mismo proyecto sintético con s
 
 (1) Codex usó el modelo seleccionado en su perfil mediante la CLI nativa. El registro de fábrica no acredita el identificador servido en cada llamada.
 
-- En Copilot, el primer corte reformuló los criterios. El control de coherencia detuvo el trabajo. Se archivó ese corte y se repitió con una instrucción de copia literal. Se comprobó también el corte corregido con Claude y Codex. Ningún criterio aprobado cambió.
-- Los tres clientes verificaron dos respuestas de BCQuality durante el control previo. Con el catálogo 1.11.0, el selector descartó la guía de códigos de barras para los cálculos y la recuperó ante un uso explícito de `Barcode Font Provider`. La revisión de Claude aplicó uno de seis artículos y descartó los otros cinco. En Codex y Copilot no hubo coincidencias para la revisión final. Esas dos revisiones de artículos figuran como no ejecutadas.
-- Las 1.010 simulaciones por cliente evaluaron expresiones extraídas del código. Una prueba independiente detectó cuatro cambios incorrectos en copias desechables. El compilador AL generó el paquete localmente. **No se ejecutaron pruebas dentro de Business Central**. Se mantuvieron los cinco avisos del proyecto de partida y el diagnóstico de permisos de su tabla temporal. No hubo despliegue ni revisión certificada.
+- Cada cliente verificó dos consultas de BCQuality en el control previo aceptado. ALDC comprueba el Python configurado mediante `ALDC_PYTHON` y las dependencias del validador. Si faltan, se omite la consulta opcional y continúa la revisión independiente. Solo los rechazos debidos exclusivamente al esquema admiten un reintento en esta fase. Se conserva el primer intento y se exigen lecturas nuevas.
+- Con BCQuality 1.11.0, Claude verificó cinco artículos, Copilot cuatro y Codex cinco. En una revisión adicional sobre el código del incidente, Codex registró cero coincidencias y el proveedor quedó sin ejecutar. El control de entrega rechaza un `not-applicable` que contradiga los artículos, las habilidades ejecutadas o los informes de revisión.
+- Las 1.010 simulaciones por cliente evaluaron expresiones extraídas del código. El compilador AL generó el paquete localmente. **No se ejecutaron pruebas dentro de Business Central.** Se mantuvieron los cinco avisos iniciales del compilador y el diagnóstico de tabla temporal. No hubo despliegue ni revisión certificada.
 
 ## Alcance y límites
 

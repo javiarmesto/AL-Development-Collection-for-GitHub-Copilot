@@ -4,6 +4,13 @@
 
 Este historial reúne las notas disponibles en español. El [historial completo en inglés](CHANGELOG.md) incluye las versiones que solo se documentaron en ese idioma.
 
+## [Plugin ALDC 6.2.2 estable](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.2.2) - 2026-12-22
+
+- Claude Code, Copilot CLI y Codex distinguen una selección vacía de BCQuality, los artículos revisados y los revisores de dominio ejecutados. El control de entrega rechaza informes `not-applicable` contradictorios y exige un dictamen por artículo aunque falte el revisor del dominio.
+- La factoría comprueba el Python configurado y el validador de BCQuality antes de las consultas opcionales. La revisión previa reintenta una sola vez los rechazos debidos exclusivamente al esquema, conserva el primer intento y exige nuevas pruebas de lectura.
+- Al iniciar Claude Code, ALDC comprueba `aldc-verify` con el primer ajuste definido para cada identificador en `.claude/settings.local.json`, `.claude/settings.json` del proyecto y los ajustes de usuario, en ese orden. Si no hay ajuste, la instalación aplicable cuenta como activa. Desde una subcarpeta se usa la carpeta más cercana con ajustes del proyecto, una ruta de proyecto registrada o una raíz Git. Se mantiene el aviso de varias copias activas.
+- El [aviso de dependencias](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/aldc-v6.2.2/docs/preview-6-2-es.md) detalla los cuatro avisos moderados del árbol de `al-mcp-server@2.5.0`, que se mantiene sin cambios. Las auditorías del repositorio y del validador no registraron avisos.
+
 ## [Plugin ALDC 6.2.1 estable](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.2.1) - 2026-12-21
 
 - El control previo contrasta cada prueba con su criterio. Varias citas válidas para una obligación ya no provocan otra llamada al modelo. Una cita inválida o un conflicto siguen impidiendo aprobar. Se pueden verificar los registros de 6.2.0.

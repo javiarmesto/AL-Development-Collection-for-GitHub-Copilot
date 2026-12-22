@@ -10,7 +10,7 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "6.2.1"
+VERSION = "6.2.2"
 NAME = f"aldc-{VERSION}"
 PACKAGES = {"aldc": "claude-plugin", "aldc-extras": "claude-plugin-extras"}
 

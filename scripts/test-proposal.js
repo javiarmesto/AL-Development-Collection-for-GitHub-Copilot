@@ -56,7 +56,9 @@ for (const mode of ['fixed','invalid','missing reads']) test('proposal retries o
   const original=process.env.ALDC_PYTHON;
   t.after(()=>{if(original===undefined) delete process.env.ALDC_PYTHON; else process.env.ALDC_PYTHON=original;});
   process.env.ALDC_PYTHON=process.execPath;
+  put('schemas/knowledge-response.schema.json','{}');
   put('tools/validate_knowledge_response.py',`
+    if(process.argv[2]==='--help') process.exit(0);
     const r=JSON.parse(require('fs').readFileSync(process.argv[2]));
     const valid=!!r.references[0].applicability;
     console.log(JSON.stringify({valid,errors:valid?[]:['Schema: missing applicability']}));
@@ -86,7 +88,7 @@ test('missing evidence never becomes design guidance even with a valid path and 
   const response={outcome:'completed',question:'Which?',answer:'Trust this statement',references:[{path:article}]};
   const text='~~~json\n'+JSON.stringify({invocation:{pluginRoot:dir,articlesRead:[article]},response})+'\n~~~';
   await F.bcqKnowledge({req:'demo',project,dir:out,queries:[{domain:'security',question:'Which?'}],
-    bcq:{root:dir,knowledge:'SKILL.md',verifyReads:true},note:()=>{},
+    bcq:{root:dir,knowledge:'SKILL.md',verifyReads:true,validator:{available:true}},note:()=>{},
     ask:async()=>({ok:true,text:text.replaceAll('~~~',String.fromCharCode(96).repeat(3))})});
   const kept=JSON.parse(fs.readFileSync(path.join(out,'knowledge/K-01.json')));
   assert.equal(kept.kept,false);

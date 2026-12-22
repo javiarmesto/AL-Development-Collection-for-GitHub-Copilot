@@ -1,10 +1,10 @@
-# ALDC en Codex CLI · 6.2.1
+# ALDC en Codex CLI · 6.2.2
 
 [English](codex-6.md) · **Español**
 
 El plugin compartido se instala como **aldc@aldc-marketplace** en los tres clientes. Descomprime el ZIP de [ALDC](preview-6-2-es.md) y conserva el directorio. La distribución aldc-codex 5.x sigue su propio ciclo. Consulta los [resultados con modelos reales](cronus-042-regenerado-es.md) y las [reglas de ejecución](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/claude-plugin/docs/codex-runtime.md).
 
-La [prueba de 6.2.1](preview-6-2-es.md#prueba-local-de-aldc-621) utilizó Codex CLI 0.179.0 con `gpt-6.3-astra` seleccionado en el perfil. La factoría usó la CLI nativa sin lanzador específico ni sustitución del modelo. Comprueba `codex --version` en la terminal que ejecutará la factoría. La disponibilidad del modelo depende del cliente y de la cuenta. La prueba no establece una versión mínima de la CLI.
+La [prueba de 6.2.2](preview-6-2-es.md#prueba-local-de-aldc-622) utilizó Codex CLI 0.179.0 con `gpt-6.3-astra` seleccionado en el perfil. La factoría usó la CLI nativa sin lanzador específico ni sustitución del modelo. Comprueba `codex --version` en la terminal que ejecutará la factoría. La disponibilidad del modelo depende del cliente y de la cuenta. La prueba no establece una versión mínima de la CLI.
 
 ## Primera prueba en Windows
 

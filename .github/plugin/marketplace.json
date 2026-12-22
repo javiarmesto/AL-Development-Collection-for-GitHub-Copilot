@@ -11,8 +11,8 @@
     {
       "name": "aldc",
       "source": "./claude-plugin",
-      "description": "ALDC 6.2.1. Multi-agent AL development for Business Central with Claude Code, GitHub Copilot CLI and Codex. Review requirements, implement tickets in parallel and check delivery evidence.",
-      "version": "6.2.1"
+      "description": "ALDC 6.2.2. Multi-agent AL development for Business Central with Claude Code, GitHub Copilot CLI and Codex. Review requirements, implement tickets in parallel and check delivery evidence.",
+      "version": "6.2.2"
     },
     {
       "name": "aldc-cli",

@@ -66,6 +66,44 @@ Plugin-agent `mcpServers`, `hooks` and `permissionMode` fields are ignored by Cl
 Do not use those fields to claim a boundary. Session-wide settings and any parent
 tool restrictions still apply. Record the loading mode with each permission test.
 
+## Which tool answers what
+
+| Question | Use |
+| --- | --- |
+| An object, field, event signature or enum value of a dependency | `aldc-symbols` (`find`, `members`, `refs`) |
+| Definitions and references in the project's own source | `LSP`, then `Grep` |
+| Whether the code is right | A compile |
+| Anything the first row does not answer | `al_symbolsearch` of the official AL MCP, then `al-symbols-mcp` |
+
+`aldc-symbols` ships with the plugin and starts with it. It reads every `.alpackages`
+folder of the workspace, four levels deep, and from a git worktree those of the main
+checkout. When App and Test hold different versions of a package it answers from the
+newest and says so: pass `project` to choose. In `al-symbols-mcp`, avoid
+`al_search_objects` with a broad pattern: on BC 28.2, `*Shipment*` returned 648,198
+characters.
+
+Measured on the BC 28.2 packages on 2026-12-22, in characters returned:
+
+| Question | `aldc-symbols` | Official AL MCP | `al-symbols-mcp` |
+| --- | ---: | ---: | ---: |
+| One field of a table | 108 | 490 | 857 |
+| Tables with "Shipment" in the name | 1,644 | 6,944 | 648,198 (every object type) |
+
+### On each surface
+
+Checked on Windows on 2026-12-22 with this repository's plugin:
+
+| Surface | `aldc-symbols` | What it needs |
+| --- | --- | --- |
+| Claude Code 2.1 | Yes. `al-researcher` answered a field and an event signature | Nothing |
+| GitHub Copilot CLI 1.0, shared `aldc` plugin | Yes. The same manifest starts it, and researcher, implementer and reviewer see its three tools | Nothing |
+| Codex CLI 0.179, shared `aldc` plugin | Yes. App Server starts it and `find` answers | `project`, an absolute path, in every call |
+| Separate `aldc-cli` and `aldc-codex` plugins, VS Code collection (5.x) | No. They are generated from the repository's root manifest and agents | Add `tools/symbols` to `sync-copilot-cli.js` and `sync-codex.js`, the server to the root `plugin.json`, and its tools to `copilot-cli-adapter.js` |
+
+The tool itself does not depend on the host: `symbols.js` also runs from any terminal.
+The project folders in the official server's arguments work in any host that starts
+`altool`; each one keeps that entry in its own configuration.
+
 ## Official AL MCP: opt-in connection
 
 Inspect `/mcp` before setup. Reuse an existing Microsoft AL MCP connection and
@@ -76,11 +114,21 @@ Microsoft server. The plugin's initializer leaves all provider configuration alo
 For a requested new connection, after verifying `altool` and its version/help,
 merge this entry into the project's existing `.mcp.json` without replacing other
 servers. It requires Microsoft's AL toolchain and .NET 8. Use the installed
-executable's absolute path if it is not on PATH.
+executable's absolute path if it is not on PATH. Put the folder of each AL project,
+the one that contains `app.json`, right after `launchmcpserver`:
 
 ```json
-{"mcpServers":{"al":{"command":"altool","args":["launchmcpserver","--transport","stdio"]}}}
+{"mcpServers":{"al":{"command":"altool","args":["launchmcpserver","App","Test","--transport","stdio"]}}}
 ```
+
+Without a folder the server starts with no project and every query answers `No projects
+are loaded` until someone calls `al_addproject`, which the specialist roles cannot do.
+In the maintainer's past sessions that was the result of 149 of 188 `al_symbolsearch` calls. Give
+the project folders, not the repository's: with `.` the server (18.1.43) reports
+`Successfully loaded project`, yet queries still answer `No projects are loaded`.
+Relative folders start from the folder where the host is opened; use absolute paths when
+that varies. The first query after a start took about 15 seconds. Restart the connection
+after changing the entry.
 
 These agent definitions bind the user/project alias `al`, yielding
 `mcp__al__<tool>`. If an existing official server uses another alias, do not start
@@ -102,6 +150,9 @@ limit exposed MCP names, not filesystem paths or commands reachable through a
 role's existing shell. Entry skills do not apply those allowlists.
 
 ### Prepare the live MCP workspace before role queries
+
+With the project folders in the server's arguments (above), this step is not needed. For a
+connection already running without them:
 
 A connection and an absolute `projectPath` do not load a project automatically.
 The host smoke first returned `No projects are loaded`. From an authorized setup

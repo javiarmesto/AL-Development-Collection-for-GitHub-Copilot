@@ -1037,11 +1037,14 @@ test('Copilot CLI: the write gates read path and file_text, and an MCP lookup co
   const s1 = sid();
   assert.strictEqual(run('flow-scout.js', create(s1)).hookSpecificOutput.permissionDecision, 'deny');
   assert.strictEqual(run('flow-scout.js', { ...create(s1), tool_name: 'Edit', tool_input: { path: f, old_str: 'x', new_str: SUBSCRIBER } }), null, 'once per publisher');
-  const s2 = sid();
-  run('flow-scout.js', { cwd, session_id: s2, tool_name: 'al-symbols-mcp-al_search_object_members', tool_input: { objectName: 'Release Sales Document', memberType: 'procedures' } });
-  assert.strictEqual(run('flow-scout.js', create(s2)), null, 'the publisher was looked up through the symbols server');
+  for (const [tool_name, tool_input] of [['al-symbols-mcp-al_search_object_members', { objectName: 'Release Sales Document', memberType: 'procedures' }],
+    ['aldc-symbols-members', { object: 'Release Sales Document', kind: 'event' }], ['mcp__plugin_aldc_aldc-symbols__members', { object: 'Release Sales Document', kind: 'event' }]]) {
+    const s2 = sid();
+    run('flow-scout.js', { cwd, session_id: s2, tool_name, tool_input });
+    assert.strictEqual(run('flow-scout.js', create(s2)), null, `the publisher was looked up through ${tool_name}`);
+  }
   const matcher = JSON.parse(fs.readFileSync(path.join(HOOKS, 'hooks.json'), 'utf8')).hooks.PreToolUse.find((g) => /flow-scout/.test(g.hooks[0].command)).matcher;
-  for (const tool of ['al-symbols-mcp-al_search_object_members', 'microsoft-docs-microsoft_docs_search', 'mcp__plugin_aldc_al-symbols-mcp__al_packages', 'Write'])
+  for (const tool of ['aldc-symbols-members', 'al-symbols-mcp-al_search_object_members', 'microsoft-docs-microsoft_docs_search', 'mcp__plugin_aldc_al-symbols-mcp__al_packages', 'Write'])
     assert.match(tool, new RegExp(`^(${matcher})$`), `the scout is called for ${tool}`);
 
   fs.writeFileSync(f, `codeunit 50101 H {\n    ${SUBSCRIBER}\n    local procedure A() begin end;\n}`);

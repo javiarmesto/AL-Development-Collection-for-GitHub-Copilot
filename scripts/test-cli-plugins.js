@@ -112,7 +112,7 @@ for (const file of fs.readdirSync(path.join(ROOT, 'claude-plugin/agents'))) {
   const entry = maintainedClaude ? '${CLAUDE_PLUGIN_ROOT}/docs/claude-runtime.md' : '${CLAUDE_PLUGIN_ROOT}/skills/skill-migrate/references/cli-al-tools.md';
   check(agent.body.includes(entry), `${file}: contract is directly reachable`);
   if (file === 'al-conductor.md') continue;
-  for (const server of ['al-symbols-mcp', 'context7', 'microsoft-docs']) {
+  for (const server of ['aldc-symbols', 'al-symbols-mcp', 'context7', 'microsoft-docs']) {
     check(agent.data.tools.includes(`mcp__plugin_aldc_${server}__*`) && agent.data.tools.includes(`mcp__${server}__*`), `${file}: plugin and workspace MCP allowlists`);
   }
 }

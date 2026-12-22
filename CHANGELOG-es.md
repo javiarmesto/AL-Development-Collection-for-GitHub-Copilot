@@ -6,6 +6,8 @@ Este historial reúne las notas disponibles en español. El [historial completo 
 
 ## Sin publicar
 
+- Nuevo servidor de solo lectura `aldc-symbols` en el plugin compartido por Claude Code, Copilot CLI y Codex. Sus consultas `find`, `members` y `refs` responden desde los paquetes de `.alpackages` con firmas exactas, totales y 20 resultados por defecto. En BC 28.2, buscar las tablas con "Shipment" en el nombre devolvió 1.644 caracteres, frente a 648.198 de `al-symbols-mcp`. Solo necesita Node.js y guarda su índice fuera del proyecto. Codex debe indicar `project`. Los roles lo usan primero; `al-symbols-mcp` sigue disponible.
+- La guía del servidor AL MCP de Microsoft lo arranca ahora con las carpetas App y Test. Sin ellas no tiene ningún proyecto cargado y las consultas de símbolos fallan, también en los subagentes. Las configuraciones existentes necesitan ese cambio a mano.
 - La comprobación de `aldc-verify` al arrancar reconoce la carpeta de usuario y las carpetas de proyecto registradas aunque la ruta use un nombre corto de Windows (como `JAVIER~1`) o un enlace. En ese caso ya no lee `~/.claude` como ajustes del proyecto.
 
 ## [Plugin ALDC 6.2.2 estable](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.2.2) - 2026-12-22

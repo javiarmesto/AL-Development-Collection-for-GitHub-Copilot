@@ -51,7 +51,7 @@
         ]
       },
       {
-        "matcher": "Read|Grep|Glob|Agent|Task|spawn_agent|apply_patch|Write|Edit|MultiEdit|mcp__.*|al-symbols-mcp-.*|microsoft-docs-.*|al-al_.*",
+        "matcher": "Read|Grep|Glob|Agent|Task|spawn_agent|apply_patch|Write|Edit|MultiEdit|mcp__.*|aldc-symbols-.*|al-symbols-mcp-.*|microsoft-docs-.*|al-al_.*",
         "hooks": [
           {
             "type": "command",

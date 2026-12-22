@@ -44,6 +44,9 @@ in this host. Never transpose another host's wire prefix or native AL schema.
    requested/needed within the authorized scope, separately by its own path.
    Never register the solution parent or the BCQuality corpus as an AL project.
    Missing/ambiguous roots require the smallest clarification, not scaffolding.
+   When the user asks to set up or change the official AL MCP entry, put the resolved App and
+   Test folders after `launchmcpserver` in its arguments (`docs/claude-al-tooling.md`): the
+   server then starts with them loaded, for subagents too, and steps 3-5 only confirm it.
 2. **Inspect the live connection.** Reuse the configured official AL MCP server
    and its real tool catalog. Discover the schemas of `al_getpackagedependencies`
    and `al_addproject`. If the provider or an operation is unavailable, report

@@ -24,6 +24,8 @@ from the Claude frontmatter.
   preserve the original line endings and encoding. The two-space style default
   applies to new files. Do not reformat surrounding code. If a UI action depends
   on a field, check indirect changes to that field from other validations as well.
+- `aldc-symbols` (`find`, `members`, `refs`) answers about dependencies' AL symbols. Codex
+  does not tell it which folder is open: pass `project`, an absolute path, in every call.
 - Use the native read, search and patch tools. Discover MCP tools and confirm
   actual permissions independently. Review, research, triage and knowledge are
   read-only. Report missing capabilities. Never grant permissions or trust hooks.

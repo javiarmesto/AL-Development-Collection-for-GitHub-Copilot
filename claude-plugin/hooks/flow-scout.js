@@ -9,7 +9,7 @@ const runtime = require('./aldc-runtime');
 
 const SUBSCRIBER = /EventSubscriber\s*\(\s*ObjectType::(Codeunit|Table|Page|Report)\s*,\s*(?:Codeunit|Database|Page|Report)::"?([^",)]+?)"?\s*,\s*'?"?([A-Za-z0-9_]+)/g;
 // The last alternative is how Copilot CLI names the same MCP tools: <server>-<tool>.
-const INVESTIGATION = /^(Read|Grep|Glob|Agent|Task|mcp__.*(al-symbols|microsoft-docs|al__).*|(al-symbols-mcp|microsoft-docs|al)-.+)$/;
+const INVESTIGATION = /^(Read|Grep|Glob|Agent|Task|mcp__.*(al-symbols|aldc-symbols|microsoft-docs|al__).*|(al-symbols-mcp|aldc-symbols|microsoft-docs|al)-.+)$/;
 const LIMIT = 400000;
 
 
@@ -44,7 +44,7 @@ function scout(payload) {
     runtime.writeState(file, state);
     return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason:
       `ALDC BC Flow Scout: before subscribing to "${publisher}".${event}, inspect that publisher. ` +
-      `List its events (for example al_search_object_members objectName="${publisher}" memberType=procedures pattern="On*", ` +
+      `List its events (for example aldc-symbols members object="${publisher}" kind="event", ` +
       `or read its source), find where ${event} fires relative to the standard steps your logic depends on ` +
       '(calculations such as discounts or amounts, status changes, inserts, posting), and pick the event that runs ' +
       'after everything you need is computed. Then write the subscriber again with a one-line comment above it saying ' +

@@ -11,7 +11,7 @@ For a local installation, extract the release archive and follow the instruction
 | Need | Why | Required for |
 | --- | --- | --- |
 | Claude Code CLI, recent (2.1.278 or later) | Plugin dependencies, subagents, hooks; `claude -p` for the factory | Everything |
-| Node.js 20+ on `PATH` | Hooks, `init.js`, the tools under `tools/` (tickets, trace, integrate, factory), the `al-symbols-mcp` server via `npx` | Everything |
+| Node.js 20+ on `PATH` | Hooks, `init.js`, the tools under `tools/` (tickets, trace, integrate, factory), the `aldc-symbols` server, the `al-symbols-mcp` server via `npx` | Everything |
 | Git | Branches, worktrees per ticket, file-by-file commits | Conductor and factory |
 | An AL compiler: `alc.exe` from the AL Language extension for VS Code (Windows), or the `al` dotnet tool (`Microsoft.Dynamics.BusinessCentral.Development.Tools`, any platform) | aldc-verify compiles and runs the analyzers; without a compiler every build is reported `not-run` | Compile evidence |
 | An AL project with `app.json` and its symbols in `.alpackages` | Compilation and symbol lookups | Compile evidence |
@@ -211,7 +211,8 @@ second LSP server and does not change user or project provider configuration.
 
 ## MCP servers
 
-**al-symbols-mcp** (read-only AL symbol queries), **context7** (library docs) and
+**aldc-symbols** (short answers about AL symbols; see below), **al-symbols-mcp** (read-only
+AL symbol queries, community server), **context7** (library docs) and
 **microsoft-docs** (Microsoft Learn). A declaration in the manifest is not proof
 of connection: a server that is not loaded is `unavailable`, never simulated.
 
@@ -221,6 +222,20 @@ its query operations explicitly and compilation/build/restore only to
 `al-implementer`. It does not start that server or grant publish/authentication.
 Optional BC29 profiling/snapshot proxies are granted only to Triage after explicit
 connection setup; see the same guide for capture scope and runtime acceptance.
+
+### aldc-symbols
+
+ALDC's own read-only server over the packages in `.alpackages`, `tools/symbols/server.js`. It needs Node.js only and three queries cover the usual questions:
+
+| Query | Answers |
+|---|---|
+| `find` | Which objects have this name, with type, ID, namespace and app |
+| `members` | Exact fields, event and procedure signatures, keys, enum values, page controls and actions, including what extensions add |
+| `refs` | Which fields, signatures, pages and extensions name an object, with totals |
+
+Answers hold 20 results by default and give the total when there are more. The index of each package is kept outside the project (`%LOCALAPPDATA%\aldc\symbols`, or `~/.cache/aldc/symbols`; `ALDC_SYMBOLS_CACHE` changes it). The same queries run in a terminal: `node tools/symbols/symbols.js members Sales-Post --kind event --match OnBeforePost --project App`.
+
+Symbols hold declarations. They do not say where an event fires or what a procedure body uses, and the project's own source is not in them: use LSP or `Grep` for that, and the compiler as the final check.
 
 ## Tickets and resumable work (5.5.0)
 

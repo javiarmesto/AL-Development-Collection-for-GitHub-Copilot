@@ -111,7 +111,10 @@ for (const mode of ['delegate', 'agent']) test(`the factory finishes through the
   assert.strictEqual(git(root, 'worktree', 'list').split('\n').length, 1);
   // The agents get the plugin's AL symbol tools (listed under the names this CLI gives them), and the reviewer stays read-only.
   const tools = (role) => seen.find((s) => s.role === role).tools;
-  for (const role of ['researcher', 'implementer', 'spec-reviewer']) assert.strictEqual(tools(role).filter((t) => /^al-symbols-mcp-/.test(t)).length, 6, role);
+  for (const role of ['researcher', 'implementer', 'spec-reviewer']) {
+    assert.strictEqual(tools(role).filter((t) => /^al-symbols-mcp-/.test(t)).length, 6, role);
+    assert.strictEqual(tools(role).filter((t) => /^aldc-symbols-/.test(t)).length, 3, role);
+  }
   // Only a delegation is briefed by the plugin (AL rules, autonomy); the agent as the session is not.
   assert.strictEqual(seen.find((s) => s.role === 'implementer').briefed, mode === 'delegate');
   assert.strictEqual(seen.some((s) => s.role === 'delegating'), mode === 'delegate');
@@ -185,6 +188,7 @@ test('the plugin hooks act on the real Copilot CLI: session context, Flow Scout,
   assert.match(JSON.stringify(child.messages.filter((m) => m.role === 'user')), /ALDC autonomy: pre-approved/);
   assert.match(JSON.stringify(child.messages.filter((m) => m.role === 'user')), /ALDC on Copilot CLI: this host does not expand/, 'and the subagent');
   assert.strictEqual(child.tools.filter((t) => /^al-symbols-mcp-/.test(t.function.name)).length, 6);
+  assert.strictEqual(child.tools.filter((t) => /^aldc-symbols-/.test(t.function.name)).length, 3);
 });
 
 // 6.0.16: the hook briefs from the BCQuality copy the session loads (--plugin-dir and BCQUALITY_HOME, the same

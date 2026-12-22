@@ -103,6 +103,6 @@ before the session acted, and a second opinion ran without being asked for).
 | handoff | A delegation or a recommendation to the user, under the gate rules above |
 | `<Name from $ARGUMENTS>` | Take it from the skill arguments; ask with `AskUserQuestion` when missing |
 | `.instructions.md` | The matching rule in `${CLAUDE_PLUGIN_ROOT}/rules/` |
-| `al-symbols-mcp/*`, `context7`, `microsoft-docs` | `mcp__al-symbols-mcp__*`, `mcp__context7__*`, `mcp__microsoft-docs__*` (or the `mcp__plugin_aldc_…` form) |
+| `aldc-symbols/*`, `al-symbols-mcp/*`, `context7`, `microsoft-docs` | `mcp__aldc-symbols__*`, `mcp__al-symbols-mcp__*`, `mcp__context7__*`, `mcp__microsoft-docs__*` (or the `mcp__plugin_aldc_…` form) |
 | A bare `al_<tool>` name | The official AL MCP tool `mcp__al__al_<tool>`, only if your role is granted it (tooling guide) |
 | **[human]** in a workflow step | A VS Code command or CI step: prepare it and hand it to the user |

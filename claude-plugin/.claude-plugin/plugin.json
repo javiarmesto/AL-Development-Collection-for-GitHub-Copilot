@@ -29,6 +29,16 @@
     "debugging"
   ],
   "mcpServers": {
+    "aldc-symbols": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "-e",
+        "const r=process.argv[1];require((r.startsWith('$')?process.cwd():r)+'/tools/symbols/server.js').serve()",
+        "${CLAUDE_PLUGIN_ROOT}"
+      ],
+      "cwd": "."
+    },
     "al-symbols-mcp": {
       "type": "stdio",
       "command": "npx",

@@ -12,6 +12,7 @@ const ROOT = path.resolve(__dirname, '..');
 const TOOLS = {
   'tools/bcquality': ['validate_evidence.py'],
   'tools/context-doctor': ['aldc_context_doctor.py'],
+  'tools/symbols': ['symbols.js', 'server.js'],
   'tools/tickets': ['build-inputs.js', 'lib.js', 'tickets.js', 'integrate.js', 'trace.js'],
   'tools/factory': ['factory.js', 'coherence.js', 'delivery.js', 'preflight.js', 'articles.js', 'evidence.js', 'proposal.js', 'inventory.js', 'crew.json', 'hosts/claude.js', 'hosts/copilot.js', 'hosts/codex.js', 'hosts/fake.js'],
 };

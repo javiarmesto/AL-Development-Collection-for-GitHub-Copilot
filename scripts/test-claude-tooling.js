@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const { build, AGENTS } = require('./sync-plugin-support');
 const { split } = require('./generation-utils');
 const { initialize } = require('./init-plugin');
@@ -32,7 +33,18 @@ test('ALDC does not register a duplicate LSP or replace existing MCP providers',
   const manifest = JSON.parse(files.get('.claude-plugin/plugin.json'));
   assert.equal(manifest.lspServers, undefined);
   assert.equal(files.has('.lsp.json'), false);
-  assert.deepEqual(manifest.mcpServers, JSON.parse(fs.readFileSync(path.join(root, 'plugin.json'))).mcpServers);
+  // The shared plugin adds one server of its own, shipped inside it; the others stay as the canonical manifest declares them.
+  const { 'aldc-symbols': own, ...others } = manifest.mcpServers;
+  assert.deepEqual(others, JSON.parse(fs.readFileSync(path.join(root, 'plugin.json'))).mcpServers);
+  // Claude Code and Copilot CLI expand the variable; Codex leaves it as it is and honours cwd, the plugin's folder.
+  assert.deepEqual([own.command, own.args[0], own.args[2], own.cwd], ['node', '-e', '${CLAUDE_PLUGIN_ROOT}', '.']);
+  const plugin = path.join(root, 'claude-plugin'), ping = '{"jsonrpc":"2.0","id":1,"method":"ping"}\n';
+  for (const [value, cwd] of [[plugin, os.tmpdir()], [own.args[2], plugin]]) {
+    const started = spawnSync(process.execPath, [...own.args.slice(0, 2), value], { cwd, input: ping, encoding: 'utf8' });
+    assert.equal(started.stdout, '{"jsonrpc":"2.0","id":1,"result":{}}\n', started.stderr);
+  }
+  assert.ok(files.has('tools/symbols/server.js') && files.has('tools/symbols/symbols.js'));
+  assert.deepEqual(JSON.parse(files.get('.mcp.json')).mcpServers, manifest.mcpServers);
   assert.ok(files.has('docs/claude-al-tooling.md'));
 });
 

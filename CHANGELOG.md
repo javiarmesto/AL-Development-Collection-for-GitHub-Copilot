@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- New read-only server `aldc-symbols` in the shared plugin for Claude Code, Copilot CLI and Codex. Its `find`, `members` and `refs` queries answer from the packages in `.alpackages` with exact signatures, totals and 20 results by default. On BC 28.2, finding the tables named "Shipment" returned 1,644 characters, against 648,198 from `al-symbols-mcp`. It needs Node.js only and keeps its index outside the project. Codex must pass `project`. The roles use it first; `al-symbols-mcp` stays available.
+- The guide for Microsoft's AL MCP server now starts it with the App and Test folders. Without them it has no project loaded and symbol queries fail, also for subagents. Existing configurations need that change by hand.
 - The startup check for `aldc-verify` now recognizes the user's home and registered project folders when a path uses a Windows short name (such as `JAVIER~1`) or a link. It no longer reads `~/.claude` as project settings in that case.
 
 ## [ALDC plugin 6.2.2 stable](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.2.2) - 2026-12-22

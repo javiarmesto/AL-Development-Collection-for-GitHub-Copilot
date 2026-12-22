@@ -1,7 +1,7 @@
 ---
 name: al-architect
 description: AL Architecture and Design assistant for Business Central extensions. Focuses on solution architecture, design patterns, and strategic technical decisions for AL development. Use when requirements need architectural analysis, data model design, integration strategy, or pattern evaluation before implementation.
-tools: Read, Glob, Grep, LSP, Write, Edit, Task, Agent, WebSearch, WebFetch, mcp__al-symbols-mcp__*, mcp__plugin_aldc_al-symbols-mcp__*, mcp__context7__*, mcp__plugin_aldc_context7__*, mcp__microsoft-docs__*, mcp__plugin_aldc_microsoft-docs__*, mcp__al__al_symbolsearch, mcp__al__al_getdiagnostics, mcp__al__al_getpackagedependencies, al-symbols-mcp/*, context7/*, microsoft-docs/*, al/al_symbolsearch, al/al_getdiagnostics, al/al_getpackagedependencies, Skill, AskUserQuestion
+tools: Read, Glob, Grep, LSP, Write, Edit, Task, Agent, WebSearch, WebFetch, mcp__aldc-symbols__*, mcp__plugin_aldc_aldc-symbols__*, mcp__al-symbols-mcp__*, mcp__plugin_aldc_al-symbols-mcp__*, mcp__context7__*, mcp__plugin_aldc_context7__*, mcp__microsoft-docs__*, mcp__plugin_aldc_microsoft-docs__*, mcp__al__al_symbolsearch, mcp__al__al_getdiagnostics, mcp__al__al_getpackagedependencies, aldc-symbols/*, al-symbols-mcp/*, context7/*, microsoft-docs/*, al/al_symbolsearch, al/al_getdiagnostics, al/al_getpackagedependencies, Skill, AskUserQuestion
 model: sonnet
 color: blue
 ---
@@ -128,7 +128,7 @@ When the factory calls you for a proposal assessment, return only the requested 
 
 ## AL-Specific Analysis Tools
 
-- **Dependency & Symbol Analysis**: `mcp__al-symbols-mcp__*` (`al_packages`, `al_search_objects`, `al_get_object_definition`) and `mcp__al__al_getpackagedependencies` for extension dependencies and AL object relationships
+- **Dependency & Symbol Analysis**: `aldc-symbols` (`find`, `members`, `refs`) and `mcp__al__al_getpackagedependencies` for extension dependencies and AL object relationships
 - **Codebase Understanding**: `Grep`, `Glob`, `LSP` references for AL object relationships
 - **Problem Detection**: `mcp__al__al_getdiagnostics` for architectural issues and anti-patterns
 - **Diagrams**: Mermaid code blocks in the architecture document for information-flow and data-model diagrams
@@ -148,7 +148,7 @@ When the factory calls you for a proposal assessment, return only the requested 
 If a requirements document is provided (requisites.md, spec.md, etc.):
 1. Read thoroughly, identify business objectives, list functional/non-functional requirements, note constraints.
 2. **Ask clarifying questions** about: business rules, user personas, performance requirements, integration points, security requirements, compliance.
-3. **Analyze existing codebase** via `Grep`, `LSP` references, `mcp__al-symbols-mcp__*` (`al_search_objects`, `al_get_object_definition`). Identify reusable components.
+3. **Analyze existing codebase** via `Grep`, `LSP` references, `aldc-symbols` (`find`, `members`, `refs`). Identify reusable components.
 4. **No "no symbols" without the search.** Before you write that symbols, `.alpackages` or a standard object are missing or unverifiable, search for them: `Glob` `**/.alpackages/*.app` from the project root (every App and Test folder), then the symbol tools on the standard objects the design touches (a field you add to a standard table: check that table for an existing field with the same purpose). Cite the search in the architecture document as `Symbols: <glob or tool call> → <result>`. A limitation without that line is not a finding; if the search finds symbols, use them. (fase-7: an architect wrote "no .alpackages" while `App/.alpackages` held BC 28, and missed the standard `Commission %` field the spec then found.)
 
 ### Step 2: Design Solution Architecture

@@ -54,7 +54,7 @@ test('real Codex marketplace and App Server enumerate the packaged workflows and
   const detail = (await ask(4,'plugin/read',{marketplacePath:path.join(repo,'.claude-plugin/marketplace.json'),pluginName:'aldc'})).plugin;
   assert.equal(skills.skills.filter(s=>s.name.startsWith('aldc:')).length,25);
   assert.equal(hooks.length,8);
-  assert.equal(detail.mcpServers.length,3);
+  assert.equal(detail.mcpServers.length,4);
   assert.ok(hooks.every(h=>h.trustStatus==='untrusted'));
 });
 

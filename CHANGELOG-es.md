@@ -4,6 +4,10 @@
 
 Este historial reúne las notas disponibles en español. El [historial completo en inglés](CHANGELOG.md) incluye las versiones que solo se documentaron en ese idioma.
 
+## Sin publicar
+
+- La comprobación de `aldc-verify` al arrancar reconoce la carpeta de usuario y las carpetas de proyecto registradas aunque la ruta use un nombre corto de Windows (como `JAVIER~1`) o un enlace. En ese caso ya no lee `~/.claude` como ajustes del proyecto.
+
 ## [Plugin ALDC 6.2.2 estable](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.2.2) - 2026-12-22
 
 - Claude Code, Copilot CLI y Codex distinguen una selección vacía de BCQuality, los artículos revisados y los revisores de dominio ejecutados. El control de entrega rechaza informes `not-applicable` contradictorios y exige un dictamen por artículo aunque falte el revisor del dominio.

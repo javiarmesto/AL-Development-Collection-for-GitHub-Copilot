@@ -7,6 +7,10 @@
 > plugin for Claude Code, GitHub Copilot CLI and Codex CLI.
 > Migration guide in the distribution: `docs/migrate-from-5.3.md`.
 
+## Unreleased
+
+- The startup check for `aldc-verify` now recognizes the user's home and registered project folders when a path uses a Windows short name (such as `JAVIER~1`) or a link. It no longer reads `~/.claude` as project settings in that case.
+
 ## [ALDC plugin 6.2.2 stable](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.2.2) - 2026-12-22
 
 - Claude Code, Copilot CLI and Codex now distinguish zero BCQuality matches from reviewed articles and executed domain skills. The delivery check rejects contradictory `not-applicable` reports and still requires individual dispositions for selected articles without a domain skill.

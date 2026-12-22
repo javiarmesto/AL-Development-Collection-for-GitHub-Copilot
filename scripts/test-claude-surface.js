@@ -252,6 +252,36 @@ for (const [label, options, expected] of [
   });
 }
 
+// A junction stands in for a Windows 8.3 short path (JAVIER~1), whatever TEMP this machine uses.
+for (const [label, folder, projectPath] of [
+  ['home reached through an alias is not a project', 'work/app', null],
+  ['a local install matches its project through an alias', 'project/App', 'project'],
+  ['a linked subfolder still belongs to its project', 'project/linked', 'project']
+]) {
+  test('verify startup: ' + label, t => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aldc-verify-alias-'));
+    t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+    const home = path.join(tmp, 'home'), alias = path.join(tmp, 'alias'), cfg = path.join(tmp, 'profile');
+    for (const dir of [path.join(home, '.claude'), path.join(home, 'work', 'app'), path.join(home, 'project', 'App'),
+      path.join(tmp, 'outside'), path.join(cfg, 'plugins')]) fs.mkdirSync(dir, { recursive: true });
+    fs.symlinkSync(home, alias, 'junction');
+    fs.symlinkSync(path.join(tmp, 'outside'), path.join(home, 'project', 'linked'), 'junction');
+    fs.writeFileSync(path.join(home, folder, 'app.json'), JSON.stringify({ application: '28.0.0.0' }));
+    // The default profile disables the plugin; the isolated profile in use does not mention it.
+    fs.writeFileSync(path.join(home, '.claude', 'settings.json'), JSON.stringify({ enabledPlugins: { [verifyId]: false } }));
+    fs.writeFileSync(path.join(cfg, 'settings.json'), '{}');
+    fs.writeFileSync(path.join(cfg, 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { [verifyId]: [
+      projectPath ? { scope: 'local', projectPath: path.join(home, projectPath) } : { scope: 'user' }] } }));
+    for (const base of [home, alias]) {
+      const result = run('session-context.js', { cwd: path.join(base, folder), session_id: sid() }, {
+        USERPROFILE: home, HOME: home, CLAUDE_CONFIG_DIR: cfg, COPILOT_CLI: '', ALDC_FACTORY_HOST: 'claude', BCQUALITY_HOME: ''
+      });
+      assert.equal(result.hookSpecificOutput.hookEventName, 'SessionStart');
+      assert.doesNotMatch(result.systemMessage || '', /aldc-verify is/, base === home ? 'real path' : 'alias');
+    }
+  });
+}
+
 test('agent-brief: no duplica reglas que ya van completas y no toca otros agentes', () => {
   const cwd = project();
   const first = run('agent-brief.js', { cwd, tool_input: { subagent_type: 'aldc:al-reviewer', prompt: 'x' } }).hookSpecificOutput.updatedInput.prompt;

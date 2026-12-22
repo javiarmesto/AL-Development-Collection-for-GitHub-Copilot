@@ -148,7 +148,7 @@
     "docs/verification-evidence.md": "6b68e3f9b99cb737452f18b357fddf67288d24099c3606f59983a6f5afb1f2e3",
     "hooks/agent-brief.js": "b78db1d96a2d1d099f27638eb30b58068ad74e11656adbc11634d60ba85ba6b0",
     "hooks/al-source.js": "ecf54f0f497a75f9d0b1555c5e5b3b85e9983ad280c17f954ef23134609ea533",
-    "hooks/aldc-runtime.js": "6e013e307cdf697eea656f3ce7e1c70d65977ecc39c4a2300501f53b4613c426",
+    "hooks/aldc-runtime.js": "b3b09ce6667ad461152c6a87e0b31df7a302fa6e9e3577e20948456e515b0e0c",
     "hooks/artifact-gate.js": "f5ec4299148f3561bd69684a163305d589a7c07e70a05297425c6fdbef4bda41",
     "hooks/bcquality-notice.js": "a9b3650edf70b43dbf16439d95e8c9ae0b30392527a166ee25d6c598858fe7fa",
     "hooks/build-evidence.js": "359cfec8be50be6b91c6ab17bf683c06842d4ef680e8d41b0a952a266f701c0f",

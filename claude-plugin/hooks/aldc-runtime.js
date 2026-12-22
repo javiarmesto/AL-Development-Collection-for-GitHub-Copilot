@@ -120,11 +120,23 @@ function pluginRootNote(env = process.env, root = path.resolve(__dirname, '..'))
 const forHost = (out) => (process.env.COPILOT_CLI && out?.hookSpecificOutput?.additionalContext
   ? { ...out, additionalContext: out.hookSpecificOutput.additionalContext } : out);
 
-/** Case-insensitive on Windows only: the same folder written two ways is one root. */
+/** The same folder written two ways is one root: links and Windows 8.3 short names (JAVIER~1) are resolved when the
+ *  folder exists, and case is ignored on Windows only. */
 const samePath = (a, b) => {
-  const n = (p) => { const r = path.resolve(String(p || '')); return process.platform === 'win32' ? r.toLowerCase() : r; };
+  const n = (p) => {
+    let r = path.resolve(String(p || ''));
+    try { r = fs.realpathSync.native(r); } catch { /* missing folder: compare it as written */ }
+    return process.platform === 'win32' ? r.toLowerCase() : r;
+  };
   return !!a && !!b && n(a) === n(b);
 };
+
+/** A folder and its parents as written, nearest first. */
+function ancestors(cwd) {
+  const out = [path.resolve(cwd)];
+  while (path.dirname(out.at(-1)) !== out.at(-1)) out.push(path.dirname(out.at(-1)));
+  return out;
+}
 
 /** Whether a folder is a BCQuality plugin: its review skill is there and its manifest, when it has one, names bcquality. */
 function isBcqualityRoot(dir) {
@@ -420,13 +432,13 @@ function pluginInstalled(prefix) {
 // projectPath or a Git root (including worktrees). Never mix settings from two
 // projects or mistake the user's ~/.claude for an enclosing project.
 function claudeProjectSettings(cwd, roots) {
-  for (let dir = path.resolve(cwd); !samePath(dir, os.homedir()); dir = path.dirname(dir)) {
+  for (const dir of ancestors(cwd)) {
+    if (samePath(dir, os.homedir())) break;
     const config = path.join(dir, '.claude');
     const local = readJson(path.join(config, 'settings.local.json'));
     const shared = readJson(path.join(config, 'settings.json'));
     if (local || shared || roots.some(root => samePath(root, dir)) || fs.existsSync(path.join(dir, '.git')))
       return { ...shared?.enabledPlugins, ...local?.enabledPlugins };
-    if (path.dirname(dir) === dir) break;
   }
   return {};
 }
@@ -436,9 +448,7 @@ function enabledPluginIds(name, cwd = process.cwd()) {
   const data = readJson(path.join(pluginsDir(), 'installed_plugins.json'));
   if (!data) return null;
   const userEnabled = readJson(path.join(configDir(), 'settings.json'))?.enabledPlugins || {};
-  const norm = (p) => { const r = path.resolve(p); return process.platform === 'win32' ? r.toLowerCase() : r; };
-  const here = norm(cwd);
-  const inside = (root) => { const r = norm(root); return here === r || here.startsWith(r.endsWith(path.sep) ? r : r + path.sep); };
+  const inside = (root) => ancestors(cwd).some((dir) => samePath(dir, root));
   const plugins = data.plugins || data;
   const copilot = process.env.ALDC_FACTORY_HOST === 'copilot' || process.env.COPILOT_CLI;
   const enabled = copilot ? userEnabled : {

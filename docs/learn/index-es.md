@@ -55,6 +55,7 @@ Los tres clientes comparten los planes. Detén la ejecución antes de cambiar de
 
 | Página | Con qué te quedas |
 | --- | --- |
+| [Curso interactivo](https://javiarmesto.github.io/ALDC-AL-Development-Collection/course/?lang=es) | Diez módulos con ejercicios y una práctica, y una versión para agentes IA |
 | [Tu primer requisito](first-steps-es.md) | El método de principio a fin, sobre un ejemplo, en el taller y en la fábrica |
 | [Pasar desde Copilot Chat](from-copilot-chat-es.md) | Cómo traer un proyecto 5.3.0 sin perder su historia |
 | [Por qué el plugin](why-the-plugin-es.md) | Por qué el trabajo nuevo está allí, y por qué menos agentes hacen mejor el mismo trabajo |

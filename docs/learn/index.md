@@ -52,6 +52,7 @@ All three clients share the same plans. Stop one runner before switching clients
 
 | Page | What you take away |
 | --- | --- |
+| [Interactive course](https://javiarmesto.github.io/ALDC-AL-Development-Collection/course/?lang=en) | Ten modules with exercises and a lab, and a version for AI agents |
 | [Your first requirement](first-steps.md) | The method, end to end, on one example, in the workshop and in the factory |
 | [Moving from Copilot Chat](from-copilot-chat.md) | How to bring a 5.3.0 project across without losing its history |
 | [Why the plugin](why-the-plugin.md) | Why new work moved, and why fewer agents do the same job better |

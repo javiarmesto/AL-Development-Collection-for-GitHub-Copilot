@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Curso de ALDC</title>
+<meta name="claude:search" content="Interactive course on using ALDC 6.2 with Claude Code for Business Central AL development, in Spanish and English. A learner walks a requirement through its approval gates, then follows ten modules with quizzes, ordering tasks, a factory simulator, an error clinic and a hands-on lab. It also holds a course written for AI agents. Navy header with cyan steps and magenta decision diamonds.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;750&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#11132f);--ink:light-dark(#23254a,#eceaf5);--soft:light-dark(#5a5b74,#b3b3cc);--panel:light-dark(#f3f1ea,#1b1e47);--line:light-dark(#d8d5cc,#363a70);--navy:#1e2160;--cy:light-dark(#0b7484,#4bd7e8);--mg:light-dark(#b82474,#ff7dbb);--ok:light-dark(#0f6d65,#5fd6c5);--code:light-dark(#1e2160,#0a0b22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+.w{max-width:1160px;margin:auto;padding-inline:max(5vw,16px)}
+a{color:var(--cy)}h1,h2,h3,p{margin:0}h1{font-size:clamp(32px,5vw,52px);line-height:1.05;font-weight:750;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.15;letter-spacing:-.01em}h3{font-size:20px;line-height:1.3;margin-top:28px}
+button,select{font:600 16px/1.2 Inter,system-ui,sans-serif;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px 16px;cursor:pointer}
+button:hover{border-color:var(--cy)}:focus-visible{outline:3px solid #22cce0;outline-offset:2px}
+.pri{background:#22cce0;border-color:#22cce0;color:#11132f}.hum{background:#c72f83;border-color:#c72f83;color:#fff}
+code,pre,kbd{font-family:"JetBrains Mono",Consolas,monospace;font-size:.9em}code{overflow-wrap:anywhere}
+kbd{border:1px solid var(--line);border-bottom-width:3px;border-radius:4px;padding:1px 6px;white-space:nowrap}
+header{background:var(--navy);color:#fff}header .w{display:flex;gap:12px;align-items:center;padding-block:10px;flex-wrap:wrap}
+header a{color:#fff;text-decoration:none;font-weight:700;display:flex;gap:10px;align-items:center;min-height:44px}header svg{width:34px}
+#lang{margin-left:auto;display:flex}#lang button{background:none;color:#fff;border-color:#6a6da8;border-radius:0}#lang button[aria-pressed=true]{background:#fff;color:var(--navy)}
+#hero{background:var(--navy);color:#fff;padding-block:clamp(20px,4vw,52px) clamp(28px,4vw,56px)}
+#hero .sub{color:#d5d6f0;max-width:62ch;margin-top:14px;font-size:17px}
+.sim{margin-top:28px;background:#272b74;border-radius:10px;padding:clamp(16px,2.5vw,30px)}
+.modes{display:flex;flex-wrap:wrap;gap:8px}.modes button{background:none;color:#fff;border-color:#7377b8}.modes button[aria-pressed=true]{background:#fff;color:var(--navy)}
+.track{display:flex;align-items:flex-start;margin:26px 0 20px;list-style:none;padding:0}
+.track li{flex:1;margin:0;padding-inline:3px;text-align:center;position:relative;font-size:13px;line-height:1.25;color:#c3c5ea}
+.track li+li::before{content:"";position:absolute;top:13px;right:50%;width:100%;height:4px;background:#4c50a0}.track li.past::before,.track li.now::before{background:#22cce0}
+.track i{display:block;width:22px;height:22px;margin:4px auto 10px;border-radius:50%;background:#4c50a0;position:relative;z-index:1;border:4px solid #272b74;box-shadow:0 0 0 2px #7377b8}
+.track .g i{border-radius:3px;transform:rotate(45deg);background:#272b74;box-shadow:0 0 0 3px #ff7dbb}
+.track .past i{background:#22cce0;box-shadow:0 0 0 2px #22cce0}.track .g.past i{background:#ff7dbb;box-shadow:0 0 0 3px #ff7dbb}
+.track .now i{background:#fff;box-shadow:0 0 0 5px #22cce0}.track .g.now i{box-shadow:0 0 0 5px #ff7dbb}.track .now{color:#fff;font-weight:600}
+.scene{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 28px;align-items:end;min-height:150px}
+.scene h2{font-size:24px}.scene p{max-width:64ch;margin-top:8px}.scene small{font-size:14px;color:#9fe9f3;font-weight:600}.scene .gate small{color:#ffb3d6}.scene code{color:#9fe9f3}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+main{padding-block:clamp(32px,5vw,64px)}
+.mods{list-style:none;padding:0;margin:26px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:48px}
+.mods a{display:flex;gap:16px;align-items:baseline;padding:16px 0;border-top:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600;font-size:18px}
+.mods a:hover b{text-decoration:underline}.mods b{flex:1;font-weight:600}.mods span{color:var(--soft);font-size:14px;font-weight:400;white-space:nowrap}.mods .d span{color:var(--ok);font-weight:600}
+nav.tabs{background:var(--panel);border-bottom:1px solid var(--line)}nav.tabs .w{display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+nav.tabs a{flex:none;padding:12px;color:var(--soft);text-decoration:none;font-size:14px;font-weight:600;border-bottom:3px solid transparent}nav.tabs a[aria-current]{color:var(--ink);border-color:var(--cy)}
+article{max-width:820px}article>p,article>ul,article>ol{margin-top:14px;max-width:70ch}article .lead{font-size:19px;line-height:1.5;color:var(--soft);margin-top:14px}
+li+li{margin-top:7px}ul,ol{padding-left:22px}
+.cmd{margin-top:12px;background:var(--code);color:#fff;border-radius:8px;overflow:hidden}.cmd div{display:flex;align-items:center;gap:10px;padding:6px 6px 0 16px;font-size:13px;color:#b9bce6}.cmd div button{margin-left:auto;background:none;color:#fff;border-color:#5a5ea8;font-size:14px;padding:6px 12px}
+.cmd pre{margin:0;padding:6px 16px 14px;white-space:pre-wrap;overflow-wrap:anywhere}.cmd.bad{opacity:.75}.cmd.bad pre{text-decoration:line-through}
+table{border-collapse:collapse;width:100%;margin-top:14px;font-size:15px}th{text-align:left;font-size:14px;color:var(--soft)}th,td{padding:10px 14px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.note{background:light-dark(#fbe6f0,#4a1c4b);padding:16px 20px;border-radius:8px;margin-top:22px;max-width:none}
+.ex{background:var(--panel);border-radius:10px;padding:clamp(16px,2.5vw,26px);margin-top:32px}.ex>small{font-weight:600;color:var(--cy);font-size:14px}.ex>p{font-weight:600;font-size:18px;margin-top:4px}
+.opt{display:block;width:100%;text-align:left;margin-top:10px;font-weight:400;line-height:1.4}.opt.y{border:2px solid var(--ok)}.opt.n{border:2px solid var(--mg)}
+.fb{margin-top:12px;min-height:1.6em}.y b.v,.fb.y b{color:var(--ok)}.n b.v,.fb.n b{color:var(--mg)}
+.it{padding:14px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:center}.it:first-of-type{margin-top:12px}.it .fb{grid-column:1/-1;margin:0;min-height:0}.it.bad{background:light-dark(#fbe6f0,#4a1c4b)}
+label.ck{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}label.ck input{width:24px;height:24px;flex:none;accent-color:#0b8293}label.ck code{display:block;color:var(--soft);font-size:14px}
+.clin{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}.clin>code{font-weight:600;font-size:16px;color:var(--mg)}
+.out{white-space:pre-wrap;margin:10px 0 0;padding:12px 16px;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere;font-size:14px}
+.end{display:flex;flex-wrap:wrap;gap:10px;margin-top:40px;padding-top:24px;border-top:1px solid var(--line)}.end a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;font-weight:600;text-decoration:none;border-radius:6px;border:1px solid var(--line)}
+#md{max-height:70vh;overflow:auto;white-space:pre-wrap;background:var(--panel);padding:20px;border-radius:8px;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+footer{background:var(--panel);font-size:14px;color:var(--soft);padding-block:28px}footer p+p{margin-top:8px}
+@media(max-width:820px){.track{gap:0}.track span{display:none}.track li.now span{display:block;position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;top:36px}.track{margin-bottom:44px}.track li:first-child.now span{left:0;transform:none}.track li:last-child.now span{left:auto;right:0;transform:none}.track i{width:16px;height:16px;border-width:2px}.track li+li::before{top:10px}.scene{grid-template-columns:minmax(0,1fr)}.mods{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 0}.stack td::before{content:attr(data-l);display:block;font-size:13px;color:var(--soft)}.it{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<header><div class="w"><a href="#inicio"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14.5 47.5 28.8 17.8C30 15.2 31 14 32.4 14s2.4 1.2 3.6 3.8l14 29.7" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M21.5 35.5H38" stroke="#22cce0" stroke-width="5" stroke-linecap="round"/><path d="m42.5 28 7.5 7.5-7.5 7.5-7.500-7.500z" fill="#c72f83"/></svg><span id="brand">Curso de ALDC</span></a>
+<div id="lang" role="group" aria-label="Idioma / Language"><button id="l-es" type="button">ES</button><button id="l-en" type="button">EN</button></div></div></header>
+<div id="app"></div>
+<footer><div class="w" id="foot"></div></footer>
+<script src="contenido.js"></script>
+<script>
+{
+const KEY='aldc-curso-v1';
+let S={lang:null,done:{},ck:{},sim:0,mode:'workshop',said:'',dec:0,ord:{},sel:{},f:null,ans:{}};
+try{S={...S,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
+const Q=new URLSearchParams(location.search).get('lang');if(Q==='es'||Q==='en')S.lang=Q;
+if(!S.lang)S.lang=(navigator.language||'es').startsWith('en')?'en':'es';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const L=x=>Array.isArray(x)?x[S.lang==='es'?0:1]:x;
+const T=k=>L(UI[k]);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const $=s=>document.querySelector(s);
+const TOTAL=MODULES.length-1;
+
+const cmd=(t,cap,o={})=>`<div class="cmd ${o.bad?'bad':''}"><div><span>${esc(o.file||(o.bad?T('vague'):cap?L(cap):o.chat?T('inclaude'):T('terminal')))}</span><button type="button" data-copy>${T('copy')}</button></div><pre>${esc(t)}</pre></div>`;
+const fb=(ok,t)=>`<div class="fb ${ok?'y':'n'}" role="status"><b>${ok?T('right'):T('notyet')}</b>${L(t).replace(/^(Correcto|Correct|Exacto|Exactly|Sí|Yes|Bien|Right|No)\.\s+/,'')}</div>`;
+const choices=(key,opts)=>{const a=S.ans[key];return opts.map((o,i)=>`<button type="button" class="opt ${a===i?(o[2]?'y':'n'):''}" data-ans="${key}" data-i="${i}" aria-pressed="${a===i}">${L(o[0])}</button>`).join('')+(a!=null?fb(o2(opts,a),opts[a][1]):'')};
+const o2=(opts,a)=>!!opts[a][2];
+const ex=(q,body)=>`<section class="ex"><small>${T('exercise')}</small>${q?`<p>${L(q)}</p>`:''}${body}</section>`;
+const orderOf=(k,n)=>S.ord[k]?.o||(S.ord[k]={o:[...Array(n).keys()].map(i=>(i*2+1)%(n%2?n:n+1)).filter(i=>i<n),r:null}).o;
+
+function block(b){
+ if(b.h)return`<h3>${L(b.h)}</h3>`;
+ if(b.p)return`<p>${L(b.p)}</p>`;
+ if(b.ul)return`<ul>${b.ul.map(x=>`<li>${L(x)}</li>`).join('')}</ul>`;
+ if(b.ol)return`<ol>${b.ol.map(x=>`<li>${L(x)}</li>`).join('')}</ol>`;
+ if(b.cmd)return cmd(S.lang==='en'&&b.en||b.cmd,b.cap,b);
+ if(b.note)return`<p class="note">${L(b.note)}</p>`;
+ if(b.table)return`<table class="stack"><thead><tr>${b.table.map(h=>`<th>${L(h)}</th>`).join('')}</tr></thead><tbody>${b.rows.map(r=>`<tr>${r.map((c,i)=>`<td data-l="${esc(L(b.table[i]))}">${L(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+ if(b.quiz)return ex(b.q,choices(b.quiz,b.opts));
+ if(b.check)return b.items.map((x,i)=>`<label class="ck"><input type="checkbox" id="ck-${b.check}-${i}" data-ck="${b.check}-${i}" ${S.ck[b.check+'-'+i]?'checked':''}><span>${x[S.lang==='es'?0:1]}${x[2]?`<code>${esc(x[2])}</code>`:''}</span></label>`).join('');
+ if(b.order){const o=orderOf(b.order,b.items.length),r=S.ord[b.order].r;return ex(b.q,o.map((x,i)=>`<div class="it ${r!=null&&r===i?'bad':''}"><span>${L(b.items[x])}</span><span class="row"><button type="button" data-mv="${b.order}" data-i="${i}" data-d="-1" aria-label="${T('up')}: ${esc(L(b.items[x]))}" ${i?'':'disabled'}>↑</button><button type="button" data-mv="${b.order}" data-i="${i}" data-d="1" aria-label="${T('down')}: ${esc(L(b.items[x]))}" ${i<o.length-1?'':'disabled'}>↓</button></span></div>`).join('')+`<div class="row" style="margin-top:14px"><button type="button" class="pri" data-oc="${b.order}">${T('check')}</button></div>`+(r==null?'':r<0?fb(true,UI.orderok):fb(false,UI.orderko)))}
+ if(b.route)return ex(b.q,b.items.map((it,i)=>{const k=b.route+i,v=S.sel[k];return`<div class="it"><label for="${k}">${L(it[0])}</label><select id="${k}" data-sel="${k}"><option value="">${T('choose')}</option>${b.opts.map(o=>`<option ${v===o?'selected':''} value="${o}">/aldc:${o}</option>`).join('')}</select>${v?(v===it[1]?fb(true,it[2]):fb(false,it[2])):''}</div>`}).join(''));
+ if(b.gates)return ex(null,b.items.map((it,i)=>{const k=b.gates+i,a=S.ans[k];return`<div class="it"><span>«${L(it[0])}»</span><span class="row"><button type="button" data-ans="${k}" data-i="1" aria-pressed="${a===1}">${T('advances')}</button><button type="button" data-ans="${k}" data-i="0" aria-pressed="${a===0}">${T('stays')}</button></span>${a!=null?fb(!!a===it[1],it[2]):''}</div>`}).join(''));
+ if(b.clinic)return`<section class="ex">${b.items.map((it,i)=>`<div class="clin"><code>${esc(it.msg)}</code>${choices(b.clinic+i,it.opts)}</div>`).join('')}</section>`;
+ if(b.factory){const f=S.f||(S.f={o:Object.fromEntries(FACTORY.opts.map(x=>[x[0],x[2]])),r:null});let out='';
+  if(f.r!=null)out=f.r==='ok'?`<div class="fb y" role="status"><p>exit 0 · <code>outcome: finished</code></p><p>${L(FACTORY.ok)}</p><p>${L(f.o.tests?FACTORY.t1:FACTORY.t0)}</p></div>`:`<div class="fb n" role="status"><p>exit 1 · <code>blocked.md</code></p><pre class="out">${esc(FACTORY.fails[f.r][0])}</pre><p style="margin-top:10px">${L(FACTORY.fails[f.r][1])}</p></div>`;
+  return`<section class="ex">${FACTORY.opts.map(x=>`<label class="ck"><input type="checkbox" id="f-${x[0]}" data-f="${x[0]}" ${f.o[x[0]]?'checked':''}><span>${L(x[1])}</span></label>`).join('')}<button type="button" class="pri" data-run>${T('run')}</button>${out}</section>`}
+ if(b.lab)return files()+LAB.map((s,i)=>`<h3>${L(s.t)}</h3><p>${L(s.d)}</p>${s.cmd?cmd(L(s.cmd)):''}<p><b>${T('expected')}</b></p><pre class="out">${esc(L(s.out))}</pre>${s.fix?`<p>${L(s.fix)}</p>`:''}${(s.more||[]).map(c=>cmd(c)).join('')}<label class="ck"><input type="checkbox" id="lab-${i}" data-ck="lab-${i}" ${S.ck['lab-'+i]?'checked':''}><span>${T('doneStep')}</span></label>`).join('')+`<p class="note">${L(['<b>Si repites el control previo al final, seguirá bloqueado.</b> Es lo esperado: comparar la petición con la especificación necesita un modelo, y el anfitrión de pruebas no lo tiene. Con <code>--host claude</code> se haría de verdad, con consumo.','<b>If you repeat the preflight at the end, it will still be blocked.</b> That is expected: comparing the request with the specification needs a model, and the test host has none. With <code>--host claude</code> it would run for real, with consumption.'])}</p>`;
+ if(b.agent)return agent();
+ return'';
+}
+const APP=window.chrome?.webview;
+const SITE=/(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
+let DL=null;
+// En un artefacto de Claude la descarga pasa por esta capacidad; fuera de él no existe.
+if(!APP&&!SITE)window.claude?.use?.('downloads').then(d=>{DL=d;if(d)document.querySelectorAll('[data-zip]').forEach(b=>b.hidden=false)}).catch(()=>{});
+const files=()=>APP?`<p>${L(['Los ficheros del curso ya están en tu equipo. Abre una terminal en su carpeta y ejecuta ahí los comandos.','The course files are already on your computer. Open a terminal in their folder and run the commands there.'])}</p><div class="row" style="margin-top:12px"><button type="button" class="pri" data-app="terminal">${L(['Abrir terminal aquí','Open terminal here'])}</button><button type="button" data-app="carpeta">${L(['Abrir la carpeta','Open the folder'])}</button></div>`:SITE?`<p>${L(['Los comandos se ejecutan en la carpeta del curso. Descárgala, descomprímela y abre ahí una terminal.','The commands run in the course folder. Download it, unzip it and open a terminal there.'])}</p><p><a href="aldc-curso.zip" download>${L(['Descargar la carpeta del curso (ZIP)','Download the course folder (ZIP)'])}</a></p>`:`<p>${L(['Los comandos se ejecutan en la carpeta <code>aldc-curso</code>. Si lees el curso en la web, consigue antes estos ficheros y respeta sus carpetas:','The commands run in the <code>aldc-curso</code> folder. If you are reading the course on the web, first get these files and keep their folders:'])}</p><p><button type="button" class="pri" data-zip ${DL?'':'hidden'}>${L(['Descargar la carpeta del curso (ZIP)','Download the course folder (ZIP)'])}</button></p><ul>${['practica/crear-practica.mjs','agentes/corregir.mjs','agentes/examen.json','agentes/curso-agente.'+S.lang+'.md'].map(f=>`<li><a href="${f}" target="_blank" rel="noopener"><code>${f}</code></a> <button type="button" data-file="${f}" aria-label="${T('copy')}: ${f}">${T('copy')}</button></li>`).join('')}</ul>`;
+function agent(){const f=`agentes/curso-agente.${S.lang}.md`;setTimeout(()=>loadMd(f));
+ return`<h3>${L(['Cómo dárselo a un agente','How to give it to an agent'])}</h3><p>${L(['Abre Claude Code en la carpeta del curso y pega este encargo. El agente estudia, hace la práctica con las herramientas reales y se examina.','Open Claude Code in the course folder and paste this brief. The agent studies, does the lab with the real tools and takes the exam.'])}</p>`+
+ cmd(L(['Lee completo agentes/curso-agente.es.md y sigue la sección 11: haz la práctica en una carpeta nueva fuera del curso y después el examen, sin leer corregir.mjs antes de responder. Al final dime el resultado de los dos correctores y qué secciones tuviste que releer. No uses ningún comando que llame a un modelo.','Read agentes/curso-agente.en.md in full and follow section 11: do the lab in a new folder outside the course, then the exam, without reading corregir.mjs before you answer. At the end tell me the result of both graders and which sections you had to reread. Do not use any command that calls a model.']),null,{chat:true})+files()+
+ `<p>${L(['Se supera con 13 de 15 y sin fallar ninguna pregunta crítica. Aprobar no da permiso para saltarse un punto de control.','It passes with 13 of 15 and no critical question failed. Passing gives no permission to skip a gate.'])}</p>
+ <h3>${L(['Qué cambia respecto a tu curso','What differs from your course'])}</h3>`+
+ block({table:[['Para ti','For you'],['Para el agente','For the agent']],rows:[[['Explicaciones y ejemplos','Explanations and examples'],['Reglas y tablas de decisión','Rules and decision tables']],[['Qué mirar antes de aprobar','What to look at before approving'],['Cuándo parar y qué no aprobar nunca','When to stop and what never to approve']],[['Cómo leer un bloqueo','How to read a block'],['Señal, causa y acción permitida','Signal, cause and allowed action']],[['Ejercicios con respuesta comentada','Exercises with explained answers'],['Correctores que devuelven JSON','Graders that return JSON']]]})+
+ `<h3>${L(['Texto del curso','Course text'])}</h3><div class="row" style="margin:12px 0"><button type="button" class="pri" id="mdcopy">${L(['Copiar el curso','Copy the course'])}</button></div><pre id="md" tabindex="0">…</pre>`}
+async function loadMd(f){const e=$('#md');if(!e)return;try{const r=await fetch(f);if(!r.ok)throw 0;e.textContent=await r.text()}catch{e.innerHTML=`<a href="${f}">${f}</a>`}}
+
+function hero(){const steps=PATH.filter(p=>S.mode==='workshop'||!p.workshop);if(S.sim>steps.length)S.sim=0;const end=S.sim===steps.length,c=steps[S.sim];
+ const tr=steps.map((p,i)=>`<li class="${p.gate?'g':''} ${i<S.sim?'past':i===S.sim?'now':''}"><i></i><span>${p.gate?T('your'):L(p.short||p.name)}</span></li>`).join('');
+ const sc=end?`<div><h2>${T('done').replace('{n}',S.dec)}</h2><p>${L(['Ahora hazlo de verdad: empieza por la instalación.','Now do it for real: start with the installation.'])}</p></div><div class="row"><button type="button" data-sim="0">${T('again')}</button><button type="button" class="pri" data-go="instalar">${T('start')}</button></div>`
+ :c.gate?`<div class="gate"><small>${T('your')} · ${L(c.name)}</small><h2>${L(c.ask)}</h2></div><div class="row"><button type="button" class="hum" data-ok>${T('ok')}</button><button type="button" data-no>${T('change')}</button></div>`
+ :`<div><small>${L(c.who)}</small><h2>${L(c.name)}</h2><p>${S.said?L(S.said):L(c.text)}</p><p><code>${esc(c.file)}</code></p></div><div class="row"><button type="button" class="pri" data-sim="${S.sim+1}">${T('go')}</button></div>`;
+ return`<section id="hero"><div class="w"><h1>${T('h1')}</h1><p class="sub">${T('sub')}</p><div class="sim"><div class="modes" role="group"><button type="button" data-mode="workshop" aria-pressed="${S.mode==='workshop'}">${T('workshop')}</button><button type="button" data-mode="factory" aria-pressed="${S.mode==='factory'}">${T('factory')}</button></div><ol class="track">${tr}</ol><div class="scene" aria-live="polite">${sc}</div></div></div></section>`}
+function home(){return hero()+`<main><div class="w"><h2>${T('modules')}</h2><p style="margin-top:8px;color:var(--soft)">${T('modsub')}</p><ol class="mods">${MODULES.map(m=>`<li style="margin:0"><a href="#${m.id}" class="${S.done[m.id]?'d':''}"><b>${L(m.title)}</b><span>${S.done[m.id]?T('ready'):m.min?m.min+' '+T('min'):'IA · AI'}</span></a></li>`).join('')}</ol></div></main>`}
+function view(m){const i=MODULES.indexOf(m),p=MODULES[i-1],n=MODULES[i+1];
+ return`<nav class="tabs"><div class="w">${MODULES.map(x=>`<a href="#${x.id}" ${x===m?'aria-current="page"':''}>${L(x.title)}${S.done[x.id]?' ✓':''}</a>`).join('')}</div></nav><main><div class="w"><article><h1>${L(m.title)}</h1><p class="lead">${L(m.lead)}</p>${m.blocks.map(block).join('')}<div class="end">${m.min?`<button type="button" class="pri" data-done="${m.id}" aria-pressed="${!!S.done[m.id]}">${S.done[m.id]?T('marked')+' ✓':T('mark')}</button>`:''}<a href="#${p?p.id:'inicio'}">${p?T('prev'):T('home')}</a>${n?`<a href="#${n.id}">${T('next')}: ${L(n.title)}</a>`:''}</div></article></div></main>`}
+function draw(top){document.documentElement.lang=S.lang;$('#brand').textContent=document.title=T('title');for(const l of['es','en'])$('#l-'+l).setAttribute('aria-pressed',S.lang===l);
+ const m=MODULES.find(x=>'#'+x.id===location.hash);const nav=$('nav.tabs .w'),x=nav?nav.scrollLeft:0;
+ $('#app').innerHTML=m?view(m):home();
+ const nn=$('nav.tabs .w');if(nn){nn.scrollLeft=x;const c=nn.querySelector('[aria-current]');if(top)nn.scrollLeft=c.offsetLeft-nn.offsetLeft-40}
+ const d=Object.values(S.done).filter(Boolean).length;
+ $('#foot').innerHTML=`<p><b>${d}/${TOTAL}</b> ${L(['módulos hechos','modules done'])}</p><p>${T('src')}: ALDC 6.2.2 · ${L(['contratos y guías del repositorio','repository contracts and guides'])} (<a href="https://javiarmesto.github.io/ALDC-AL-Development-Collection/">${L(['documentación','documentation'])}</a>, <a href="https://github.com/javiarmesto/ALDC-AL-Development-Collection">GitHub</a>) · <a href="https://code.claude.com/docs/en/vs-code">Claude Code ${L(['en','in'])} VS Code</a> · ${L(['Diciembre de 2026. El caso shelf-life es un ejemplo ficticio.','December 2026. The shelf-life case is a fictional example.'])}</p>`;
+ if(top)scrollTo(0,0);save()}
+const refocus=q=>{const e=q&&$(q);if(e)e.focus({preventScroll:true})};
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const D=b.dataset;
+ if(b.id==='l-es'||b.id==='l-en'){S.lang=b.id.slice(2);if(location.search)history.replaceState(null,'',location.pathname+location.hash);return draw()}
+ if('copy'in D||b.id==='mdcopy'){const t=b.id?$('#md').textContent:b.closest('.cmd').querySelector('pre').textContent,o=b.textContent;try{await navigator.clipboard.writeText(t);b.textContent=T('copied')}catch{b.textContent=T('manual')}setTimeout(()=>b.textContent=o,1600);return}
+ if('zip'in D){const o=b.textContent;try{const q=await fetch('aldc-curso.zip');if(!q.ok)throw 0;await DL.save({filename:'aldc-curso.zip',data:await q.blob()});b.textContent=L(['Descargado','Downloaded'])}catch(e){b.textContent=e?.code==='declined'?o:L(['No se pudo descargar: copia los ficheros de abajo','Could not download: copy the files below'])}setTimeout(()=>b.textContent=o,2500);return}
+ if(D.file){const o=T('copy');try{const q=await fetch(D.file);if(!q.ok)throw 0;await navigator.clipboard.writeText(await q.text());b.textContent=T('copied')}catch{b.textContent=L(['No se pudo copiar','Could not copy'])}setTimeout(()=>b.textContent=o,1600);return}
+ if(D.app){APP?.postMessage(D.app);return}
+ if(D.mode){S.mode=D.mode;S.sim=0;S.dec=0;S.said='';draw();return refocus(`[data-mode=${D.mode}]`)}
+ if(D.sim){S.sim=+D.sim;S.said='';if(!S.sim)S.dec=0;draw();return refocus('.scene button')}
+ if('ok'in D){S.sim++;S.dec++;S.said='';draw();return refocus('.scene button')}
+ if('no'in D){const st=PATH.filter(p=>S.mode==='workshop'||!p.workshop),c=st[S.sim];S.said=c.fix;S.dec++;S.sim=st.indexOf(PATH[c.back]);draw();return refocus('.scene button')}
+ if(D.go){location.hash=D.go;return}
+ if(D.ans){S.ans[D.ans]=+D.i;draw();return refocus(`[data-ans="${D.ans}"][data-i="${D.i}"]`)}
+ if(D.mv){const r=S.ord[D.mv],i=+D.i,j=i+ +D.d;[r.o[i],r.o[j]]=[r.o[j],r.o[i]];r.r=null;draw();return refocus(`[data-mv=${D.mv}][data-i="${j}"][data-d="${D.d}"]:not(:disabled)`)}
+ if(D.oc){const r=S.ord[D.oc];r.r=r.o.findIndex((x,i)=>x!==i);draw();return refocus(`[data-oc=${D.oc}]`)}
+ if('run'in D){const o=S.f.o;S.f.r=['git','request','decided','approved','green'].find(k=>!o[k])||'ok';draw();return refocus('[data-run]')}
+ if(D.done){S.done[D.done]=!S.done[D.done];draw();return refocus('[data-done]')}
+});
+document.addEventListener('change',e=>{const D=e.target.dataset;
+ if(D.ck){S.ck[D.ck]=e.target.checked;save()}
+ if(D.f){S.f.o[D.f]=e.target.checked;S.f.r=null;draw();refocus('#f-'+D.f)}
+ if(D.sel){S.sel[D.sel]=e.target.value;draw();refocus('#'+D.sel)}});
+addEventListener('hashchange',()=>{S.said='';draw(true)});
+draw(true);
+}
+</script></body></html>

@@ -142,6 +142,7 @@ nav:
   - BCQuality (reviews/audits): bcquality.md
   - Three hosts in one repository: two-hosts.md
   - Move from 5.3.0 to the plugin: migrate-from-5.3.md
+  - Interactive course: course/?lang=en
   - Learn ALDC 6.2:
     - Overview: learn/index.md
     - Your first requirement: learn/first-steps.md
@@ -201,6 +202,7 @@ nav:
     - Antes de aprobar: control-previo-especificacion-es.md
     - Antes de entregar: control-coherencia-es.md
     - Evaluación de CRONUS-042: cronus-042-regenerado-es.md
+    - Curso interactivo: course/?lang=es
     - Aprende ALDC: learn/index-es.md
     - Tu primer requisito: learn/first-steps-es.md
     - Pasar desde Copilot Chat: learn/from-copilot-chat-es.md
@@ -210,8 +212,13 @@ nav:
     - Diagnóstico: doctor-es.md
     - Historial de cambios: CHANGELOG-es.md
 
+hooks:
+  - scripts/mkdocs_course.py
+
 # Product documentation only.
 exclude_docs: |
+  # Standalone page: scripts/mkdocs_course.py copies it without rendering.
+  /course/
   worklogs/
   TEST-VSIX.md
 

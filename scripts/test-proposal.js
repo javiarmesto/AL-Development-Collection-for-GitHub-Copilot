@@ -265,9 +265,22 @@ test('a complete proposal stops before the first question when design is unavail
   assert.deepEqual(calls,[]);
   assert.deepEqual(JSON.parse(fs.readFileSync(first.manifest)).calls,[]);
   assert.match(blocked.reason,/al-feature-design/);
+  // The questions stage still requires jsonschema, even without feature design.
+  // Check the interpreter independently of the proposal's environment report.
+  const schema=require('node:child_process').spawnSync(E.python(),
+    ['-c','import importlib.util; print(importlib.util.find_spec("jsonschema") is not None)'],
+    {encoding:'utf8',windowsHide:true,timeout:15000});
+  assert.equal(schema.status,0,schema.error?.message || schema.stderr);
   const partial=await P.run({...opts,resume:true,through:'questions'});
-  assert.equal(partial.outcome,'paused');
-  assert.deepEqual(calls,['researcher']);
+  if (schema.stdout.trim()==='False') {
+    assert.equal(partial.outcome,'blocked');
+    assert.match(partial.reason,/Python jsonschema/);
+    assert.deepEqual(calls,[]);
+    assert.deepEqual(JSON.parse(fs.readFileSync(first.manifest)).calls,[]);
+  } else {
+    assert.equal(partial.outcome,'paused',partial.reason);
+    assert.deepEqual(calls,['researcher']);
+  }
 });
 
 test('missing converter or invalid schema cannot spend proposal calls even when the skill exists',async t=>{

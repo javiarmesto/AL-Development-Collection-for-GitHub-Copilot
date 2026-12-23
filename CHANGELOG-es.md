@@ -4,6 +4,11 @@
 
 Este historial reúne las notas disponibles en español. El [historial completo en inglés](CHANGELOG.md) incluye las versiones que solo se documentaron en ese idioma.
 
+## Sin publicar
+
+- El sondeo de BCQuality muestra las capas activas, las huellas de artículos y proveedor, los dominios de revisión y diseño, el estado del índice y los proveedores duplicados. Usa `--step probe --expect-bcquality <huella>` para comprobar una referencia de confianza sin modelo.
+- La evaluación completa de propuestas comprueba los requisitos de diseño antes de la primera consulta. Al reanudar detecta cambios de contenido aunque la versión de BCQuality siga igual. La revisión de código independiente puede trabajar sin la habilidad de diseño.
+
 ## [Plugin ALDC 6.3.0 estable](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.3.0) - 2026-12-23
 
 - La factoría acepta la respuesta válida de BCQuality para un dominio sin artículos coincidentes (`completed` o `no-knowledge`, sin lecturas ni hallazgos) si incluye un motivo concreto. El dominio consta como `not-applicable`, nunca como revisado. Una respuesta sin motivo sigue impidiendo aprobar y conserva el resultado declarado. En Claude Code, una clasificación amplia sin respuesta utilizable se repite una vez. Si vuelve a fallar, quedan registradas la revisión completa y la respuesta recibida. Las exclusiones pueden indicar varios ficheros modificados. Los resúmenes de dominios nuevos no pueden omitir la matriz de cobertura.

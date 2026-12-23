@@ -161,3 +161,171 @@ for (const name of ['claude','copilot','codex']) test(name+' proposal checks inp
   await assert.rejects(P.run(resume),/inputs changed/);
   assert.equal(fs.existsSync(path.join(project,'.claude')),false);
 });
+
+
+function providerFixture(t) {
+  const x=fixture(t);
+  const {put,dir,project}=x;
+  put('plugin.json',JSON.stringify({name:'bcquality',version:'1.11.0'}));
+  for (const name of ['al-code-review','al-knowledge','al-plan-guidance'])
+    put('skills/'+name+'/SKILL.md',name);
+  put('microsoft/skills/review/al-security-review.md','Security');
+  put('tools/validate_knowledge_response.py','import sys\nsys.exit(0)\n');
+  put('schemas/knowledge-response.schema.json','{}');
+  const env={BCQUALITY_HOME:dir,ALDC_FACTORY_HOST:'copilot',COPILOT_HOME:path.join(dir,'profile')};
+  function provider() {return F.bcqProvider(project,env);}
+  function probe(expected) {return F.bcqStep({project,req:'demo',host:{name:'copilot'},step:'probe',bcquality:provider(),expected});}
+  function design() {
+    put('skills/al-feature-design/SKILL.md','Design');
+    put('microsoft/skills/development/al-feature-design.md','Design action');
+    put('microsoft/knowledge/feature-design/sample.md','Example');
+    put('schemas/feature-design-report.schema.json','{"type":"object"}');
+    put('tools/ConvertTo-FeatureDesignMarkdown.ps1','Write-Output ok');
+    for (const name of ['entry','read','do']) put('skills/'+name+'.md',name);
+  }
+  return {...x,env,provider,probe,design};
+}
+
+test('probe compares effective articles and capabilities even at the same provider version',async t=>{
+  const x=providerFixture(t);
+  x.design();
+  x.put('community/knowledge/security/guard.md','Community');
+  const a=await x.probe();
+  assert.equal(a.result,'available');
+  assert.equal(a.health.articleCount,3);
+  assert.deepEqual(a.health.reviewDomains,['security']);
+  assert.deepEqual(a.health.designDomains,['feature-design']);
+  assert.deepEqual(a.health.missingReviewers,[]);
+  assert.equal(a.health.design.ready,true);
+  assert.equal(a.health.index.state,'missing');
+  assert.match(a.health.fingerprint,/^[a-f0-9]{64}$/);
+  assert.equal((await x.probe(a.health.fingerprint)).result,'available');
+  x.put('knowledge-index.json','{}');
+  const invalid=await x.probe(a.health.fingerprint);
+  assert.equal(invalid.health.index.state,'invalid');
+  assert.equal(invalid.result,'available');
+  x.put(x.article,'Updated');
+  const b=await x.probe(a.health.fingerprint);
+  assert.equal(b.result,'failed');
+  assert.notEqual(b.health.sourceSnapshot,a.health.sourceSnapshot);
+  x.put('microsoft/skills/review/al-security-review.md','Updated instructions');
+  const c=await x.probe(b.health.fingerprint);
+  assert.equal(c.result,'failed');
+  assert.equal(c.health.sourceSnapshot,b.health.sourceSnapshot);
+  x.env.BCQUALITY_ENABLED_LAYERS='community';
+  const d=await x.probe();
+  assert.deepEqual(d.health.layers,['community']);
+  assert.equal(d.health.articleCount,1);
+  assert.deepEqual(d.health.missingReviewers,['security']);
+  assert.equal(d.health.design.ready,false);
+});
+
+test('probe warns only about enabled duplicate Copilot installs and does not expose profile data',async t=>{
+  const x=providerFixture(t);
+  x.put('profile/settings.json',JSON.stringify({enabledPlugins:{'bcquality@bcquality':true}}));
+  const entries=[{name:'bcquality',marketplace:'bcquality',enabled:true},
+    {name:'bcquality',marketplace:'',enabled:true,cache_path:'private-local-path'}];
+  const write=()=>x.put('profile/config.json','// CLI preferences\n'+JSON.stringify({installedPlugins:entries}));
+  write();
+  const a=await x.probe();
+  assert.equal(a.health.duplicates,1);
+  assert.ok(a.health.warnings.some(w=>w.includes('duplicate')));
+  assert.ok(!JSON.stringify(a).includes('private-local-path'));
+  entries[1].enabled=false;
+  write();
+  assert.equal((await x.probe()).health.duplicates,0);
+});
+
+test('pin check through the real probe CLI fails closed on drift or a missing provider',t=>{
+  const x=providerFixture(t);
+  const run=(...extra)=>require('child_process').spawnSync(process.execPath,[require.resolve('../tools/factory/factory'),
+    'demo','--step','probe','--host','copilot','--project',x.project,...extra],{encoding:'utf8',env:{...process.env,...x.env}});
+  const baseline=JSON.parse(run().stdout);
+  const pin=['--expect-bcquality',baseline.health?.fingerprint||'a'.repeat(64)];
+  assert.equal(run(...pin).status,0);
+  assert.equal(run('--expect-bcquality','bad').status,3);
+  assert.equal(run(...pin,'--bcquality','off').status,1);
+  x.put('microsoft/knowledge/security/other.md','Extra');
+  const mismatch=run(...pin);
+  assert.equal(mismatch.status,1);
+  assert.equal(JSON.parse(mismatch.stdout).result,'failed');
+});
+
+test('a complete proposal stops before the first question when design is unavailable, including on resume',async t=>{
+  const x=providerFixture(t);
+  const calls=[];
+  const opts={...x,req:'demo',factory:F,bcq:x.provider(),host:{name:'copilot',run:async call=>{
+    calls.push(call.role);
+    return {ok:true,text:'[{"domain":"security","question":"Which right?"}]'};
+  }}};
+  const first=await P.run({...opts,through:'environment'});
+  assert.equal(first.outcome,'paused');
+  const blocked=await P.run({...opts,resume:true});
+  assert.equal(blocked.outcome,'blocked');
+  assert.deepEqual(calls,[]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(first.manifest)).calls,[]);
+  assert.match(blocked.reason,/al-feature-design/);
+  const partial=await P.run({...opts,resume:true,through:'questions'});
+  assert.equal(partial.outcome,'paused');
+  assert.deepEqual(calls,['researcher']);
+});
+
+test('missing converter or invalid schema cannot spend proposal calls even when the skill exists',async t=>{
+  const x=providerFixture(t);
+  x.design();
+  const calls=[];
+  const opts={...x,req:'demo',factory:F,host:{name:'claude',run:async c=>{calls.push(c);throw Error('unexpected model');}}};
+  x.put('schemas/feature-design-report.schema.json','{');
+  const bad=await P.run({...opts,bcq:x.provider()});
+  assert.equal(bad.outcome,'blocked');
+  assert.match(bad.reason,/feature-design-report/);
+  x.design();
+  fs.unlinkSync(path.join(x.dir,'tools/ConvertTo-FeatureDesignMarkdown.ps1'));
+  const missing=await P.run({...opts,bcq:x.provider(),out:x.out+'2'});
+  assert.equal(missing.outcome,'blocked');
+  assert.match(missing.reason,/ConvertTo-FeatureDesignMarkdown/);
+  assert.equal(calls.length,0);
+});
+
+test('same-version provider drift invalidates a proposal checkpoint without a model call',async t=>{
+  const x=providerFixture(t);
+  const opts={...x,req:'demo',factory:F,through:'environment',host:{name:'claude'}};
+  const result=await P.run({...opts,bcq:x.provider()});
+  assert.equal(result.outcome,'paused');
+  x.put(x.article,'different content');
+  await assert.rejects(P.run({...opts,bcq:x.provider(),resume:true}),/inputs changed/);
+});
+
+
+test('a disabled action cannot be advertised as available for proposal design',async t=>{
+  const x=providerFixture(t);
+  x.design();
+  x.env.BCQUALITY_DISABLED_SKILLS='microsoft/skills/development/al-feature-design.md';
+  const p=await x.probe();
+  assert.equal(p.health.design.ready,false);
+  assert.equal(p.review,true);
+  assert.ok(p.health.design.missing.some(s=>s.includes('disabled')));
+});
+
+test('a damaged knowledge validator blocks the request before paying for the researcher',async t=>{
+  const x=providerFixture(t);
+  x.design();
+  x.put('tools/validate_knowledge_response.py','raise SystemExit(1)');
+  const calls=[];
+  const opts={...x,req:'demo',factory:F,bcq:x.provider(),through:'knowledge',
+    host:{name:'copilot',run:async c=>{calls.push(c);throw Error('unexpected model');}}};
+  const r=await P.run(opts);
+  assert.equal(r.outcome,'blocked');
+  assert.equal(calls.length,0);
+  assert.match(r.reason,/validator/);
+});
+
+test('an unambiguous Codex cache reports no extra providers, an override stays unknown',async t=>{
+  const x=providerFixture(t);
+  const probe=source=>F.bcqStep({project:x.project,step:'probe',host:{name:'codex'},
+    bcquality:F.bcqProvider(x.project,{ALDC_FACTORY_HOST:'codex'},{
+      bcqualityDisabled:()=>false,bcqualityResolve:()=>({source,root:x.dir})
+    })});
+  assert.equal((await probe('codex-cache')).health.duplicates,0);
+  assert.equal((await probe('env')).health.duplicates,null);
+});

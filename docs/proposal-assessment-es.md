@@ -34,6 +34,26 @@ node $runner @proposal --through environment
 
 Ambos comandos funcionan sin llamar a un modelo. El inventario lee declaraciones AL y manifiestos. Separa los números sin usar en ningún tipo, los disponibles por tipo y los que aún no ha reservado ningún ticket del requisito. AL puede reutilizar un número en tipos distintos. Los tickets paralelos requieren reservas numéricas disjuntas. Revisa símbolos, objetos generados y rangos externos antes de asignar IDs. El nombre de un paquete no demuestra su compatibilidad. El informe de entorno registra los símbolos, los requisitos del validador y la disponibilidad de los comandos de verificación y pruebas.
 
+## Comparar BCQuality entre clientes
+
+El ejecutor en desarrollo para 6.3.1 permite comparar instalaciones sin llamar a modelos. Abre otra consola sin `BCQUALITY_HOME` ni `ALDC_FACTORY_PLUGIN_DIRS` para comprobar el proveedor propio de cada cliente. El ejemplo toma como referencia una instalación de Claude Code ya verificada. Para evaluar una actualización, conserva la huella **antes** de cambiar el proveedor.
+
+~~~powershell
+$baseline = node $runner --step probe --host claude --project $project | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0 -or !$baseline.health.fingerprint) { throw 'Referencia de BCQuality no disponible' }
+$pin = $baseline.health.fingerprint
+foreach ($hostName in 'claude','copilot','codex') {
+    node $runner --step probe --host $hostName --project $project --expect-bcquality $pin
+    if ($LASTEXITCODE -ne 0) { throw "BCQuality diferente ($hostName)" }
+}
+~~~
+
+`health.sourceSnapshot` identifica los artículos Markdown de las capas activas en disco. `health.fingerprint` incluye también la versión del proveedor, las capas, las habilidades desactivadas, los ejemplos, las habilidades, los esquemas y las herramientas. Se usan rutas relativas y los bytes de los archivos. Se excluyen los índices generados, las fechas y las cachés del cliente. Comprueba por separado `health.index`, `health.warnings` y `health.duplicates`. Un valor nulo en duplicados indica que no se pudo evaluar el registro. Las huellas permiten comparar contenidos. La calidad de la revisión requiere otra prueba.
+
+El sondeo habitual es informativo. Al indicar una huella, la ausencia del proveedor o una diferencia devuelve el código 1. Una huella incorrecta en formato devuelve 3. Evalúa los cambios en un perfil aislado antes de reemplazar la referencia. El sondeo no instala ni actualiza proveedores.
+
+Una propuesta completa comprueba los archivos de diseño experimental, el esquema, PowerShell y Python antes de gastar en consultas. `--through environment` sigue informando de los requisitos pendientes. Se pueden hacer evaluaciones parciales y revisiones de código sin diseño. Si cambia el contenido del proveedor, empieza de nuevo en otra carpeta `--out`.
+
 ## Ejecución con modelos
 
 Usa el siguiente comando solo tras decidir el consumo. Codex requiere aceptar explícitamente el coste sin medición monetaria. Los otros adaptadores utilizan estimaciones en USD y los límites del proveedor. El presupuesto predeterminado es de 10 USD acumulados entre reanudaciones. En Copilot el límite es aproximado. Consulta el consumo real en cada proveedor.

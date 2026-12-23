@@ -7,6 +7,11 @@
 > plugin for Claude Code, GitHub Copilot CLI and Codex CLI.
 > Migration guide in the distribution: `docs/migrate-from-5.3.md`.
 
+## Unreleased
+
+- The BCQuality probe reports active layers, article and provider fingerprints, review and design coverage, index status and duplicate providers. Use `--step probe --expect-bcquality <fingerprint>` to check a trusted baseline offline.
+- Full proposal assessments check design prerequisites before the first model call. Resuming a proposal now detects changes to BCQuality even if the version string is unchanged. Independent code reviews do not require the design skill.
+
 ## [ALDC plugin 6.3.0 stable](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.3.0) - 2026-12-23
 
 - The factory accepts the valid BCQuality answer for a domain with no matching article (`completed` or `no-knowledge`, nothing read, no findings) when it carries a specific reason. The domain is recorded as `not-applicable`, never as reviewed. An answer without a reason still blocks approval and keeps the outcome that was reported. On Claude Code, a broad domain screen with no usable answer is repeated once. If it fails again, the run records the full review and the answer received. Exclusions can name several changed files. New domain summaries cannot omit their coverage matrix.

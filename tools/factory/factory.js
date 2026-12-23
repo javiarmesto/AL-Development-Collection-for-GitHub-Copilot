@@ -24,6 +24,7 @@ const C = require('./coherence');
 const A = require('./articles');
 const PF = require('./preflight');
 const E = require('./evidence');
+const Health = require('./provider-health');
 const articleRole = {agent:{},budget:0.75,timeoutMin:12};
 
 class Blocked extends Error {}
@@ -461,7 +462,7 @@ function bcqIndex(root, project, env = process.env, rt = null, mod = knowledgeIn
     try { built = JSON.parse(run.stdout); } catch { built = { status: 'failed', detail: clip(run.stderr || run.stdout, 300) || 'index-state build gave no answer' }; }
     if (built.status === 'generated') seen = mod.KI.inspect(root, where.path, layers);
   }
-  return { path: where.path, source: where.source, layers, state: seen.state, reasons: seen.reasons, articleCount: seen.articleCount, sourceSnapshot: seen.sourceSnapshot, sha256: seen.sha256,
+  return { path: where.path, source: where.source, layers, state: seen.state, reasons: seen.reasons, articleCount: seen.articleCount, unindexed: seen.unindexed, sourceSnapshot: seen.sourceSnapshot, sha256: seen.sha256,
     ...(built ? { build: { status: built.status, detail: clip(built.detail, 300), evidence: built.evidence?.file || null } } : {}) };
 }
 
@@ -492,6 +493,10 @@ function bcqProvider(project, env = process.env, rt = pluginRuntime()) {
     !(major===1 && minor<11);
   let validator;
   return {
+    health() {
+      const disabled = String(env.BCQUALITY_DISABLED_SKILLS || '').split(',').map(s => s.trim()).filter(Boolean).sort();
+      return Health.inspect(this, knowledgeDomains(root, enabled), disabled, Health.duplicates(defaultHost(env), env, rt, project, resolved.source));
+    },
     get validator() { return verifyReads ? (validator ||= E.knowledgeReadiness(root)) : null; },
     root, layers:enabled, verifyReads, requireRoot: defaultHost(env) === 'codex', source: resolved.source || null, index: bcqIndex(root, project, env, rt), version: manifest.version || null, knowledge: skill('al-knowledge'), review: skill('al-code-review'), runtime: !!rt,
     /** The review skill of a knowledge domain, in the layer that takes precedence; null when BCQuality has none. */
@@ -1059,12 +1064,17 @@ async function bcqStep(opts) {
   // no cost, no log. A real Conductor run took "no bcquality block in aldc.yaml" for "not configured",
   // told the researcher to skip the knowledge questions and never ran the knowledge step.
   if (which === 'probe') {
-    if (!bcq || !bcq.root) return { step: 'probe', requirement: req, result: 'not-available', reason: bcq?.reason || 'turned off' };
+    if (!bcq || !bcq.root) return { step: 'probe', requirement: req, result: opts.expected ? 'failed' : 'not-available', reason: bcq?.reason || 'turned off' };
     const validator = bcq.knowledge && (bcq.validator || (bcq.verifyReads && E.knowledgeReadiness(bcq.root)));
     const knowledge = !!bcq.knowledge && limits.questions > 0 && !!crew.roles.knowledge && validator?.available!==false;
     const review = !!bcq.review && limits.domains > 0 && !!crew.roles.standards;
-    return { step: 'probe', requirement: req, result: 'available', root: bcq.root, version: bcq.version, knowledge, review, ...(validator ? {validator} : {}),
-      questions: knowledge ? limits.questions : 0, 'domain-batch-size': review ? limits.domains : 0, domains: knowledgeDomains(bcq.root,bcq.layers) };
+    const domains = knowledgeDomains(bcq.root, bcq.layers);
+    const health = bcq.health?.() || Health.inspect(bcq, domains);
+    const mismatch = opts.expected && health.fingerprint !== opts.expected;
+    return { step: 'probe', requirement: req, result: mismatch ? 'failed' : 'available', health,
+      ...(mismatch ? {reason:'BCQuality fingerprint differs from the expected provider', expected:opts.expected} : {}),
+      root: bcq.root, version: bcq.version, knowledge, review, ...(validator ? {validator} : {}),
+      questions: knowledge ? limits.questions : 0, 'domain-batch-size': review ? limits.domains : 0, domains };
   }
   const logFile = path.join(dir, 'bcquality-steps.json');
   const history = (() => { try { return JSON.parse(read(logFile) || ''); } catch { return { runs: [] }; } })();
@@ -1998,6 +2008,10 @@ async function main(argv) {
   const verify = opt('--verify'), test = opt('--test'), certified = opt('--certified'), request = opt('--request');
   const only = opt('--step'), base = opt('--base'), files = opt('--files'), out = opt('--out'), minutes = opt('--minutes'), questions = opt('--questions'), domains = opt('--domains');
   if (argv.includes('--domains') && (!/^\d+$/.test(domains) || !Number.isSafeInteger(+domains))) {console.error('Expected a non-negative domain batch size');return 3;}
+  const expected = opt('--expect-bcquality');
+  if (argv.includes('--expect-bcquality') && (only !== 'probe' || !/^[0-9a-f]{64}$/.test(expected || '') || args.includes('--expect-bcquality'))) {
+    console.error('Use --expect-bcquality with --step probe and a SHA-256 fingerprint'); return 3;
+  }
   const through = opt('--through','feature');
   if (alRunner && only) { console.error('--al-runner applies to delivery. Use al-test.js for standalone tests.'); return 3; }
   if (only!=='proposal' && (argv.includes('--through') || argv.includes('--resume'))) {
@@ -2009,7 +2023,7 @@ async function main(argv) {
   if (resume) args.splice(args.indexOf('--resume'),1);
   const [req] = args;
   if (req && (/[\\/\x00-\x1f:]/.test(req) || /^\.{1,2}$/.test(req))) { console.error('Invalid requirement name'); return 3; }
-  if (!req && !only) { console.error(`usage: factory.js <req> [--project .] [--host ${hosts().join('|')}] [--crew crew.json] [--budget USD|unmetered] [--hours H] [--parallel N] [--verify cmd] [--test cmd] [--al-runner profile.json] [--certified cmd] [--minor fix|report] [--whitespace fix|report|off] [--bcquality on|off]\n       factory.js [<req>] --step probe|knowledge|review|whitespace|preflight|inventory|proposal [--through environment|questions|knowledge|architect|feature] [--resume] [--request file] [--project .] [--host …] [--base <commit>] [--files a.al,b.al] [--questions N] [--domains N] [--out file] [--fix]`); return 3; }
+  if (!req && !only) { console.error(`usage: factory.js <req> [--project .] [--host ${hosts().join('|')}] [--crew crew.json] [--budget USD|unmetered] [--hours H] [--parallel N] [--verify cmd] [--test cmd] [--al-runner profile.json] [--certified cmd] [--minor fix|report] [--whitespace fix|report|off] [--bcquality on|off]\n       factory.js [<req>] --step probe|knowledge|review|whitespace|preflight|inventory|proposal [--through environment|questions|knowledge|architect|feature] [--resume] [--request file] [--project .] [--host …] [--base <commit>] [--files a.al,b.al] [--questions N] [--domains N] [--expect-bcquality fingerprint] [--out file] [--fix]`); return 3; }
   if (!hosts().includes(hostName)) { console.error('factory: no host adapter '+hostName); return 3; }
   if (hostName === 'codex' && (budget && budget !== 'unmetered' || hours && !(+hours > 0 && Number.isFinite(+hours)))) {
     console.error('Codex needs a positive time limit and cannot enforce a USD budget'); return 3;
@@ -2053,7 +2067,7 @@ async function main(argv) {
     // 6.0.12: one BCQuality step alone. Exit 0 when it ran or had nothing to do, 1 when it failed.
     try {
       const limits = { ...(questions != null ? { questions: +questions } : {}), ...(domains != null ? { domains: +domains } : {}) };
-      const r = await bcqStep({ project, req, host, step: only, crew: crewFile ? JSON.parse(fs.readFileSync(crewFile, 'utf8')) : undefined, base, files, out, minutes, limits, certified: !!certified, bcquality: bcquality_ });
+      const r = await bcqStep({ project, req, host, expected, step: only, crew: crewFile ? JSON.parse(fs.readFileSync(crewFile, 'utf8')) : undefined, base, files, out, minutes, limits, certified: !!certified, bcquality: bcquality_ });
       console.log(JSON.stringify(r));
       return r.result === 'failed' ? 1 : 0;
     } catch (e) { console.error(`factory: ${e.message}`); return 3; }

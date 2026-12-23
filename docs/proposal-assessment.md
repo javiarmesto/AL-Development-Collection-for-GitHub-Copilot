@@ -36,6 +36,26 @@ Both commands run locally. The inventory reads AL declarations and manifests. It
 
 A schema error on a consultation with complete reads allows one automatic retry of that question with fresh reads. The first attempt stays in `knowledge/first/`. If a phase remains blocked, `--resume` restarts that entire phase.
 
+## Check BCQuality across clients
+
+The development runner for 6.3.1 can compare installations without model calls. Use a fresh shell with no `BCQUALITY_HOME` or `ALDC_FACTORY_PLUGIN_DIRS` override to check each client's own provider. The example uses a previously verified Claude Code installation as the baseline. For an update, save its fingerprint **before** switching providers.
+
+~~~powershell
+$baseline = node $runner --step probe --host claude --project $project | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0 -or !$baseline.health.fingerprint) { throw 'BCQuality baseline unavailable' }
+$pin = $baseline.health.fingerprint
+foreach ($hostName in 'claude','copilot','codex') {
+    node $runner --step probe --host $hostName --project $project --expect-bcquality $pin
+    if ($LASTEXITCODE -ne 0) { throw "BCQuality mismatch ($hostName)" }
+}
+~~~
+
+`health.sourceSnapshot` covers the Markdown articles on disk in the enabled layers. `health.fingerprint` also covers the provider version, layer and disabled-skill settings, examples, skills, schemas and tools. Paths are relative and file bytes matter. Generated indexes, timestamps and client caches are excluded. Review `health.index`, `health.warnings` and `health.duplicates` separately. A null duplicate count means the registry could not be assessed. A matching fingerprint is a content comparison and does not certify review quality.
+
+A plain probe is informational. With an expected fingerprint, a missing or different provider exits with 1. An invalid fingerprint exits with 3. Check differences in an isolated profile before replacing a trusted baseline. The probe never installs or updates a provider.
+
+A full proposal checks the experimental design files, schema, PowerShell and Python before paying for questions. `--through environment` still reports missing capabilities. Shorter assessments and code reviews can proceed without design. If provider content changes, start again with a fresh `--out`.
+
 ## Live assessment
 
 Run only after deciding on model use. Codex requires explicit acceptance of unmetered spend. Other adapters use the factory's USD estimates and provider limits. The default budget is 10 USD across resumptions, with a soft limit for Copilot. Client usage remains authoritative.

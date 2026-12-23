@@ -1213,7 +1213,7 @@ test('6.0.16: one BCQuality root per session: a declared root is that folder or 
   // Copilot CLI: Claude Code's cache describes the other host, so no candidates from it.
   const copilot = review({ COPILOT_CLI: '1', COPILOT_HOME: config });
   assert.doesNotMatch(copilot, /## BCQuality selection/);
-  assert.match(run('session-context.js', { cwd, session_id: sid() }, { CLAUDE_CONFIG_DIR: config, COPILOT_CLI: '1', COPILOT_HOME: config }).hookSpecificOutput.additionalContext + '', /set BCQUALITY_HOME to that same path|BCQuality root/);
+  assert.match(run('session-context.js', { cwd, session_id: sid() }, { CLAUDE_CONFIG_DIR: config, COPILOT_CLI: '1', COPILOT_HOME: config, BCQUALITY_HOME: '' }).hookSpecificOutput.additionalContext + '', /set BCQUALITY_HOME to that same path|BCQuality root/);
   assert.ok(review({ COPILOT_CLI: '1', BCQUALITY_HOME: pilot }).includes(`Provenance: root ${slash(pilot)} (env)`));
 });
 

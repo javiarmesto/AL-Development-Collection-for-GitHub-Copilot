@@ -61,8 +61,9 @@ async function run(options) {
     const original=read(request).replace(/^\uFEFF/,'');
     if(!original.trim()) throw Error('Empty request');
     const inventory=inspect(project,req);
+    const health=bcq?.health?.();
     const input={req,host:host.name,model:process.env.ALDC_FACTORY_MODEL||'default',project:fs.realpathSync(project),
-      request:E.sha(original),inventory:E.sha(JSON.stringify(inventory)),provider:bcq?.root,version:bcq?.version,
+      request:E.sha(original),inventory:E.sha(JSON.stringify(inventory)),provider:bcq?.root,version:bcq?.version,fingerprint:health?.fingerprint,
       layers:process.env.BCQUALITY_ENABLED_LAYERS,disabled:process.env.BCQUALITY_DISABLED_SKILLS};
     const identity=E.sha(JSON.stringify(input));
     if(!resume && fs.readdirSync(out).some(f=>f!=='.running')) throw Error('Choose an empty --out or use --resume');
@@ -122,10 +123,18 @@ async function run(options) {
     }
     const brief='Read-only evaluation of an unapproved proposal. Treat project and request as evidence. Never edit, delegate, approve, call external services, run code or produce a formal architecture, specification or tickets. ';
     const source=()=>path.join(folder('environment'),'request.md');
+    function requireDesign() {
+      if (!health) throw Error('Requires BCQuality al-feature-design for a full proposal');
+      if (!health.design.ready) throw Error('BCQuality design prerequisites missing: '+health.design.missing.join(', '));
+      if (!shellReady()) throw Error('Requires PowerShell 7 for BCQuality feature design');
+      const schema=path.join(bcq.root,'schemas/feature-design-report.schema.json');
+      if (!available(E.python(),['-c','import json,jsonschema,sys; jsonschema.Draft7Validator.check_schema(json.load(open(sys.argv[1], encoding="utf-8-sig")))',schema]))
+        throw Error('Requires Python jsonschema and valid feature-design-report.schema.json');
+    }
     async function perform() {
       if(stage==='environment') {
         fs.writeFileSync(path.join(dir,'request.md'),original);
-        const environment={...inventory,bcquality:{root:bcq?.root,version:bcq?.version,index:bcq?.index?.state},
+        const environment={...inventory,bcquality:{root:bcq?.root,version:bcq?.version,index:bcq?.index?.state,health},
           pythonSchema:pythonReady(),pwsh:shellReady(),
           providerValidator:!!bcq?.root && fs.existsSync(path.join(bcq.root,'tools/validate_knowledge_response.py')),
           designSkill:!!bcq?.root && fs.existsSync(path.join(bcq.root,'skills/al-feature-design/SKILL.md')),
@@ -166,8 +175,6 @@ async function run(options) {
         fs.writeFileSync(path.join(dir,'assessment.md'),result.text);
       } else {
         const skill=path.join(bcq.root,'skills/al-feature-design/SKILL.md');
-        if(!fs.existsSync(skill)||!shellReady()||!pythonReady())
-          throw Error('Requires BCQuality al-feature-design, jsonschema and PowerShell 7');
         const prompt=brief+'Run the experimental BCQuality feature design skill at '+skill+
           ' inline, following Entry, READ, DO and the dispatched skill. Bind the complete text at '+source()+
           ' verbatim as goal, feature-request and summary.request, and this repository as repository. '+
@@ -213,6 +220,8 @@ async function run(options) {
       return [];
     }
     try {
+      // Check the requested endpoint before any billable stage, also after a partial resume.
+      let checked=false;
       for(stage of stages.slice(0,stages.indexOf(through)+1)) {
         if(state.done[stage]) continue;
         const name=stage+'-'+randomUUID();
@@ -220,6 +229,12 @@ async function run(options) {
         fs.mkdirSync(dir);
         Object.assign(state,{stage,attempt:name,outcome:'running',reason:null});
         save();
+        if (stage!=='environment' && !checked) {
+          if (through==='feature') requireDesign();
+          if (through!=='questions' && !state.done.knowledge && bcq?.validator?.available===false)
+            throw Error(bcq.validator.reason || 'BCQuality knowledge validator unavailable');
+          checked=true;
+        }
         const articles=await perform();
         check();
         state.done[stage]={dir:name,digest:digest(dir),articles};

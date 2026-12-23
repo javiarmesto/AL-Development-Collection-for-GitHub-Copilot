@@ -391,37 +391,37 @@ test('5.5.0: stop-guard does not let a final report close on a red or stale buil
   fs.mkdirSync(plan, { recursive: true });
   fs.writeFileSync(path.join(plan, 'feat-plan.md'), '**Phase 1: A**');
   const report = path.join(plan, 'feat-complete.md');
-  const stop = () => run('stop-guard.js', { cwd, session_id: sid() === s ? s : s }, { ALDC_GATES: 'pre-approved', ...NO_BCQ });
-  const fresh = () => {
+  const stop = () => run('stop-guard.js', { cwd, session_id: s }, { ALDC_GATES: 'pre-approved', ...NO_BCQ });
+  const freshStop = (env = {}) => {
     const s2 = sid();
     run('session-context.js', { cwd, session_id: s2 });
     // The guard only considers reports touched in this session. Avoid relying
     // on the Windows 2-second timestamp tolerance on busy machines.
     fs.utimesSync(report,new Date(),new Date());
-    return () => run('stop-guard.js', { cwd, session_id: s2 }, { ALDC_GATES: 'pre-approved', ...NO_BCQ });
+    return run('stop-guard.js', { cwd, session_id: s2 }, { ALDC_GATES: 'pre-approved', ...NO_BCQ, ...env });
   };
   fs.writeFileSync(report, '| Compilation | passed |\n| Tests executed | not-run: no runner |');
   verifyState(cwd, 'red');
   assert.match(stop().reason, /Build: last compile: red/);
   verifyState(cwd, 'green', -60000);
-  assert.match(fresh()().reason, /Build: AL changed at .* after the last green compile/);
+  assert.match(freshStop().reason, /Build: AL changed at .* after the last green compile/);
   verifyState(cwd, 'green');
-  assert.strictEqual(fresh()(), null, 'green, fresh, honest report');
+  assert.strictEqual(freshStop(), null, 'green, fresh, honest report');
   fs.writeFileSync(report, '| Compilation | passed |\n| Tests executed | passed (12/12) |');
-  assert.match(fresh()().reason, /Tests: no test runner is configured.*passed \(12\/12\)/);
-  assert.match(run('stop-guard.js', { cwd, session_id: (() => { const s3 = sid(); run('session-context.js', { cwd, session_id: s3 }); return s3; })() }, { ALDC_GATES: 'pre-approved', ALDC_TEST_RUNNER: 'pwsh Run-Tests.ps1', ...NO_BCQ }).reason, /execution evidence/);
+  assert.match(freshStop().reason, /Tests: no test runner is configured.*passed \(12\/12\)/);
+  assert.match(freshStop({ ALDC_TEST_RUNNER: 'pwsh Run-Tests.ps1' }).reason, /execution evidence/);
   fs.writeFileSync(report, '| Tests executed | not-run |');
   fs.writeFileSync(path.join(cwd, 'app', 'src', 'Lead.Table.al'), 'table 50100 "DR Lead" { fields { field(1; "No."; Code[20]) { } } }');
   fs.writeFileSync(path.join(cwd, 'app', 'src', 'Perm.PermissionSet.al'), 'permissionset 50100 "DR Base" { Permissions = codeunit "Score" = X; }');
   verifyState(cwd, 'green');
-  assert.match(fresh()().reason, /ALDC-PERM-001.*50100 "dr lead" \(app\/src\/Lead\.Table\.al:1\).*No tabledata grant/);
+  assert.match(freshStop().reason, /ALDC-PERM-001.*50100 "dr lead" \(app\/src\/Lead\.Table\.al:1\).*No tabledata grant/);
   fs.writeFileSync(path.join(cwd, 'app', 'src', 'Perm.PermissionSet.al'), 'permissionset 50100 "DR Base" { Permissions = tabledata "DR Lead" = RIMD; }');
   verifyState(cwd, 'green');
-  assert.strictEqual(fresh()(), null);
+  assert.strictEqual(freshStop(), null);
   fs.rmSync(path.join(cwd, '.claude', '.aldc-verify'), { recursive: true });
-  assert.match(fresh()().reason, /no green compile evidence .*state "build: not-run"/);
+  assert.match(freshStop().reason, /no green compile evidence .*state "build: not-run"/);
   fs.writeFileSync(report, '| Build | not-run: no AL compiler on this machine |\n| Tests executed | not-run |');
-  assert.strictEqual(fresh()(), null, 'an honest degradation closes');
+  assert.strictEqual(freshStop(), null, 'an honest degradation closes');
   assert.strictEqual(run('stop-guard.js', { cwd, session_id: s }), null, 'human mode never blocks');
 });
 

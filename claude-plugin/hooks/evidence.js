@@ -166,6 +166,7 @@ function domainReview(planDir) {
   const file = names.filter((n) => /-bcquality-review\.json$/.test(n)).sort().pop();
   if (!file) return null;
   const data = runtime.readState(path.join(planDir, file));
+  try { require('../tools/factory/articles').checkDomains(data); } catch { return null; }
   return data?.provider?.executed === true ? { file, skills: data['skills-run'] || [] } : null;
 }
 
@@ -193,6 +194,8 @@ function finalReportProblems(cwd, reportText, { requireReview = false, planDir =
     const evidence = path.join(planDir,req+'-coherence.json');
     const selected = path.join(planDir,req+'-article-review.json');
     const provider = runtime.readState(path.join(planDir,req+'-bcquality-review.json'));
+    try { require('../tools/factory/articles').checkDomains(provider); }
+    catch (e) { problems.push('BCQuality: '+e.message); }
     if (fs.existsSync(selected) || provider?.selectedArticles?.length) {
       try {
         const report=JSON.parse(fs.readFileSync(path.join(planDir,req+'-review-final.json'),'utf8'));

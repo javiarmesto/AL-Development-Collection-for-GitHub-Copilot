@@ -303,6 +303,45 @@ function assertCurrent(project,result,root) {
   if (sha(fs.readFileSync(result.file))!==result.hash) fail('report changed since review');
   verify(project,result.file,root,result.receipt.selection.map(a=>a.path));
 }
+// An attempted dispatch does not attest a complete review. Keep legacy
+// documents readable and validate all rows in the new coverage format.
+function checkDomains(data) {
+  if (!data || !Object.hasOwn(data,'coverage')) return;
+  const c=data.coverage;
+  if (!c?.complete || !Array.isArray(c.rows) || c.rows.length!==c.total ||
+      new Set(c.rows.map(r=>r?.domain)).size!==c.total ||
+      !Array.isArray(c.pending) || c.pending.length || data['not-run']?.length ||
+      !Array.isArray(data.domains) || data.rejected?.length) fail('incomplete domain coverage');
+  const reports=new Map(data.domains.map(d=>[d.domain,d]));
+  if (reports.size!==data.domains.length) fail('duplicate domain report');
+  for(const row of c.rows) {
+    const d=reports.get(row?.domain);
+    if (!row?.domain) fail('missing domain');
+    if (d) {
+      if (d.skill!=='al-'+row.domain+'-review' || d.outcome!==row.outcome ||
+        !data['skills-run']?.includes(d.skill)) fail('unverified domain '+row.domain);
+      reports.delete(row.domain);
+    }
+    if (row.status==='reviewed' && d?.outcome==='completed' && d.articlesRead>0) continue;
+    if (row.status==='design-only' && row.domain==='feature-design' && !d) continue;
+    if (row.status==='not-applicable' && row.reason?.trim() &&
+        (d ? d.outcome==='not-applicable' : row.file && !row.impact && !row.articles)) continue;
+    fail('unresolved domain '+row.domain);
+  }
+  if (reports.size || data.domains.length>0 !== data.provider?.executed) fail('unmatched domain results');
+}
+
+function domainReceipt(file) {
+  const bytes=fs.readFileSync(file);
+  const data=JSON.parse(bytes);
+  if (!data.coverage) fail('missing domain matrix');
+  checkDomains(data);
+  return {file,hash:sha(bytes)};
+}
+function assertDomains(receipt) {
+  if (sha(fs.readFileSync(receipt.file))!==receipt.hash) fail('domain matrix changed since review');
+}
+
 // Check the immutable binding even when a plan is reopened outside the factory.
 // Resolve the installed provider through the host, never through model output.
 function checkBinding(project,dir,req,review,snapshot) {
@@ -342,4 +381,4 @@ if (require.main===module) {
     console.log(JSON.stringify({ok:true,verified:receipt.articles.length,commit:receipt.commit}));
   } catch(e) {console.error(e.message);process.exitCode=1;}
 }
-module.exports={run,verify,assertCurrent,checkBinding,collect,anchors,batches,prompt,parse,check,fileName,attach,finalize,inactive};
+module.exports={checkDomains,domainReceipt,assertDomains,run,verify,assertCurrent,checkBinding,collect,anchors,batches,prompt,parse,check,fileName,attach,finalize,inactive};

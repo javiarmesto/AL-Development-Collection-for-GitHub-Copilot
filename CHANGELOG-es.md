@@ -6,6 +6,9 @@ Este historial reúne las notas disponibles en español. El [historial completo 
 
 ## Sin publicar
 
+- BCQuality evalúa el inventario de dominios, conserva todos los artículos coincidentes y revisa por lotes los dominios aplicables o dudosos. Una revisión pendiente impide aprobar la entrega.
+- Nuevo comando opcional `al-test` y parámetro de factoría `--al-runner <perfil.json>` para Claude Code, Copilot CLI y Codex. AL Runner v3 se instala por separado y utiliza una caché local. La evidencia de simulación se distingue de la ejecución en BC.
+
 - La comprobación de `aldc-verify` al arrancar reconoce la carpeta de usuario y las carpetas de proyecto registradas aunque la ruta use un nombre corto de Windows (como `JAVIER~1`) o un enlace. En ese caso ya no lee `~/.claude` como ajustes del proyecto.
 
 ## [Plugin ALDC 6.2.2 estable](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.2.2) - 2026-12-22

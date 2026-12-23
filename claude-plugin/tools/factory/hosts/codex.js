@@ -4,7 +4,7 @@
 const fs = require('node:fs'), path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 const writable = new Set(['cutter','implementer','integrator','reporter','retro']);
-const roles = new Set([...writable,'researcher','knowledge','standards','preflight','article-review','spec-reviewer','validator']);
+const roles = new Set([...writable,'researcher','knowledge','domain-screen','standards','preflight','article-review','spec-reviewer','validator']);
 function launch(bin) {
   if (/\.[cm]?js$/i.test(bin)) return [process.execPath,bin];
   if (process.platform !== 'win32' || /\.exe$/i.test(bin)) return [bin];

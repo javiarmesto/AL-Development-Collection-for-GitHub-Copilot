@@ -96,7 +96,7 @@ function create(options = {}) {
   const spawnImpl = options.spawn || spawn;
   const start = launcher(bin, options.launcher);
   const mode = options.mode || process.env.ALDC_FACTORY_AGENT_MODE || 'delegate';
-  const reading = call => call.proposal || call.role==='knowledge';
+  const reading = call => call.proposal || ['knowledge','domain-screen'].includes(call.role);
   const delegates = (call) => !reading(call) && !!call.agent && mode === 'delegate';
   const delegated = (call) => [
     'Use the task tool once: start the agent `' + call.agent + '` (agent_type) in sync mode' + (model ? ' with model `' + model + '`' : '') + ', give it the brief between the markers, verbatim, as its prompt, and wait for it.',

@@ -105,9 +105,10 @@ function expected(root = ROOT) {
     put(`agents/${name}.agent.md`, '---\n' + yaml.dump(data, { lineWidth: -1 }) + '---' + body);
   }
   // Copilot CLI exposes canonical workflows as explicitly invoked commands.
-  for (const workflow of WORKFLOWS) {
+  for (const workflow of [...WORKFLOWS,'al-test']) {
     const name = workflowSkillName(workflow);
-    const src = split(read(workflowSource(workflow)));
+    const src = split(read(name==='al-test' ? 'claude-plugin/skills/al-test/SKILL.md' : workflowSource(workflow)));
+    if (name==='al-test') src.body=src.body.slice(src.body.indexOf('## Local AL tests')).replace('${CLAUDE_PLUGIN_ROOT}/tools/','${PLUGIN_ROOT}/tools/');
     const text = src.body.replace(/^\n/, '').replace('for the requirement name and complexity given after the command (ask if missing)',
       'with the requirement, complexity and scope in `$ARGUMENTS`');
     let body = bodyFor(canonicalPaths(text));

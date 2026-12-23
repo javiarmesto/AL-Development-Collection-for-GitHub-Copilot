@@ -50,6 +50,11 @@ const VALIDATION = (rows = [{ req: 'REQ-01', verdict: 'covered' }]) => `Checked.
 /** The default crew script: every role does its job. `tweak(call)` may override one call. */
 function script(tweak = () => null) {
   return async (call) => {
+    if (call.role==='domain-screen') {
+      const file=JSON.parse(call.prompt.match(/^Files: (.+)$/m)[1])[0];
+      const excluded=JSON.parse(call.prompt.match(/^Domains: (.+)$/m)[1]).map(domain=>({domain,file,reason:'The changed test fixture contains only an unrelated declaration.'}));
+      return {cost:0,text:'```json\n'+JSON.stringify({excluded})+'\n```'};
+    }
     if (call.role==='article-review') return {cost:0,text:JSON.stringify({articles:
       [...call.prompt.matchAll(/^BEGIN (A\d+) /gm)].map(([,id])=>({id,ref:'E1',status:'not-applicable',
         quote:'Check the actions on the selected page',reason:'The changed object declaration supplies no action.'}))})};
@@ -1249,22 +1254,23 @@ function bcqHome() {
   put('skills/al-code-review/SKILL.md', '# AL code review\n');
   put('microsoft/skills/review/al-ui-review.md', '---\nid: al-ui-review\n---\n');
   put('microsoft/skills/review/al-style-review.md', '---\nid: al-style-review\n---\n');
+  put('microsoft/skills/review/al-security-review.md','---\nid: al-security-review\n---\n');
   put('custom/skills/review/al-style-review.md', '---\nid: al-style-review\n---\n');
   put(ARTICLE, '---\ndomain: ui\n---\n# Promoted groups\n');
   put(TESTFIELD, '---\ndomain: error-handling\n---\n# TestField\n');
-  for (const leaf of ['style/one','style/two','ui/a','ui/b','ui/c','privacy/x','web-services/a','web-services/b',
+  for (const leaf of ['style/one','style/two','ui/a','ui/b','ui/c','privacy/x','feature-design/x','web-services/a','web-services/b',
     'security/x','performance/a','performance/b','style/a','style/b','data-modeling/a','security/a'])
     put('microsoft/knowledge/'+leaf+'.md', '# Rule\nCheck the actions on the selected page.\n');
   return root;
 }
-/** The plugin runtime, as far as the runner uses it: three ui articles, one style and one privacy article selected. */
+/** The plugin runtime, as far as the runner uses it: three ui articles, one style and one design article selected. */
 const runtimeStub = (over = {}) => ({ bcqualityDisabled: () => false, bcqualityRoot: () => null,
-  bcqualitySelection: () => ({ articles: ['style/one.md', 'ui/a.md', 'privacy/x.md', 'ui/b.md', 'ui/c.md'].map((p) => ({ path: `microsoft/knowledge/${p}` })) }), ...over });
+  bcqualitySelection: () => ({ articles: ['style/one.md', 'ui/a.md', 'feature-design/x.md', 'ui/b.md', 'ui/c.md'].map((p) => ({ path: `microsoft/knowledge/${p}` })) }), ...over });
 const QUESTIONS = 'Findings. Standard Flow: none.\n\n## Knowledge questions\n\n- error-handling: How should a codeunit report a blank mandatory value to the user?\n- **ui**: Which promoted action group does a card page use for its main actions?\n\n## Open points\n- style: not a question of this section, it comes after the next heading\n';
 const ANSWER = (question, refs, outcome = 'partial') => `\`\`\`json\n${JSON.stringify({ invocation: { route: 'skill-file', pluginVersion: '1.10.0', index: 'path-discovery', articlesRead: refs },
   response: { skill: { id: 'al-knowledge', version: 1 }, outcome, 'outcome-reason': 'Only the error part is covered.', question, answer: 'Use TestField for a presence check.', references: refs.map((p) => ({ path: p, applicability: 'applicable', unknown: [] })), suppressed: [] } })}\n\`\`\`\n`;
 const BCQ_REPORT = (skill, outcome, findings = []) => `### BCQuality-Report (JSON)\n\n\`\`\`json\n${JSON.stringify({ invocation: { route: 'skill-tool', index: 'not-attempted (no shell)', dispatch: [skill], articlesRead: [ARTICLE] },
-  report: { skill: { id: skill, version: 1 }, outcome, summary: { counts: {}, coverage: {} }, findings, suppressed: [] } })}\n\`\`\`\n`;
+  report: { skill: { id: skill, version: 1 }, outcome, ...(outcome==='not-applicable'?{'outcome-reason':'The changed files do not use this capability.'}:{}), summary: { counts: {}, coverage: {} }, findings, suppressed: [] } })}\n\`\`\`\n`;
 const cite = (p) => [{ path: p }];
 const BCQ_MAJOR = { id: ARTICLE, severity: 'major', confidence: 'high', message: 'The card promotes its actions under a group that list pages use', location: { file: 'App/src/T-01.Codeunit.al', line: 1 }, references: cite(ARTICLE) };
 const BCQ_MINOR = { id: ARTICLE, severity: 'minor', confidence: 'high', message: 'The second promoted group has a caption of its own', location: { file: 'App/src/T-02.Codeunit.al', line: 1 }, references: cite(ARTICLE), 'suggested-code': "Caption = 'Home';" };
@@ -1280,7 +1286,9 @@ const withBcq = (tweak = () => null) => script((c) => {
     return { cost: 0.1, text: ANSWER(question, [/blank mandatory/.test(question) ? TESTFIELD : 'microsoft/knowledge/ui/invented.md']) };
   }
   if (c.role === 'standards') {
-    return /domain "ui"/.test(c.prompt) ? { cost: 0.3, text: BCQ_REPORT('al-ui-review', 'completed', [BCQ_MAJOR, BCQ_MINOR, BCQ_UNSURE, BCQ_INVENTED]) } : { cost: 0.2, text: BCQ_REPORT('al-style-review', 'no-knowledge') };
+    if (/domain "security"/.test(c.prompt)) return {cost:0,text:BCQ_REPORT('al-security-review','completed')};
+    const findings=[...(/group corrected/.test(c.prompt)?[]:[BCQ_MAJOR]),...(/caption corrected/.test(c.prompt)?[]:[BCQ_MINOR]),BCQ_UNSURE];
+    return /domain "ui"/.test(c.prompt) ? { cost: 0.3, text: BCQ_REPORT('al-ui-review', 'completed', findings) } : { cost: 0.2, text: BCQ_REPORT('al-style-review', 'not-applicable') };
   }
   if (c.role === 'integrator' && /left these minor findings/.test(c.prompt)) return { cost: 0.1, files: { 'App/src/T-02.Codeunit.al': 'codeunit 50110 "Feature T-02"\n{\n    // caption corrected\n}\n' } };
   if (c.role === 'integrator' && /Fix this and change nothing else/.test(c.prompt)) return { cost: 0.1, files: { 'App/src/T-01.Codeunit.al': 'codeunit 50100 "Feature T-01"\n{\n    // group corrected\n}\n' } };
@@ -1296,9 +1304,9 @@ test('6.0.12: the runner reads what BCQuality offers on this machine, and the qu
   assert.strictEqual(p.leaf('ui'), path.join(home, 'microsoft', 'skills', 'review', 'al-ui-review.md'));
   assert.strictEqual(p.leaf('style'), path.join(home, 'custom', 'skills', 'review', 'al-style-review.md'));
   assert.strictEqual(p.leaf('privacy'), null);
-  assert.deepStrictEqual(p.select(['App/src/A.Page.al']), [{ domain: 'ui', articles: 3 }, { domain: 'privacy', articles: 1 }, { domain: 'style', articles: 1 }]);
+  assert.deepStrictEqual(p.select(['App/src/A.Page.al']), [{ domain: 'ui', articles: 3 }, { domain: 'feature-design', articles: 1 }, { domain: 'style', articles: 1 }]);
   assert.deepStrictEqual(p.select([]), []);
-  assert.deepStrictEqual(F.knowledgeDomains(home), ['data-modeling', 'error-handling', 'performance', 'privacy', 'security', 'style', 'ui', 'web-services']);
+  assert.deepStrictEqual(F.knowledgeDomains(home), ['data-modeling', 'error-handling', 'feature-design', 'performance', 'privacy', 'security', 'style', 'ui', 'web-services']);
   // Not installed, turned off in the project, or no runtime beside the runner: the reason is kept.
   assert.match(F.bcqProvider(root, {}, runtimeStub()).reason, /not installed/);
   assert.match(F.bcqProvider(root, { BCQUALITY_HOME: path.join(home, 'gone') }, null).reason, /does not exist; the runner does not fall back to another BCQuality copy/);
@@ -1327,9 +1335,9 @@ test('6.0.12: the runner consults al-knowledge before the cut and runs the revie
   const home = bcqHome();
   const { run, calls } = await factory(root, withBcq(), { bcquality: () => F.bcqProvider(root, { BCQUALITY_HOME: home }, runtimeStub()) });
   assert.strictEqual(run.outcome, 'finished', run.reason);
-  assert.deepStrictEqual(calls.map((c) => c.role).filter((r, i, a) => a.indexOf(r) === i), ['researcher', 'knowledge', 'cutter', 'implementer', 'integrator', 'standards', 'article-review', 'spec-reviewer', 'validator', 'reporter', 'retro']);
+  assert.deepStrictEqual(calls.map((c) => c.role).filter((r, i, a) => a.indexOf(r) === i), ['researcher', 'knowledge', 'cutter', 'implementer', 'integrator', 'domain-screen', 'standards', 'article-review', 'spec-reviewer', 'validator', 'reporter', 'retro']);
   // Research is asked for the questions, with BCQuality's own domains.
-  assert.match(calls.find((c) => c.role === 'researcher').prompt, /"## Knowledge questions": up to 3 lines .*<domain> is one of: data-modeling, error-handling, performance, privacy, security, style, ui, web-services\./);
+  assert.match(calls.find((c) => c.role === 'researcher').prompt, /"## Knowledge questions": up to 3 lines .*<domain> is one of: data-modeling, error-handling, feature-design, performance, privacy, security, style, ui, web-services\./);
   // One consultation per question, with the consultant agent, the question verbatim and both routes to the skill.
   const asked = calls.filter((c) => c.role === 'knowledge');
   assert.strictEqual(asked.length, 2);
@@ -1348,26 +1356,28 @@ test('6.0.12: the runner consults al-knowledge before the cut and runs the revie
   assert.ok(calls.filter((c) => c.role === 'implementer').every((c) => c.prompt.includes(`BCQuality knowledge consulted for this requirement: ${path.join(dir, 'knowledge.md')}`)));
   // The review skill runs once per domain that has one, most selected articles first, each step on its own.
   const std = calls.filter((c) => c.role === 'standards');
-  assert.deepStrictEqual(std.map((c) => (c.prompt.match(/domain "([a-z-]+)"/) || [])[1]), ['ui', 'style']);
+  assert.deepStrictEqual(std.map((c) => (c.prompt.match(/domain "([a-z-]+)"/) || [])[1]), ['security','ui','style','security','ui','style','security','ui','style']);
   assert.ok(std.every((c) => c.prompt.includes('`bcquality:al-code-review`') && c.prompt.includes(path.join(home, 'skills', 'al-code-review', 'SKILL.md'))));
-  assert.match(std[0].prompt, /goal "ui review of the changed AL files"[^\n]+inputs-available \[pr-diff, file-path\], technologies \[al\]\. Changed files:\n- App\/src\//);
+  assert.match(std[1].prompt, /goal "ui review of the changed AL files"[^\n]+inputs-available \[pr-diff, file-path\], technologies \[al\]\. Changed files:\n- App\/src\//);
   assert.match(std[0].prompt, /Diff against the base /);
-  assert.deepStrictEqual(run.steps.filter((x) => x.kind === 'role' && x.role === 'standards').map((x) => x.domain).sort(), ['style', 'ui']);
-  const file = JSON.parse(fs.readFileSync(path.join(dir, 'demo-bcquality-review.json'), 'utf8'));
+  assert.deepStrictEqual(run.steps.filter((x) => x.kind === 'role' && x.role === 'standards').map((x) => x.domain).sort(), ['security','security','security','style','style','style','ui','ui','ui']);
+  const firstReview=fs.readdirSync(dir).filter(s=>s.startsWith('demo-bcquality-review.json.previous-')).sort()[0];
+  const file = JSON.parse(fs.readFileSync(path.join(dir, firstReview), 'utf8'));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'demo-bcquality-review.json'))).commit,git(root,'rev-parse','HEAD').trim());
   assert.deepStrictEqual(file.selectedArticles,runtimeStub().bcqualitySelection().articles.map(a=>a.path));
   assert.ok(calls.filter(c=>c.role==='spec-reviewer').every(c=>c.prompt.includes('Verified selection report:')));
   const proof=JSON.parse(fs.readFileSync(path.join(dir,'demo-article-review.json')));
   assert.deepStrictEqual(proof.articles.map(a=>a.path),file.selectedArticles);
   assert.ok(proof.ok && proof.articles.every(a=>a.sha256 && a.evidence));
   assert.equal(proof.commit,git(root,'rev-parse','HEAD').trim());
-  assert.deepStrictEqual([file.provider.executed, file.provider.execution, file.provider.version, file['skills-run']], [true, 'runner-domain-scoped', '1.10.0', ['al-ui-review', 'al-style-review']]);
-  assert.deepStrictEqual(file.domains.map((d) => [d.domain, d.articles, d.skill, d.outcome, d.findings]), [['ui', 3, 'al-ui-review', 'completed', 3], ['style', 1, 'al-style-review', 'no-knowledge', 0]]);
+  assert.deepStrictEqual([file.provider.executed, file.provider.execution, file.provider.version, file['skills-run']], [true, 'runner-domain-scoped', '1.10.0', ['al-security-review','al-ui-review', 'al-style-review']]);
+  assert.deepStrictEqual(file.domains.map((d) => [d.domain, d.articles, d.skill, d.outcome, d.findings]), [['security',0,'al-security-review','completed',0],['ui', 3, 'al-ui-review', 'completed', 3], ['style', 1, 'al-style-review', 'not-applicable', 0]]);
   assert.deepStrictEqual(file.counts, { blocker: 0, major: 1, minor: 2, info: 0 });
-  assert.deepStrictEqual(file.rejected, [{ domain: 'ui', id: 'microsoft/knowledge/ui/invented.md', reason: 'cites an article that is not in the installed BCQuality' }]);
+  assert.deepStrictEqual(file.rejected, []);
   assert.ok(file.findings.every((f) => f.source === 'bcquality' && f['from-sub-skill'] === 'al-ui-review'));
-  assert.strictEqual(file['sub-results'].length, 1, 'a report with no findings to use is not a sub-result of the correction');
+  assert.strictEqual(file['sub-results'].length, 2, 'a report with no findings to use is not a sub-result of the correction');
   const ran = run.steps.find((x) => x.kind === 'bcquality' && x.phase === 'review' && x.result === 'executed');
-  assert.deepStrictEqual([ran['skills-run'], ran.domains, ran.findings, ran.rejected, ran.file], [['al-ui-review', 'al-style-review'], { ui: 'completed', style: 'no-knowledge' }, { blocker: 0, major: 1, minor: 2, info: 0 }, 1, 'demo-bcquality-review.json']);
+  assert.deepStrictEqual([ran['skills-run'], ran.domains, ran.findings, ran.rejected, ran.file], [['al-security-review','al-ui-review', 'al-style-review'], { security:'completed', ui: 'completed', style: 'not-applicable' }, { blocker: 0, major: 1, minor: 2, info: 0 }, undefined, 'demo-bcquality-review.json']);
   // The major finding gates the first review, although the reviewer approved; the minor one at high confidence
   // goes to the correction of minor findings; the one at medium confidence and the invented one go nowhere.
   const reviews = run.steps.filter((x) => x.kind === 'review');
@@ -1382,7 +1392,7 @@ test('6.0.12: the runner consults al-knowledge before the cut and runs the revie
   // The reviewer is told what the runner ran, and on the reviews after a correction which findings to confirm.
   const rv = calls.filter((c) => c.role === 'spec-reviewer').map((c) => c.prompt);
   assert.strictEqual(rv.length, 3);
-  assert.ok(rv.every((p) => p.includes('record provider.executed true, provider.execution "runner-domain-scoped", skills-run ["al-ui-review","al-style-review"]')));
+  assert.ok(rv.every((p) => p.includes('record provider.executed true, provider.execution "runner-domain-scoped", skills-run ["al-security-review","al-ui-review","al-style-review"]')));
   assert.doesNotMatch(rv[0], /were sent to a correction before this review/);
   assert.match(rv[1], /were sent to a correction before this review[^\n]+\n- microsoft\/knowledge\/ui\/promoted-action-groups\.md: The card promotes/);
   assert.match(rv[2], /- microsoft\/knowledge\/ui\/promoted-action-groups\.md: The second promoted group/);
@@ -1394,7 +1404,7 @@ test('6.0.12: the runner consults al-knowledge before the cut and runs the revie
   assert.ok(Math.abs(run.cost - run.steps.reduce((s, x) => s + (x.cost || 0), 0)) < 1e-9);
 });
 
-test('6.0.12: each BCQuality step that does not run says why, and a failed one never stops the run', async () => {
+test('6.0.12: explicit skips state why and a failed provider blocks completion', async () => {
   const home = bcqHome();
   const provider = (rt = runtimeStub()) => () => F.bcqProvider('.', { BCQUALITY_HOME: home }, rt);
   const notes = (run, phase) => run.steps.filter((x) => x.kind === 'bcquality' && x.phase === phase).map((x) => [x.result, x.reason]);
@@ -1409,27 +1419,27 @@ test('6.0.12: each BCQuality step that does not run says why, and a failed one n
   assert.ok(!off.calls.some((c) => ['knowledge', 'standards'].includes(c.role)));
   assert.doesNotMatch(off.calls.find((c) => c.role === 'researcher').prompt, /Knowledge questions/);
   // A researcher that leaves no section or no question; no domain with a review skill; a certified review configured.
-  const silent = await factory(project().root, script(), { bcquality: provider(runtimeStub({ bcqualitySelection: () => ({ articles: [{ path: 'microsoft/knowledge/privacy/x.md' }] }) })) });
-  assert.deepStrictEqual([notes(silent.run, 'knowledge'), notes(silent.run, 'review')], [[['not-run', 'the research has no "Knowledge questions" section']], [['not-run', 'no BCQuality review domain matched the changed files']]]);
+  const silent = await factory(project().root, script(c=>c.role==='standards'?{text:BCQ_REPORT('al-security-review','completed')}:null), { bcquality: provider(runtimeStub({ bcqualitySelection: () => ({ articles: [{ path: 'microsoft/knowledge/feature-design/x.md' }] }) })) });
+  assert.deepStrictEqual([notes(silent.run, 'knowledge'), notes(silent.run, 'review')], [[['not-run', 'the research has no "Knowledge questions" section']], [['executed', undefined]]]);
   const none = await factory(project().root, script((c) => (c.role === 'researcher' ? { text: 'Findings.\n\n## Knowledge questions\n- none\n' } : null)), { bcquality: provider(), certified: `node -e "console.log('BCQuality certified review: completed, 0 findings')"` });
   assert.deepStrictEqual([notes(none.run, 'knowledge'), notes(none.run, 'review')], [[['not-run', 'the researcher named no knowledge question']], [['not-run', 'the certified BCQuality review runs the whole composition in this run']]]);
   assert.ok(!none.calls.some((c) => c.role === 'standards'));
-  // The limits of the crew: one question, one domain; the domain left out is named.
+  // The limits of the crew: one question, one domain at a time, all applicable domains reviewed.
   const crew = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'tools', 'factory', 'crew.json'), 'utf8'));
   const one = await factory(project().root, withBcq(), { bcquality: provider(), crew: { ...crew, bcquality: { questions: 1, domains: 1 } } });
-  assert.deepStrictEqual([one.calls.filter((c) => c.role === 'knowledge').length, one.calls.filter((c) => c.role === 'standards').length], [1, 1]);
-  assert.deepStrictEqual(one.run.steps.find((x) => x.kind === 'bcquality' && x.result === 'executed')['not-run'], ['style']);
-  // A consultation and a domain review that fail or answer nothing readable: logged, nothing kept, the run goes on.
+  assert.deepStrictEqual([one.calls.filter((c) => c.role === 'knowledge').length, one.calls.filter((c) => c.role === 'standards').length], [1, 9]);
+  assert.deepStrictEqual(one.run.steps.find((x) => x.kind === 'bcquality' && x.result === 'executed')['not-run'], undefined);
+  // A consultation and a domain review that fail or answer nothing readable: recorded and blocked before independent approval.
   const { root, dir } = project();
   const broken = await factory(root, withBcq((c) => (c.role === 'knowledge' ? { exit: 1, error: 'model unavailable' } : c.role === 'standards' ? { text: /domain "ui"/.test(c.prompt) ? 'I could not load the skill.' : BCQ_REPORT('entry', 'no-match') } : null)), { bcquality: provider() });
-  assert.strictEqual(broken.run.outcome, 'finished', broken.run.reason);
+  assert.strictEqual(broken.run.outcome, 'blocked', broken.run.reason);
   assert.deepStrictEqual(notes(broken.run, 'knowledge'), [['not kept', 'the consultation failed: model unavailable'], ['not kept', 'the consultation failed: model unavailable']]);
   assert.match(fs.readFileSync(path.join(dir, 'knowledge.md'), 'utf8'), /Not kept: the consultation failed: model unavailable\. Nothing from this consultation is guidance\./);
   const failed = broken.run.steps.find((x) => x.kind === 'bcquality' && x.phase === 'review');
-  assert.deepStrictEqual([failed.result, failed['skills-run'], failed.domains], ['failed', [], { ui: 'unreadable', style: 'no-match' }]);
+  assert.deepStrictEqual([failed.result, failed['skills-run'], failed.domains], ['failed', [], { security:'no-match',ui: 'unreadable', style: 'no-match' }]);
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'demo-bcquality-review.json'), 'utf8')).provider.executed, false);
   assert.ok(broken.calls.filter((c) => c.role === 'spec-reviewer').every((c) => !/BCQuality provider: the runner executed/.test(c.prompt)), 'a reviewer is not told that a provider ran when none did');
-  assert.deepStrictEqual(broken.run.steps.filter((x) => x.kind === 'review').map((x) => x.gating), [0]);
+  assert.deepStrictEqual(broken.run.steps.filter((x) => x.kind === 'review').map((x) => x.gating), []);
 });
 
 test('6.0.12: with no test command, the runner uses the one the project configured, and says where it came from', async () => {
@@ -1482,12 +1492,13 @@ test('6.0.12: budget held by steps still running is not spent, so a parallel BCQ
   const provider = () => F.bcqProvider('.', { BCQUALITY_HOME: home }, runtimeStub());
   const crew = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'tools', 'factory', 'crew.json'), 'utf8'));
   crew.roles.standards = { ...crew.roles.standards, budget: 4 };
-  const free = await factory(project().root, withBcq(), { bcquality: provider, crew });
+  const clean=()=>withBcq(c=>c.role==='standards' && /domain "ui"/.test(c.prompt)?{cost:0.1,text:BCQ_REPORT('al-ui-review','completed')}:null);
+  const free = await factory(project().root, clean(), { bcquality: provider, crew });
   const before = free.run.steps.slice(0, free.run.steps.findIndex((x) => x.role === 'standards')).reduce((t, x) => t + (x.cost || 0), 0);
   // The cap leaves exactly one standards budget after what was spent before the review.
-  const tight = await factory(project().root, withBcq(), { bcquality: provider, crew, caps: { budgetUsd: +(before + 4).toFixed(2) } });
+  const tight = await factory(project().root, clean(), { bcquality: provider, crew, caps: { budgetUsd: +(before + 4).toFixed(2) } });
   assert.strictEqual(tight.run.outcome, 'finished', tight.run.reason);
-  assert.strictEqual(tight.calls.filter((c) => c.role === 'standards').length, 2);
+  assert.strictEqual(tight.calls.filter((c) => c.role === 'standards').length, 3);
   assert.ok(tight.calls.filter((c) => c.role === 'standards').every((c) => c.budget === 4 || c.budget > 3), 'each step got its role budget, not what a sibling left');
   // Money really spent still stops the run.
   const spent = await factory(project().root, withBcq(), { bcquality: provider, crew, caps: { budgetUsd: 0.3 } });
@@ -1504,7 +1515,7 @@ test('6.0.12: one BCQuality step alone (--step), for the Conductor and /aldc:rev
   // Probe: what is installed, read by code. No model call, no log. A real Conductor run took a project
   // with no bcquality block in aldc.yaml for "not configured" and skipped the knowledge step.
   const probe = await F.bcqStep({ project: root, req: 'demo', host, step: 'probe', bcquality: provider });
-  assert.deepStrictEqual([probe.result, probe.root, probe.knowledge, probe.review, probe.questions, probe['domain-limit']], ['available', home, true, true, 3, 5]);
+  assert.deepStrictEqual([probe.result, probe.root, probe.knowledge, probe.review, probe.questions, probe['domain-batch-size']], ['available', home, true, true, 3, 5]);
   assert.ok(probe.domains.includes('ui') && probe.domains.includes('error-handling'), 'the domains a researcher may name');
   const off = await F.bcqStep({ project: root, req: 'demo', host, step: 'probe', bcquality: { root: null, reason: 'BCQuality is not installed' } });
   assert.deepStrictEqual([off.result, off.reason], ['not-available', 'BCQuality is not installed']);
@@ -1526,8 +1537,8 @@ test('6.0.12: one BCQuality step alone (--step), for the Conductor and /aldc:rev
   fs.writeFileSync(path.join(root, 'App', 'src', 'Two.Page.al'), 'page 50101 Two\n{\n}\n');
   const r = await F.bcqStep({ project: root, req: 'demo', host, step: 'review', base: 'HEAD~1', bcquality: provider });
   assert.strictEqual(r.result, 'executed');
-  assert.deepStrictEqual([r['skills-run'], r.domains, r.counts], [['al-ui-review', 'al-style-review'], { ui: 'completed', style: 'no-knowledge' }, { blocker: 0, major: 1, minor: 2, info: 0 }]);
-  assert.deepStrictEqual([r.gating.map((x) => x.severity), r.other.length, r.rejected], [['major'], 2, 1]);
+  assert.deepStrictEqual([r['skills-run'], r.domains, r.counts], [['al-ui-review', 'al-style-review'], { ui: 'completed', style: 'not-applicable' }, { blocker: 0, major: 1, minor: 2, info: 0 }]);
+  assert.deepStrictEqual([r.gating.map((x) => x.severity), r.other.length, r.rejected], [['major'], 2, undefined]);
   const brief = calls.find((c) => c.role === 'standards').prompt;
   assert.match(brief, /- App\/src\/One\.Page\.al\n- App\/src\/Two\.Page\.al/);
   assert.match(brief, /Diff against the base HEAD~1 \(you have no shell\):[\s\S]*\+page 50100 One/);
@@ -1536,7 +1547,7 @@ test('6.0.12: one BCQuality step alone (--step), for the Conductor and /aldc:rev
   assert.match(saved.provider.note, /run by ALDC \(factory\.js --step/);
   // Named files and no requirement (/aldc:review): the plan folder "direct"; a certified review asked for leaves it out.
   const direct = await F.bcqStep({ project: root, host, step: 'review', files: 'App/src/Two.Page.al', limits: { domains: 1 }, bcquality: provider });
-  assert.deepStrictEqual([direct.requirement, direct['skills-run'], direct['not-run']], ['direct', ['al-ui-review'], ['style']]);
+  assert.deepStrictEqual([direct.requirement, direct['skills-run'], direct['not-run']], ['direct', ['al-ui-review','al-style-review'], undefined]);
   assert.ok(fs.existsSync(path.join(path.dirname(dir), 'direct', 'direct-bcquality-review.json')));
   const cert = await F.bcqStep({ project: root, req: 'demo', host, step: 'review', base: 'HEAD~1', certified: true, bcquality: provider });
   assert.deepStrictEqual([cert.result, cert.reason], ['not-run', 'the certified BCQuality review runs the whole composition in this run']);
@@ -1574,7 +1585,7 @@ test('6.0.13: a BCQuality minor finding at medium confidence with a location and
   const home = bcqHome();
   const MEDIUM = { id: 'al-style-review:agent-tooltip-spaces', severity: 'minor', confidence: 'medium', message: 'The ToolTip has a run of spaces', location: { file: 'App/src/T-02.Codeunit.al', line: 1 }, references: [], 'fix-hint': 'Collapse the spaces.' };
   const LOW = { ...MEDIUM, id: 'al-style-review:agent-maybe', confidence: 'low', message: 'Maybe rename the variable' };
-  const s = withBcq((c) => (c.role === 'standards' && /domain "ui"/.test(c.prompt) ? { cost: 0.3, text: BCQ_REPORT('al-ui-review', 'completed', [MEDIUM, BCQ_UNSURE, LOW]) } : null));
+  const s = withBcq((c) => (c.role === 'standards' && /domain "ui"/.test(c.prompt) ? { cost: 0.3, text: BCQ_REPORT('al-ui-review', 'completed', [...(/caption corrected/.test(c.prompt)?[]:[MEDIUM]), BCQ_UNSURE, LOW]) } : null));
   const { run, calls } = await factory(root, s, { bcquality: () => F.bcqProvider(root, { BCQUALITY_HOME: home }, runtimeStub()) });
   assert.strictEqual(run.outcome, 'finished', run.reason);
   const minor = calls.find((c) => c.role === 'integrator' && /left these minor findings/.test(c.prompt)).prompt;
@@ -1586,7 +1597,7 @@ test('6.0.13: a BCQuality minor finding at medium confidence with a location and
   assert.ok(fs.existsSync(path.join(dir, 'demo-bcquality-review.json')));
 });
 
-test('6.0.13: security and privacy review first when they match, and a domain that does not apply gives its place', async () => {
+test('6.0.13: security and privacy review first when they match, and later batches run all remaining domains', async () => {
   const home = bcqHome();
   for (const d of ['security', 'privacy', 'web-services']) {
     const leaf = path.join(home, 'microsoft', 'skills', 'review', `al-${d}-review.md`);
@@ -1603,15 +1614,15 @@ test('6.0.13: security and privacy review first when they match, and a domain th
     return { cost: 0.2, text: BCQ_REPORT(`al-${d}-review`, d === 'security' ? 'not-applicable' : 'completed', d === 'ui' ? [FIXME] : []) };
   }) });
   const r = await F.bcqStep({ project: root, req: 'demo', host, step: 'review', files: 'App/src/One.Page.al', limits: { domains: 3 }, bcquality: () => F.bcqProvider(root, { BCQUALITY_HOME: home }, rt) });
-  assert.deepStrictEqual(calls.filter((c) => c.role === 'standards').map((c) => (c.prompt.match(/domain "([a-z-]+)"/) || [])[1]), ['security', 'privacy', 'ui', 'style']);
-  assert.deepStrictEqual([r.result, r.domains, r.replaced, r['not-run']], ['executed', { security: 'not-applicable', privacy: 'completed', ui: 'completed', style: 'completed' }, { security: 'style' }, ['web-services']]);
+  assert.deepStrictEqual(calls.filter((c) => c.role === 'standards').map((c) => (c.prompt.match(/domain "([a-z-]+)"/) || [])[1]), ['security', 'privacy', 'ui', 'style', 'web-services']);
+  assert.deepStrictEqual([r.result, r.domains, r.replaced, r['not-run']], ['executed', { security: 'not-applicable', privacy: 'completed', ui: 'completed', style: 'completed', 'web-services':'completed' }, undefined, undefined]);
   assert.deepStrictEqual(r.other.map((x) => [x.id, x.fix, x['suggested-code']]), [['al-ui-review:agent-caption', true, "Caption = 'One';"]]);
   const saved = JSON.parse(fs.readFileSync(path.join(dir, 'demo-bcquality-review.json'), 'utf8'));
-  assert.deepStrictEqual(saved.domains.map((x) => [x.domain, x.priority || false, x.replaces || null]), [['security', true, null], ['privacy', true, null], ['ui', false, null], ['style', false, 'security']]);
-  assert.match(saved.provider.note, /security and privacy first when they match; 1 in place of a domain that did not apply/);
+  assert.deepStrictEqual(saved.domains.map((x) => [x.domain, x.priority || false, x.replaces || null]), [['security', true, null], ['privacy', true, null], ['ui', false, null], ['style', false, null], ['web-services', false, null]]);
+  assert.match(saved.provider.note, /security and privacy first when they match/);
   // A crew may set its own order, or none.
   const plain = await F.bcqStep({ project: root, req: 'plain', host, step: 'review', files: 'App/src/One.Page.al', limits: { domains: 2, priority: [] }, bcquality: () => F.bcqProvider(root, { BCQUALITY_HOME: home }, rt) });
-  assert.deepStrictEqual(Object.keys(plain.domains), ['ui', 'style']);
+  assert.deepStrictEqual(Object.keys(plain.domains), ['ui', 'style', 'web-services', 'privacy', 'security']);
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'tools', 'factory', 'crew.json'), 'utf8')).bcquality, { articleParallel: 3, questions: 3, domains: 5, priority: ['security', 'privacy'] });
 });
 
@@ -1703,9 +1714,9 @@ test('6.0.14: after security and privacy, the domains the changed file types tou
   const calls = [];
   const host = fake.create({ calls, script: script((c) => { const d = (c.prompt.match(/domain "([a-z-]+)"/) || [])[1]; return { cost: 0.2, text: BCQ_REPORT(`al-${d}-review`, 'completed') }; }) });
   await F.bcqStep({ project: root, req: 'demo', host, step: 'review', files: 'App/src/Cue.Table.al,App/src/Demo.PermissionSet.al', limits: { domains: 3 }, bcquality: () => F.bcqProvider(root, { BCQUALITY_HOME: home }, rt) });
-  assert.deepStrictEqual(calls.filter((c) => c.role === 'standards').map((c) => (c.prompt.match(/domain "([a-z-]+)"/) || [])[1]), ['security', 'data-modeling', 'ui']);
+  assert.deepStrictEqual(calls.filter((c) => c.role === 'standards').map((c) => (c.prompt.match(/domain "([a-z-]+)"/) || [])[1]), ['security', 'data-modeling', 'ui','performance','style']);
   const saved = JSON.parse(fs.readFileSync(path.join(dir, 'demo-bcquality-review.json'), 'utf8'));
-  assert.deepStrictEqual(saved.domains.map((x) => [x.domain, !!x.priority, !!x.touched]), [['security', true, false], ['data-modeling', false, true], ['ui', false, false]]);
+  assert.deepStrictEqual(saved.domains.map((x) => [x.domain, !!x.priority, !!x.touched]), [['security', true, false], ['data-modeling', false, true], ['ui', false, false], ['performance',false,false], ['style',false,false]]);
   assert.match(saved.provider.note, /then those the changed file types touch \(data-modeling\)/);
 });
 
@@ -1768,4 +1779,22 @@ test('6.0.16: the steps get the prepared index the runner checked, or the reason
   assert.deepStrictEqual([inside.index.state, inside.index.build.status], ['missing', 'failed']);
   assert.match(inside.index.build.detail, /inside the project/);
   assert.ok(!fs.existsSync(path.join(root, 'idx.json')));
+});
+
+test('AL Runner gate is separate from shell tests and blocks uncertain VM results before correction',async t=>{
+  const runner=require('../tools/factory/al-test');
+  const {root}=project();
+  const config=path.join(root,'.github/plans/demo/profile.json');
+  fs.writeFileSync(config,'{}');
+  const fake=t.mock.method(runner,'run',()=>({
+    type:'simulation',version:'3.0.0-alpha.17',dir:path.dirname(config),exit:0,
+    outcome:'incomplete',counts:{total:1,flagged:1,passed:0}
+  }));
+  const {run,calls}=await factory(root,script(),{alRunner:config,test:'node -e "process.exit(0)"'});
+  assert.equal(fake.mock.callCount(),1);
+  assert.equal(run.outcome,'blocked');
+  assert.match(run.reason,/AL Runner simulation incomplete/);
+  assert.equal(run.steps.find(s=>s.kind==='al-test').result,'incomplete');
+  assert.equal(run.steps.find(s=>s.kind==='test').result,'pass');
+  assert.ok(!calls.some(c=>c.role==='reporter' || c.role==='integrator' && /Fix this and change nothing else/.test(c.prompt)));
 });

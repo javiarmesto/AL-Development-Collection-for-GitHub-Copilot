@@ -9,6 +9,9 @@
 
 ## Unreleased
 
+- BCQuality screens the installed domain inventory, keeps all matching articles and reviews applicable or uncertain domains in batches. Pending specialists block approval.
+- Added optional `al-test` and factory `--al-runner <profile.json>` for local AL Runner v3 simulations in Claude Code, Copilot CLI and Codex. The separately installed binary uses an offline cache. VM results stay separate from BC execution.
+
 - The startup check for `aldc-verify` now recognizes the user's home and registered project folders when a path uses a Windows short name (such as `JAVIER~1`) or a link. It no longer reads `~/.claude` as project settings in that case.
 
 ## [ALDC plugin 6.2.2 stable](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.2.2) - 2026-12-22

@@ -13,12 +13,16 @@ const fs = require('node:fs'), path = require('node:path');
 const SECURITY = ['write-scope', 'permission-sets', 'secrets', 'event-bypass', 'table-validation'];
 const BAD_REASON = /not requested|out of scope|future work/i;
 
-const { inactive } = require('../tools/factory/articles');
+const { inactive, checkDomains } = require('../tools/factory/articles');
 
 function hasReviewEvidence(dir) {
   if (!dir) return false;
   const prefix = path.join(dir,path.basename(dir));
-  return fs.existsSync(prefix+'-article-review.json') || fs.existsSync(prefix+'-bcquality-review.json');
+  if (fs.existsSync(prefix+'-article-review.json')) return true;
+  const file=prefix+'-bcquality-review.json';
+  if (!fs.existsSync(file)) return false;
+  const data=runtime.readState(file);
+  return !(data?.coverage?.complete && !data.provider?.executed && data.selectedArticles?.length===0);
 }
 
 // A disabled provider can still appear in the host catalog. Accept the legacy
@@ -41,8 +45,13 @@ function reviewProblems(text, project, dir) {
   const missing = SECURITY.filter((c) => !checks.includes(c));
   if (missing.length) out.push(`review.security lacks ${missing.join(', ')}`);
   const bcq = review.bcquality || {};
+  const domains=dir && runtime.readState(path.join(dir,path.basename(dir)+'-bcquality-review.json'));
+  try { checkDomains(domains); } catch(e) { out.push(e.message); }
   if (bcq.outcome === 'not-applicable') {
     if (!inactive(bcq) || hasReviewEvidence(dir)) out.push('review.bcquality not-applicable conflicts with selection or provider evidence');
+  } else if (domains?.coverage?.complete && domains.provider?.executed && domains.selectedArticles?.length===0 &&
+      bcq.provider?.executed && bcq.outcome==='completed' && !bcq.articles?.length) {
+    // Structural specialist work may legitimately have no keyword selection.
   } else if (!disabledEmptySelection(bcq,project,dir)) {
     const arts = bcq.articles;
     if (!Array.isArray(arts) || !arts.length) out.push('review.bcquality.articles is missing: every article of the BCQuality selection needs a disposition, also when the provider flow completed');

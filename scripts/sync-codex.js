@@ -140,9 +140,10 @@ function expected(root = ROOT) {
     files.set(`agents/${name}.toml`,`name = ${JSON.stringify(name)}\ndescription = ${JSON.stringify(bodyFor(oneLine(src.data.description)))}\nsandbox_mode = ${JSON.stringify(sandboxModeFor(canonical.data.tools))}\ndeveloper_instructions = ${JSON.stringify(instructions)}\n`);
     roles.push([name,bodyFor(oneLine(src.data.description)).trim()]);
   }
-  for (const workflow of WORKFLOWS) {
+  for (const workflow of [...WORKFLOWS,'al-test']) {
     const name = workflowSkillName(workflow);
-    const src = split(read(workflowSource(workflow)));
+    const src = split(read(name==='al-test' ? 'claude-plugin/skills/al-test/SKILL.md' : workflowSource(workflow)));
+    if (name==='al-test') src.body=src.body.slice(src.body.indexOf('## Local AL tests')).replace('${CLAUDE_PLUGIN_ROOT}/tools/','../../scripts/');
     const text = src.body.replace(/^\n/, '').replace('for the requirement name and complexity given after the command (ask if missing)',
       'with the requirement, complexity and scope in `$ARGUMENTS`');
     let body = bodyFor(canonicalPaths(text));

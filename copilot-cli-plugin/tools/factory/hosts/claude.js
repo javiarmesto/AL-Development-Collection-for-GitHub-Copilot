@@ -20,7 +20,7 @@
 const { spawn } = require('child_process');
 const path = require('path');
 const E = require('../evidence');
-const reading = call => call.proposal || call.role==='knowledge';
+const reading = call => call.proposal || ['knowledge','domain-screen'].includes(call.role);
 
 function create(options = {}) {
   const model = options.model || process.env.ALDC_FACTORY_MODEL || 'sonnet';

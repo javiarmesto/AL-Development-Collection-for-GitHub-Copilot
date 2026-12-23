@@ -200,6 +200,25 @@ try {
   const testMatrix=[path.join(root,'tools/bcquality/validate_evidence.py')];
   writeSummary(matrix);
   assert.match(run('python3',testMatrix),/0 selected article/);
+  // A domain with no applicable readings still needs a consistent, explicit explanation.
+  const reason='No formatting rule matches the integer expressions.';
+  const empty=structuredClone(matrix);
+  empty.schema=2;
+  Object.assign(empty.domains[0],{articlesRead:0,reason});
+  Object.assign(empty.coverage.rows[0],{status:'not-applicable',reason});
+  empty['sub-results'][0]['outcome-reason']=reason;
+  writeSummary(empty);
+  assert.match(run('python3',testMatrix),/0 selected article/);
+  for(const mutate of [
+    report=>{report['sub-results'][0].findings=[{id:'native:test',severity:'major',message:'Unexpected finding'}]},
+    report=>{report['sub-results'][0]['outcome-reason']=report.domains[0].reason=report.coverage.rows[0].reason='x'},
+    report=>{delete report.coverage}
+  ]){
+    const changed=structuredClone(empty);
+    mutate(changed);
+    writeSummary(changed);
+    assert.match(run('python3',testMatrix,false),/invalid coverage/);
+  }
   const selected={...matrix,selectedArticles:['microsoft/knowledge/style/extra.md'],
     coverage:{...matrix.coverage,rows:matrix.coverage.rows.map(r=>({...r,articles:r.domain==='style'?1:0}))}};
   writeSummary(selected);

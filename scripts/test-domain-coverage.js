@@ -260,6 +260,51 @@ test('an empty worklist without a reason, or with findings, stays pending and ke
   }
 });
 
+test('empty decisions require a real reason and the specialist dispatch, even for no-knowledge',async t=>{
+  for (const [outcome,extra,expected] of [
+    ['completed',{report:{'outcome-reason':{}}},/outcome-reason/],
+    ['no-knowledge',{report:{'outcome-reason':['not a textual reason']}},/outcome-reason/],
+    ['no-knowledge',{report:{skill:{id:'entry'}},invocation:{dispatch:[]}},/dispatch/],
+    ['no-knowledge',{invocation:{articlesRead:['microsoft/knowledge/finance/1.md']}},/articlesRead/]
+  ]) {
+    const x=fixture(t);
+    const review=await F.bcqReview({...x.params,ask:answering(x,'finance',emptyWorklist(outcome,extra))});
+    assert.deepEqual(review.coverage.pending,['finance']);
+    const d=x.read().domains.find(d=>d.domain==='finance');
+    assert.equal(d.outcome,'unverified');
+    assert.equal(d.reported,outcome);
+    assert.match(d.reason,expected);
+  }
+});
+
+test('archived empty decisions require consistent reasons, no readings and no nested findings',async t=>{
+  const A=require('../tools/factory/articles');
+  for(const outcome of ['completed','no-knowledge']) {
+    const x=fixture(t);
+    const reason='No matching financial action. '.repeat(16);
+    await F.bcqReview({...x.params,ask:answering(x,'finance',emptyWorklist(outcome,{report:{'outcome-reason':reason}}))});
+    const data=x.read();
+    A.checkDomains(data,x.params.bcq.root);
+    const changes=[
+      (d,r,s)=>{d.reason=r.reason='x';if(s)s['outcome-reason']='x'},
+      (d,r)=>{r.reason='Different explanation for this decision.'},
+      d=>{d.articlesRead=1},
+      d=>{delete d.articlesRead}
+    ];
+    if(outcome==='completed')changes.push(
+      (d,r,s)=>{s.findings=[{id:'native:test',severity:'major',message:'Negative control'}]},
+      (d,r,s)=>{delete s.findings},
+      (d,r,s)=>{s['outcome-reason']='A different explanation from the specialist.'}
+    );
+    for(const mutate of changes){
+      const copy=structuredClone(data);
+      mutate(copy.domains.find(d=>d.domain==='finance'),copy.coverage.rows.find(r=>r.domain==='finance'),
+        copy['sub-results'].find(s=>s.skill.id==='al-finance-review'));
+      assert.throws(()=>A.checkDomains(copy,x.params.bcq.root),/domain/,outcome+' '+mutate);
+    }
+  }
+});
+
 test('the specialist prompt keeps the outcome of the BCQuality skill for an empty worklist',async t=>{
   const x=fixture(t),prompts=[];
   await F.bcqReview({...x.params,ask:(role,p)=>{if(role==='standards')prompts.push(p.prompt);return x.params.ask(role,p)}});

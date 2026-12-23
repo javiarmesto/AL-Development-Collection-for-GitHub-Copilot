@@ -332,7 +332,20 @@ function assertCurrent(project,result,root) {
 // An attempted dispatch does not attest a complete review. Keep legacy
 // documents readable and validate all rows in the new coverage format.
 // BCQuality answers completed or no-knowledge when no article matches the change.
-const emptyWorklist=d=>d.findings===0 && (d.outcome==='no-knowledge' || (d.outcome==='completed' && d.articlesRead===0));
+// The summary stores a bounded copy of the specialist's explanation. Reject
+// structured values instead of turning them into a plausible-looking string.
+function domainReason(report) {
+  const value=report['outcome-reason'] ?? report.reason;
+  const reason=typeof value==='string' ? value.trim() : '';
+  return reason.length>300 ? reason.slice(0,300)+'…' : reason;
+}
+function emptyWorklist(d,row,sub) {
+  if (d.findings!==0 || d.articlesRead!==0 || typeof d.reason!=='string' ||
+      d.reason.trim().length<12 || row.reason!==d.reason) return false;
+  if (d.outcome==='no-knowledge') return true;
+  return d.outcome==='completed' && Array.isArray(sub?.findings) &&
+    sub.findings.length===0 && domainReason(sub)===d.reason;
+}
 function checkDomains(data, root, layers) {
   if (!data) return;
   if (!Object.hasOwn(data,'coverage')) {
@@ -368,6 +381,7 @@ function checkDomains(data, root, layers) {
       completed.length!==data['sub-results'].length ||
       completed.some((d,i)=>data['sub-results'][i]?.skill?.id!==d.skill ||
         data['sub-results'][i]?.outcome!=='completed')) fail('unmatched domain results');
+  const nested=new Map(completed.map((d,i)=>[d.domain,data['sub-results'][i]]));
   for(const row of c.rows) {
     const d=reports.get(row?.domain);
     if (!text(row?.domain)) fail('missing domain');
@@ -380,7 +394,7 @@ function checkDomains(data, root, layers) {
     if (row.status==='reviewed' && d?.outcome==='completed' && Number.isInteger(d.articlesRead) && d.articlesRead>0) continue;
     if (row.status==='design-only' && row.domain==='feature-design' && !d) continue;
     if (row.status==='not-applicable' && text(row.reason) &&
-        (d ? (d.outcome==='not-applicable' || emptyWorklist(d)) && text(d.reason) : text(row.file) && !row.impact && !row.articles)) continue;
+        (d ? (d.outcome==='not-applicable' || emptyWorklist(d,row,nested.get(row.domain))) && text(d.reason) : text(row.file) && !row.impact && !row.articles)) continue;
     fail('unresolved domain '+row.domain);
   }
   if (counts.size || reports.size || (data.domains.length>0)!==data.provider?.executed) fail('unmatched domain results');
@@ -444,4 +458,4 @@ if (require.main===module) {
     console.log(JSON.stringify({ok:true,verified:receipt.articles.length,commit:receipt.commit}));
   } catch(e) {console.error(e.message);process.exitCode=1;}
 }
-module.exports={verifySelection,checkDomains,domainReceipt,assertDomains,run,verify,assertCurrent,checkBinding,collect,anchors,batches,prompt,parse,check,fileName,attach,finalize,inactive};
+module.exports={verifySelection,domainReason,checkDomains,domainReceipt,assertDomains,run,verify,assertCurrent,checkBinding,collect,anchors,batches,prompt,parse,check,fileName,attach,finalize,inactive};

@@ -871,7 +871,6 @@ function screenDomains(res, uncertain, files, requireExplicit) {
 /** BCQuality answers `completed` or `no-knowledge` when no article of the domain matches the change.
  *  There is nothing to read then, so the reason carries the proof and no finding can come with it. */
 const emptyWorklist = (r,v) => r.outcome==='no-knowledge' || (r.outcome==='completed' && Array.isArray(v?.articlesRead) && !v.articlesRead.length);
-const outcomeReason = r => String(r['outcome-reason'] || r.reason || '').trim();
 
 function domainProofIssues(parsed, domain, root) {
   const {report:r,invocation:v} = parsed;
@@ -885,10 +884,12 @@ function domainProofIssues(parsed, domain, root) {
   if (!Array.isArray(reads)) issues.push('invocation.articlesRead must be an array');
   else if (reads.some(p=>typeof p!=='string' || !p.endsWith('.md')) || notInBcq(root,reads).length)
     issues.push('invocation.articlesRead contains an invalid article path');
-  if (r.outcome==='not-applicable' && !outcomeReason(r))
+  if (r.outcome==='not-applicable' && !A.domainReason(r))
     issues.push('not-applicable requires an outcome-reason');
   if (emptyWorklist(r,v)) {
-    if (outcomeReason(r).length<12) issues.push(r.outcome+' with empty invocation.articlesRead requires a specific outcome-reason');
+    if (r.outcome==='no-knowledge' && Array.isArray(reads) && reads.length)
+      issues.push('no-knowledge conflicts with nonempty invocation.articlesRead');
+    if (A.domainReason(r).length<12) issues.push(r.outcome+' with empty invocation.articlesRead requires a specific outcome-reason');
     if (Array.isArray(r.findings) && r.findings.length) issues.push('an empty worklist conflicts with report.findings');
   }
   return issues;
@@ -972,7 +973,7 @@ async function bcqReview({ req, dir, project, bcq, hostName, limits = { domains:
       prompt:P.standards(req,d.domain,bcq,al,evidence,version)+
         '\nBefore returning, verify report.skill.id and invocation.dispatch both identify al-'+d.domain+'-review. Include report.findings and invocation.articlesRead as arrays even when empty.'+
         "\nKeep the outcome that the skill's own contract gives. List in invocation.articlesRead every article read in full, with real root-relative Markdown paths."+
-        '\nAn empty worklist is a valid result: when no article matches the change, return completed or no-knowledge as the skill says, with articlesRead and findings empty. For that result and for not-applicable, add a specific report.outcome-reason that names what the changed code lacks.'+
+        '\nAn empty worklist is a valid result: when no article matches the change, return completed or no-knowledge as the skill says, with articlesRead and findings empty. For that result and for not-applicable, add a specific report.outcome-reason string of at least 12 characters that names what the changed code lacks.'+
         '\nIf evidence is unavailable, report failure. Never fabricate reads.',
       detail:{domain:d.domain,batch:1+offset/limits.domains}
     })));
@@ -992,13 +993,13 @@ async function bcqReview({ req, dir, project, bcq, hostName, limits = { domains:
     // Failure before loading the skill has neither a root nor a dispatch record.
     // Preserve that failure rather than attributing it to a different provider.
     const providerFailure = r?.outcome === 'failed';
-    const issues = r && !providerFailure && (skill !== 'entry' || ['completed','not-applicable','partial'].includes(r.outcome))
+    const issues = r && !providerFailure && (skill !== 'entry' || ['completed','not-applicable','no-knowledge','partial'].includes(r.outcome))
       ? domainProofIssues(parsed,d.domain,bcq.root) : [];
     const unverified = issues.length > 0;
     const noMatch = !!r && !unverified && emptyWorklist(r,parsed.invocation);
     const usable = res.ok && !!r && !elsewhere && !unverified && skill !== 'entry' && ['completed', 'partial'].includes(r.outcome) && Array.isArray(r.findings);
     const row = { domain: d.domain, articles: d.articles, ...(priority.includes(d.domain) ? { priority: true } : touched.includes(d.domain) ? { touched: true } : {}), skill, outcome: !res.ok || providerFailure ? 'failed' : r ? (elsewhere ? 'other-root' : unverified ? 'unverified' : r.outcome || null) : 'unreadable',
-      ...(!res.ok ? { reason: clip(res.error, 200) || 'the step failed' } : !r ? { reason: 'no BCQuality-Report JSON in the answer' } : providerFailure ? { reason: clip(r['outcome-reason'] || r.reason || r.step || 'provider failed', 300) } : elsewhere ? { reason: `ran on BCQuality at ${clip(elsewhere, 160)}, not on the run's root` } : unverified ? { reason: issues.join('; ') } : (r['outcome-reason'] || r.reason) && (!usable || noMatch) ? { reason: clip(r['outcome-reason'] || r.reason, 300) } : {}),
+      ...(!res.ok ? { reason: clip(res.error, 200) || 'the step failed' } : !r ? { reason: 'no BCQuality-Report JSON in the answer' } : providerFailure ? { reason: clip(r['outcome-reason'] || r.reason || r.step || 'provider failed', 300) } : elsewhere ? { reason: `ran on BCQuality at ${clip(elsewhere, 160)}, not on the run's root` } : unverified ? { reason: issues.join('; ') } : A.domainReason(r) && (!usable || noMatch) ? { reason: A.domainReason(r) } : {}),
       ...(unverified ? { reported: r.outcome || null } : {}),
       route: parsed?.invocation?.route || null, index: parsed?.invocation?.index ? clip(parsed.invocation.index, 120) : null, articlesRead: (parsed?.invocation?.articlesRead || []).length, findings: 0 };
     if (usable) {

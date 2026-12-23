@@ -1,6 +1,6 @@
 # Inicio rápido de Copilot Chat en VS Code
 
-[English](quick-start-en.md) · **Español** · [Factoría 6.1 para terminal](preview-6-2-es.md)
+[English](quick-start-en.md) · **Español** · [Factoría 6.1 para terminal](aldc-6-3-es.md)
 
 > **⚠️ Aviso sobre Contenido Generado por IA**: Este toolkit utiliza GitHub Copilot e inteligencia artificial generativa para asistir en el desarrollo AL. Las respuestas de los agentes y los resultados de generación de código pueden variar según el contexto, versiones del modelo y las entradas del usuario. Siempre revise y pruebe el código generado exhaustivamente antes de desplegarlo en entornos de producción.
 

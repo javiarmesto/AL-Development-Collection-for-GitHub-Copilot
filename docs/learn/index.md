@@ -17,7 +17,7 @@ research, specify, implement and review, each with a clear contract. Builds, rev
 specification and Business Central guidance, and a written trail of every step are what let you
 trust the result, instead of hoping.
 
-[ALDC 6.2.2](../preview-6-2.md) brings the same AL factory to Claude Code, GitHub Copilot CLI and Codex CLI. This guide is written for two kinds of reader.
+[ALDC 6.3.0](../aldc-6-3.md) brings the same AL factory to Claude Code, GitHub Copilot CLI and Codex CLI. This guide is written for two kinds of reader.
 
 ## If you are new to ALDC
 
@@ -61,4 +61,4 @@ All three clients share the same plans. Stop one runner before switching clients
 When you need every flag and option, the reference pages are there:
 [installation](../start.md), [move from 5.3.0](../migrate-from-5.3.md),
 [three clients in one repository](../two-hosts.md), [BCQuality](../bcquality.md) and the
-[plugin guide](../preview-6-2.md).
+[plugin guide](../aldc-6-3.md).

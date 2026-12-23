@@ -7,7 +7,7 @@
 > plugin for Claude Code, GitHub Copilot CLI and Codex CLI.
 > Migration guide in the distribution: `docs/migrate-from-5.3.md`.
 
-## Unreleased
+## [ALDC plugin 6.3.0 stable](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.3.0) - 2026-12-23
 
 - The factory accepts the valid BCQuality answer for a domain with no matching article (`completed` or `no-knowledge`, nothing read, no findings) when it carries a specific reason. The domain is recorded as `not-applicable`, never as reviewed. An answer without a reason still blocks approval and keeps the outcome that was reported. On Claude Code, a broad domain screen with no usable answer is repeated once. If it fails again, the run records the full review and the answer received. Exclusions can name several changed files. New domain summaries cannot omit their coverage matrix.
 - Stop scheduling model calls after an account quota error. Copilot CLI reports rejected domain exclusions and missing specialist evidence, and requires an explicit decision before a broad review with no usable exclusions. External validation now checks the matching article receipt for selected articles.
@@ -15,8 +15,8 @@
 - Codex and Copilot CLI packages can generate the `al-test` command even when the Claude Code distribution is absent.
 - BCQuality screens the installed domain inventory, keeps all matching articles and reviews applicable or uncertain domains in batches. Pending specialists block approval.
 - Added optional `al-test` and factory `--al-runner <profile.json>` for local AL Runner v3 simulations in Claude Code, Copilot CLI and Codex. The separately installed binary uses an offline cache. VM results stay separate from BC execution.
-
 - The startup check for `aldc-verify` now recognizes the user's home and registered project folders when a path uses a Windows short name (such as `JAVIER~1`) or a link. It no longer reads `~/.claude` as project settings in that case.
+- [Installation and factory verification](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/aldc-v6.3.0/docs/aldc-6-3.md). The symbol server stays at `al-mcp-server@2.5.0`. The 23 December npm audit flagged four moderate packages (`al-mcp-server`, `glob`, `minimatch` and `stream-json`) with no automatic fix. The guide lists resolved versions and all six underlying advisories.
 
 ## [ALDC plugin 6.2.2 stable](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.2.2) - 2026-12-22
 

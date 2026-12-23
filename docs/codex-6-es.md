@@ -1,8 +1,8 @@
-# ALDC en Codex CLI · 6.2.2
+# ALDC en Codex CLI · 6.3.0
 
 [English](codex-6.md) · **Español**
 
-El plugin compartido se instala como **aldc@aldc-marketplace** en los tres clientes. Descomprime el ZIP de [ALDC](preview-6-2-es.md) y conserva el directorio. La distribución aldc-codex 5.x sigue su propio ciclo. Consulta los [resultados con modelos reales](cronus-042-regenerado-es.md) y las [reglas de ejecución](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/claude-plugin/docs/codex-runtime.md).
+El plugin compartido se instala como **aldc@aldc-marketplace** en los tres clientes. Descomprime el ZIP de [ALDC](aldc-6-3-es.md) y conserva el directorio. La distribución aldc-codex 5.x sigue su propio ciclo. Consulta los [resultados con modelos reales](cronus-042-regenerado-es.md) y las [reglas de ejecución](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/main/claude-plugin/docs/codex-runtime.md).
 
 La [prueba de 6.2.2](preview-6-2-es.md#prueba-local-de-aldc-622) utilizó Codex CLI 0.179.0 con `gpt-6.3-astra` seleccionado en el perfil. La factoría usó la CLI nativa sin lanzador específico ni sustitución del modelo. Comprueba `codex --version` en la terminal que ejecutará la factoría. La disponibilidad del modelo depende del cliente y de la cuenta. La prueba no establece una versión mínima de la CLI.
 
@@ -23,7 +23,7 @@ codex plugin list --marketplace aldc-marketplace --json
 
 La configuración anterior es solo para el perfil temporal recién creado. Conserva la política de aislamiento aprobada si ya tienes un perfil. Antes de iniciar la factoría completa en Windows, ALDC comprueba que Codex puede copiar un archivo de prueba con `workspace-write` y limpia la carpeta temporal. Si falla, revisa `[windows]` en el perfil activo y los permisos del proyecto. Vuelve a lanzar la factoría con el mismo requisito. La comprobación no usa el modelo ni cambia el perfil.
 
-El perfil empieza sin credenciales ni confianza concedida. Los comandos locales siguientes funcionan sin inferencia. Una sesión con modelo requiere configurar el acceso de ese perfil. El catálogo incluye dependencias. Si necesitas BCQuality, sigue los [pasos de instalación en Codex](preview-6-2-es.md#codex-cli). Comprueba por separado la disponibilidad de BCQuality, ALDC Verify y los servidores MCP. Revisa cada hook antes de decidir si lo habilitas. Si siguen sin confianza, usa la verificación independiente.
+El perfil empieza sin credenciales ni confianza concedida. Los comandos locales siguientes funcionan sin inferencia. Una sesión con modelo requiere configurar el acceso de ese perfil. El catálogo incluye dependencias. Si necesitas BCQuality, sigue los [pasos de instalación en Codex](aldc-6-3-es.md#codex-cli). Comprueba por separado la disponibilidad de BCQuality, ALDC Verify y los servidores MCP. Revisa cada hook antes de decidir si lo habilitas. Si siguen sin confianza, usa la verificación independiente.
 
 Apunta `$app` a la raíz del repositorio Git de una extensión AL de prueba. Debe estar fuera de la carpeta de ALDC. Usa una copia con el trabajo guardado. Para comprobar la instalación sin tocar el proyecto ejecuta lo siguiente.
 

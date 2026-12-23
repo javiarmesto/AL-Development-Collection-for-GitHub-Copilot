@@ -4,7 +4,7 @@
 
 Este historial reúne las notas disponibles en español. El [historial completo en inglés](CHANGELOG.md) incluye las versiones que solo se documentaron en ese idioma.
 
-## Sin publicar
+## [Plugin ALDC 6.3.0 estable](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.3.0) - 2026-12-23
 
 - La factoría acepta la respuesta válida de BCQuality para un dominio sin artículos coincidentes (`completed` o `no-knowledge`, sin lecturas ni hallazgos) si incluye un motivo concreto. El dominio consta como `not-applicable`, nunca como revisado. Una respuesta sin motivo sigue impidiendo aprobar y conserva el resultado declarado. En Claude Code, una clasificación amplia sin respuesta utilizable se repite una vez. Si vuelve a fallar, quedan registradas la revisión completa y la respuesta recibida. Las exclusiones pueden indicar varios ficheros modificados. Los resúmenes de dominios nuevos no pueden omitir la matriz de cobertura.
 - La factoría deja de enviar llamadas al agotar la cuota. Copilot CLI detalla las exclusiones rechazadas y las evidencias ausentes. Si una revisión amplia no tiene exclusiones válidas exige una decisión explícita. El validador externo comprueba también el informe de los artículos seleccionados.
@@ -12,8 +12,8 @@ Este historial reúne las notas disponibles en español. El [historial completo 
 - Los paquetes de Codex y Copilot CLI pueden generar el comando `al-test` aunque falte la distribución de Claude Code.
 - BCQuality evalúa el inventario de dominios, conserva todos los artículos coincidentes y revisa por lotes los dominios aplicables o dudosos. Una revisión pendiente impide aprobar la entrega.
 - Nuevo comando opcional `al-test` y parámetro de factoría `--al-runner <perfil.json>` para Claude Code, Copilot CLI y Codex. AL Runner v3 se instala por separado y utiliza una caché local. La evidencia de simulación se distingue de la ejecución en BC.
-
 - La comprobación de `aldc-verify` al arrancar reconoce la carpeta de usuario y las carpetas de proyecto registradas aunque la ruta use un nombre corto de Windows (como `JAVIER~1`) o un enlace. En ese caso ya no lee `~/.claude` como ajustes del proyecto.
+- [Instalación y prueba de la factoría](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/aldc-v6.3.0/docs/aldc-6-3-es.md). Se mantiene `al-mcp-server@2.5.0`. La auditoría del 23 de diciembre señaló cuatro paquetes con riesgo moderado (`al-mcp-server`, `glob`, `minimatch` y `stream-json`), sin corrección automática de npm. La guía incluye las versiones y los seis avisos de origen.
 
 ## [Plugin ALDC 6.2.2 estable](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.2.2) - 2026-12-22
 

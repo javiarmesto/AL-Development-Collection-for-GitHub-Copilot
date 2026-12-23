@@ -10,7 +10,7 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "6.2.2"
+VERSION = "6.3.0"
 NAME = f"aldc-{VERSION}"
 PACKAGES = {"aldc": "claude-plugin", "aldc-extras": "claude-plugin-extras"}
 
@@ -106,8 +106,9 @@ def build(output):
     # The repository catalog also serves a standalone legacy package outside this ZIP.
     copilot["plugins"] = [core]
     files[".github/plugin/marketplace.json"] = (json.dumps(copilot, indent=2, ensure_ascii=False) + "\n").encode()
-    for rel in [".claude-plugin/marketplace.json", "LICENSE", "CHANGELOG.md", "CHANGELOG-es.md", "docs/preview-6-2.md",
-                "docs/preview-6-2-es.md", "docs/codex-6-es.md", "docs/cronus-042-regenerado-es.md",
+    for rel in [".claude-plugin/marketplace.json", "LICENSE", "CHANGELOG.md", "CHANGELOG-es.md", "docs/aldc-6-3.md",
+                "docs/aldc-6-3-es.md", "docs/preview-6-2.md", "docs/preview-6-2-es.md",
+                "docs/codex-6-es.md", "docs/cronus-042-regenerado-es.md",
                 "docs/control-previo-especificacion-es.md", "docs/control-coherencia-es.md",
                 "docs/proposal-assessment.md", "docs/proposal-assessment-es.md",
                 "docs/codex-6.md", "docs/two-hosts.md", "docs/migrate-from-5.3.md", "docs/cronus-042-regenerado.md",
@@ -123,7 +124,7 @@ def build(output):
         add(rel)
     files["README.md"] = (
         f"# ALDC {VERSION}\n\n"
-        "[English](docs/preview-6-2.md) · [Español](docs/preview-6-2-es.md)\n\n"
+        "[English](docs/aldc-6-3.md) · [Español](docs/aldc-6-3-es.md)\n\n"
         "Claude Code · GitHub Copilot CLI · Codex CLI\n\n"
         "Extract the full archive, including hidden directories. Keep this folder in place. "
         f"Confirm {VERSION} in the selected client before running the factory.\n\n"

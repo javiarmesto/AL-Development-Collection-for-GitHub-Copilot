@@ -17,7 +17,7 @@ ALDC brings the method and the agents. Your project brings the rest: an AL proje
 and its symbols, a Business Central sandbox, Node.js 20+, Git and an AL compiler. Then install
 the plugin in the host you use.
 
-Follow the [6.2 setup guide](../preview-6-2.md) for your client. In Claude Code or GitHub Copilot CLI, review the changes proposed by `/aldc:al-initialize`. In [Codex CLI](../codex-6.md), review project initialization and permissions. The role commands below illustrate Claude Code and Copilot CLI. In Codex, ask the corresponding profile to perform the same task. All three share `.claude/plans/`.
+Follow the [6.2 setup guide](../aldc-6-3.md) for your client. In Claude Code or GitHub Copilot CLI, review the changes proposed by `/aldc:al-initialize`. In [Codex CLI](../codex-6.md), review project initialization and permissions. The role commands below illustrate Claude Code and Copilot CLI. In Codex, ask the corresponding profile to perform the same task. All three share `.claude/plans/`.
 
 ## Step one: understand before you build
 

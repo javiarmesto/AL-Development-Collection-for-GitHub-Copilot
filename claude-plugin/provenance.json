@@ -108,11 +108,11 @@
     "tools/context-doctor/aldc_context_doctor.py": "8792be3dd86d3716c5fe08afc6477e21bed90f4855828046f1b11e5915660d5a"
   },
   "outputs": {
-    ".claude-plugin/marketplace.json": "a3262728697a5293db5374a666cba31bb9e20ae4bd0ed3bf29a6cfa8a3255e31",
-    ".claude-plugin/plugin.json": "753cb2b7eb510c718bd7f03697d2b4425210411060568d52550eaa5e47dcfd8f",
+    ".claude-plugin/marketplace.json": "0d985b0532eabfffe3d334871a77a588d1854e5063da526008d7509597f375b1",
+    ".claude-plugin/plugin.json": "a1b9e76e67e53a6abe8f8cddb95aafe7b7a4f175cf849a3313ba8dd5616c9c50",
     ".mcp.json": "085c9a97ebd647d44dd6dc6f82c3cc79a57afcf53438f4d0251d7054bcb4522b",
     "CLAUDE.md": "0f9f41140675e3ee5c6791f9318e0f59bf0df6b700a698571835f1a11dc4591a",
-    "README.md": "130fa940ebdadc39f3104780e4a7986f9e9c6ca4f167e89c7d25b8fb9f0a0257",
+    "README.md": "1d5c3effefc03e4736c8532c57bcb8bc9b4acfadad34152357b083207f11482f",
     "SURFACE.md": "42cf5c8f6bad74534fc19b2a4b5ef9243f736eda7ad07d6bbebf7136c142de12",
     "agents/al-architect.md": "8f346037e538cc7d06f56cb7df2d22cc38538ddcece61afd5d4bc6490589a590",
     "agents/al-conductor.md": "bd8c9b68f03c5f5223dc56689174733723994b91113e4ea16c734fcd7f0d080f",

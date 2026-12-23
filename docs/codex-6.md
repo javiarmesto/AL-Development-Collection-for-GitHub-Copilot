@@ -1,8 +1,8 @@
-# Codex CLI · ALDC 6.2.2
+# Codex CLI · ALDC 6.3.0
 
 **English** · [Español](codex-6-es.md)
 
-Use the shared `aldc@aldc-marketplace` plugin from the [plugin ZIP](preview-6-2.md). The older `aldc-codex` 5.x package has its own lifecycle.
+Use the shared `aldc@aldc-marketplace` plugin from the [plugin ZIP](aldc-6-3.md). The older `aldc-codex` 5.x package has its own lifecycle.
 
 The [6.2.2 evaluation](preview-6-2.md#local-factory-evaluation-with-622) used Codex CLI 0.179.0 with `gpt-6.3-astra` selected in its profile. The factory used the native CLI with no launcher or model override. Check `codex --version` in the shell that will run the factory. Model availability depends on the client and account. This test does not establish a minimum CLI version.
 
@@ -23,7 +23,7 @@ codex plugin list --marketplace aldc-marketplace --json
 
 Use the configuration above only for the new temporary profile. Keep the approved sandbox policy on existing profiles. Before starting a full Windows Factory run, ALDC checks that Codex can copy a temporary file with `workspace-write` and removes the probe directory. If this fails, check `[windows]` in the active profile and project write access, then rerun the same requirement. The probe makes no model calls and leaves profile settings unchanged.
 
-The new profile has no saved credentials or hook trust. Configure access before calling a model. Check [BCQuality installation](preview-6-2.md#codex-cli), ALDC Verify and MCP availability separately. Inspect each hook before enabling it. Use independent checks if hooks remain untrusted.
+The new profile has no saved credentials or hook trust. Configure access before calling a model. Check [BCQuality installation](aldc-6-3.md#codex-cli), ALDC Verify and MCP availability separately. Inspect each hook before enabling it. Use independent checks if hooks remain untrusted.
 
 ## Project setup
 
@@ -68,7 +68,7 @@ Check changed and untracked code, subscribers, permissions and `build.status`. A
 
 Point `ALDC_VERIFY_ROOT` at the trusted folder containing `scripts/al-verify.js`. Prepare the compiler and symbols. Use `BCQUALITY_HOME` to select the correct installation when several exist. Configure `testing.runner` in `aldc.yaml` or `ALDC_TEST_RUNNER` for Business Central tests. Inspect these commands before running them from the project root.
 
-The following steps can call a model. Knowledge reads questions from `research.md`. Domain review records the provider, scope and articles. Certified review is disabled for Codex in 6.2.2.
+The following steps can call a model. Knowledge reads questions from `research.md`. Domain review records the provider, scope and articles. Certified review is disabled for Codex in 6.3.0.
 
 ```powershell
 node $factory $req --project "$app" --host codex --step knowledge

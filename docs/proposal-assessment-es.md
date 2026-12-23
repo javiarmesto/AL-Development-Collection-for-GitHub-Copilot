@@ -2,7 +2,7 @@
 
 [English](proposal-assessment.md)
 
-El ejecutor de este repositorio y el ZIP de la versión 6.2.2 admiten Claude Code, GitHub Copilot CLI y Codex. El archivo publicado originalmente como 6.1.0 Public Preview es anterior a este comando. La evaluación termina en una decisión humana. No formaliza la arquitectura, crea tickets, compila, instala aplicaciones ni cambia aprobaciones.
+El ejecutor de este repositorio y el ZIP de la versión 6.3.0 admiten Claude Code, GitHub Copilot CLI y Codex. El archivo publicado originalmente como 6.1.0 Public Preview es anterior a este comando. La evaluación termina en una decisión humana. No formaliza la arquitectura, crea tickets, compila, instala aplicaciones ni cambia aprobaciones.
 
 ## ¿Qué significa «mis tickets»?
 
@@ -14,7 +14,7 @@ Ana crea un ticket abierto y se lo asigna a Leo. Si el equipo elige **responsabl
 
 Instalamos ALDC 6.1.1 en perfiles independientes de Claude Code 2.1.302, GitHub Copilot CLI 1.0.127 y Codex CLI 0.160.0. Cada cliente detectó BCQuality 1.11.0, validó un índice de 587 artículos y reanudó la fase local de entorno. Esta prueba se limitó a la instalación y las comprobaciones locales, sin llamadas a modelos ni ejecución en Business Central.
 
-[Instalación](preview-6-2-es.md) · [Pruebas del paquete en GitHub Actions](https://github.com/javiarmesto/ALDC-AL-Development-Collection/actions/runs/50263173225)
+[Instalación](aldc-6-3-es.md) · [Pruebas del paquete en GitHub Actions](https://github.com/javiarmesto/ALDC-AL-Development-Collection/actions/runs/50263173225)
 
 ## Comprobaciones locales
 

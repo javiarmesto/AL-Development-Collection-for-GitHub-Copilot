@@ -1,6 +1,6 @@
 # Copilot Chat quick start for VS Code
 
-**English** · [Español](quick-start-es.md) · [6.2 CLI factory setup](preview-6-2.md)
+**English** · [Español](quick-start-es.md) · [6.2 CLI factory setup](aldc-6-3.md)
 
 > **⚠️ AI-Generated Content Disclaimer**: This toolkit uses GitHub Copilot and generative AI to assist in AL development. Agent responses and code generation results may vary based on context, model versions, and user inputs. Always review and test generated code thoroughly before deploying to production environments.
 

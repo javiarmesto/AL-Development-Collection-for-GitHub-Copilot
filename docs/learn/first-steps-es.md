@@ -18,7 +18,7 @@ ALDC aporta el método y los agentes. Tu proyecto aporta el resto: un proyecto A
 sus símbolos, un sandbox de Business Central, Node.js 20+, Git y un compilador de AL. Después,
 instala el plugin en el anfitrión que uses.
 
-Sigue la [instalación de la versión 6.1](../preview-6-2-es.md) para tu cliente. En Claude Code o Copilot CLI, revisa los cambios de `/aldc:al-initialize`. En [Codex CLI](../codex-6-es.md), revisa la inicialización y los permisos. Los comandos de rol que aparecen a continuación son ejemplos de Claude Code y Copilot CLI. En Codex, solicita la misma tarea al perfil correspondiente. Los tres comparten `.claude/plans/`.
+Sigue la [instalación de la versión 6.1](../aldc-6-3-es.md) para tu cliente. En Claude Code o Copilot CLI, revisa los cambios de `/aldc:al-initialize`. En [Codex CLI](../codex-6-es.md), revisa la inicialización y los permisos. Los comandos de rol que aparecen a continuación son ejemplos de Claude Code y Copilot CLI. En Codex, solicita la misma tarea al perfil correspondiente. Los tres comparten `.claude/plans/`.
 
 ## Primer paso: entender antes de construir
 

@@ -7,10 +7,11 @@
 > plugin for Claude Code, GitHub Copilot CLI and Codex CLI.
 > Migration guide in the distribution: `docs/migrate-from-5.3.md`.
 
-## Unreleased
+## [ALDC plugin 6.3.1 stable](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.3.1) - 2026-12-23
 
 - The BCQuality probe reports active layers, article and provider fingerprints, review and design coverage, index status and duplicate providers. Use `--step probe --expect-bcquality <fingerprint>` to check a trusted baseline offline.
 - Full proposal assessments check design prerequisites before the first model call. Resuming a proposal now detects changes to BCQuality even if the version string is unchanged. Independent code reviews do not require the design skill.
+- The symbol server stays at `al-mcp-server@2.5.0`. The 23 December 2026 npm audit flagged four moderate packages (`al-mcp-server`, `glob`, `minimatch`, `stream-json`) with no automatic fix. [Versions and six underlying advisories](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/aldc-v6.3.1/docs/aldc-6-3.md).
 
 ## [ALDC plugin 6.3.0 stable](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.3.0) - 2026-12-23
 

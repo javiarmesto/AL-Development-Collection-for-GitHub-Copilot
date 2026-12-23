@@ -1,4 +1,4 @@
-# ALDC en Codex CLI · 6.3.0
+# ALDC en Codex CLI · 6.3.1
 
 [English](codex-6.md) · **Español**
 

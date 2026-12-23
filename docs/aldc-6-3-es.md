@@ -1,6 +1,6 @@
-# ALDC 6.3.0
+# ALDC 6.3.1
 
-**6.3.0 estable** · BCQuality registra todos los dominios del inventario instalado. Los tres clientes admiten la simulación local opcional con AL Runner v3.
+**6.3.1 estable** · Compara el contenido de BCQuality entre clientes, detecta proveedores duplicados y comprueba los requisitos de diseño antes de iniciar una propuesta completa. [Verifica una referencia sin consumir presupuesto de modelos](proposal-assessment-es.md#comparar-bcquality-entre-clientes).
 
 La factoría comprueba los permisos y las evidencias antes de cerrar una entrega en cualquiera de los tres clientes. Una tabla declarada temporal queda fuera del control de datos. Una variable temporal sobre una tabla persistente conserva ese control.
 
@@ -39,12 +39,12 @@ El plugin `aldc` ofrece una factoría multirrol para desarrollar extensiones AL 
 
 ## Prueba local desde el ZIP
 
-[Descargar el ZIP](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.3.0/aldc-6.3.0.zip) · [SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.3.0/aldc-6.3.0.zip.sha256) · [Versión estable 6.3.0](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.3.0)
+[Descargar el ZIP](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.3.1/aldc-6.3.1.zip) · [SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.3.1/aldc-6.3.1.zip.sha256) · [Versión estable 6.3.1](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.3.1)
 
 Usa Git, Node.js 20 o posterior, una CLI instalada y una copia de prueba de una extensión AL. Las instrucciones se han ensayado en Windows. Desde la carpeta de descarga, comprueba los dos archivos con PowerShell.
 
 ```powershell
-$zip = 'aldc-6.3.0.zip'
+$zip = 'aldc-6.3.1.zip'
 $expected = ((Get-Content "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) { throw 'El SHA-256 no coincide' }
 ```
@@ -57,7 +57,7 @@ $aldc = Join-Path $repo 'claude-plugin'
 (Get-Content "$aldc/.claude-plugin/plugin.json" -Raw | ConvertFrom-Json).version
 ```
 
-El resultado debe ser `6.3.0`. Si tienes otro catálogo llamado `aldc-marketplace`, empieza con un perfil aislado o revisa el origen antes de reemplazarlo. Elige un solo cliente para la primera prueba.
+El resultado debe ser `6.3.1`. Si tienes otro catálogo llamado `aldc-marketplace`, empieza con un perfil aislado o revisa el origen antes de reemplazarlo. Elige un solo cliente para la primera prueba.
 
 ### Claude Code
 
@@ -77,7 +77,7 @@ if ($LASTEXITCODE -ne 0) { throw "No se pudo obtener BCQuality" }
 claude plugin marketplace add "$bq"
 ```
 
-Claude resuelve las dependencias `aldc-verify` y `bcquality`. Reinicia la sesión y verifica `aldc` 6.3.0.
+Claude resuelve las dependencias `aldc-verify` y `bcquality`. Reinicia la sesión y verifica `aldc` 6.3.1.
 
 ### GitHub Copilot CLI
 
@@ -90,7 +90,7 @@ copilot plugin install bcquality@bcquality
 copilot plugin list
 ```
 
-Instala las dependencias por separado. Comprueba que `aldc` 6.3.0 está activo y que `aldc-verify` es 0.4.3 o posterior. En Windows, la versión 0.4.2 puede bloquear los comandos de Copilot CLI antes de compilar. La CLI probada admite la instalación directa de `aldc-verify` con un aviso de retirada futura. El plugin principal se instala desde el catálogo. Mantén `aldc-cli` 5.3.0 desactivado para evitar instrucciones y agentes duplicados. Si ya hay un proyecto de Copilot Chat, consulta la guía de migración antes de inicializar.
+Instala las dependencias por separado. Comprueba que `aldc` 6.3.1 está activo y que `aldc-verify` es 0.4.3 o posterior. En Windows, la versión 0.4.2 puede bloquear los comandos de Copilot CLI antes de compilar. La CLI probada admite la instalación directa de `aldc-verify` con un aviso de retirada futura. El plugin principal se instala desde el catálogo. Mantén `aldc-cli` 5.3.0 desactivado para evitar instrucciones y agentes duplicados. Si ya hay un proyecto de Copilot Chat, consulta la guía de migración antes de inicializar.
 
 ### Codex CLI
 
@@ -123,7 +123,7 @@ node "$aldc/tools/factory/factory.js" demo --step probe --host $client --project
 
 Elige un cambio pequeño y conserva el ticket original en `.claude/plans/demo/request.md` y el borrador en `.claude/plans/demo/demo.spec.md`. Una vez autorizado el consumo del modelo, ejecuta [P2](control-previo-especificacion-es.md). En Codex, usa también el presupuesto explícito indicado en su guía. No cambies la especificación aprobada para silenciar un fallo de entrega. Para cambiar de anfitrión detén la ejecución activa, conserva el mismo checkout y revisa las decisiones y resultados antes de reanudar.
 
-Si el alcance está pendiente de aprobación, consulta la [guía de evaluación de propuestas](proposal-assessment-es.md) para probar el flujo de 6.3.0.
+Si el alcance está pendiente de aprobación, consulta la [guía de evaluación de propuestas](proposal-assessment-es.md) para probar el flujo de 6.3.1.
 
 ## Si trabajas con Copilot Chat en VS Code
 
@@ -137,9 +137,17 @@ Consulta la matriz de cobertura del informe de BCQuality. La factoría clasifica
 
 Si la clasificación amplia no produce exclusiones válidas, Copilot CLI pide una decisión explícita antes de continuar. Claude Code repite una vez la clasificación que no se pudo utilizar. Si vuelve a fallar, registra una revisión completa. Cuando se agota la cuota, la factoría deja de enviar llamadas al modelo.
 
-Para simular pruebas locales, instala AL Runner v3 por separado. Asigna a `ALDC_AL_RUNNER` la ruta absoluta del ejecutable y a `ALDC_AL_RUNNER_CACHE` la de una caché local ya preparada. Crea `aldc.al-test.json` en el proyecto con el [ejemplo de perfil](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/aldc-v6.3.0/claude-plugin/skills/al-test/SKILL.md). Invoca `al-test` explícitamente o añade `--al-runner aldc.al-test.json` al comando de la factoría. Consulta por separado la simulación, la compilación y los resultados de ejecutar pruebas en Business Central.
+Para simular pruebas locales, instala AL Runner v3 por separado. Asigna a `ALDC_AL_RUNNER` la ruta absoluta del ejecutable y a `ALDC_AL_RUNNER_CACHE` la de una caché local ya preparada. Crea `aldc.al-test.json` en el proyecto con el [ejemplo de perfil](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/aldc-v6.3.1/claude-plugin/skills/al-test/SKILL.md). Invoca `al-test` explícitamente o añade `--al-runner aldc.al-test.json` al comando de la factoría. Consulta por separado la simulación, la compilación y los resultados de ejecutar pruebas en Business Central.
 
 ## Prueba de la factoría
+
+Para 6.3.1, los tres clientes locales resolvieron el mismo contenido de BCQuality 1.11.0. El sondeo contó 589 artículos, 33 dominios de revisión y un dominio de diseño con 14 artículos. Las cifras corresponden a la [revisión probada del proveedor](https://github.com/microsoft/BCQuality/commit/1fee36f98688c11fd9067b00fcb597804ae8023e). Pueden variar según las capas y la revisión instaladas.
+
+Otra copia que declaraba la versión 1.11.0 tenía solo 573 artículos. La comprobación de la huella rechazó la diferencia y una propuesta completa se detuvo antes de la primera pregunta porque faltaba el diseño. Esta actualización se comprobó sin usar modelos ni una instancia de Business Central.
+
+Al actualizar un catálogo local, comprueba el origen tanto en los ajustes del cliente como en el registro del catálogo. Abre otra sesión y verifica desde qué carpeta se carga. Si tienes una propuesta antigua sin huella de proveedor, conserva sus evidencias y usa una carpeta de salida nueva.
+
+### Ensayo anterior de 6.3.0 con modelo
 
 La [candidata](https://github.com/javiarmesto/ALDC-AL-Development-Collection/commit/5a1dd865aeaf2f72594aea17239dc0b7cfffbbb2) completó un caso sintético de dos tickets con Claude Code y `claude-sonnet-5-5`. Bloqueó un borrador incoherente, aceptó su corrección y superó ocho controles independientes en 11 min 31 s. La CLI indicó 5,86 USD por 28 llamadas. La medición corresponde a un único ensayo.
 

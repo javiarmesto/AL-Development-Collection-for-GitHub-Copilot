@@ -4,10 +4,11 @@
 
 Este historial reúne las notas disponibles en español. El [historial completo en inglés](CHANGELOG.md) incluye las versiones que solo se documentaron en ese idioma.
 
-## Sin publicar
+## [Plugin ALDC 6.3.1 estable](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.3.1) - 2026-12-23
 
 - El sondeo de BCQuality muestra las capas activas, las huellas de artículos y proveedor, los dominios de revisión y diseño, el estado del índice y los proveedores duplicados. Usa `--step probe --expect-bcquality <huella>` para comprobar una referencia de confianza sin modelo.
 - La evaluación completa de propuestas comprueba los requisitos de diseño antes de la primera consulta. Al reanudar detecta cambios de contenido aunque la versión de BCQuality siga igual. La revisión de código independiente puede trabajar sin la habilidad de diseño.
+- Se mantiene `al-mcp-server@2.5.0`. La auditoría de npm del 23 de diciembre de 2026 marcó cuatro paquetes de riesgo moderado (`al-mcp-server`, `glob`, `minimatch` y `stream-json`), sin corrección automática. [Versiones y seis avisos de origen](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/aldc-v6.3.1/docs/aldc-6-3-es.md).
 
 ## [Plugin ALDC 6.3.0 estable](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.3.0) - 2026-12-23
 

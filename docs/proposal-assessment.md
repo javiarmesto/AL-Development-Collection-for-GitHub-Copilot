@@ -2,7 +2,7 @@
 
 [Español](proposal-assessment-es.md)
 
-Use the runner from this checkout or the 6.3.0 ZIP with Claude Code, GitHub Copilot CLI or Codex. The original 6.1.0 preview archive predates this command. Assessment stops at a human decision. It does not write a formal architecture, create tickets, run a build, install an app or change approval status.
+Use the runner from this checkout or the 6.3.1 ZIP with Claude Code, GitHub Copilot CLI or Codex. The original 6.1.0 preview archive predates this command. Assessment stops at a human decision. It does not write a formal architecture, create tickets, run a build, install an app or change approval status.
 
 ## Who owns “my open tickets”?
 
@@ -38,7 +38,7 @@ A schema error on a consultation with complete reads allows one automatic retry 
 
 ## Check BCQuality across clients
 
-The development runner for 6.3.1 can compare installations without model calls. Use a fresh shell with no `BCQUALITY_HOME` or `ALDC_FACTORY_PLUGIN_DIRS` override to check each client's own provider. The example uses a previously verified Claude Code installation as the baseline. For an update, save its fingerprint **before** switching providers.
+The 6.3.1 runner can compare installations without model calls. Use a fresh shell with no `BCQUALITY_HOME` or `ALDC_FACTORY_PLUGIN_DIRS` override to check each client's own provider. The example uses a previously verified Claude Code installation as the baseline. For an update, save its fingerprint **before** switching providers.
 
 ~~~powershell
 $baseline = node $runner --step probe --host claude --project $project | ConvertFrom-Json
@@ -75,7 +75,7 @@ Use ALDC_FACTORY_MODEL to select an available model before starting. Set ALDC_FA
 | architect | Alternatives, risks, source references and open decisions |
 | feature (default) | Experimental al-feature-design report and human decision |
 
-Read proposal-run.json for the outcome, stage directories, limits, usage and errors. A paused or blocked run can resume with the same arguments plus --resume. Fix missing prerequisites before retrying. Completed stages are checked against the input, source inventory, recorded files and article hashes. Changed inputs require a new directory. Time is bounded per invocation by --hours. Individual calls start at ten minutes or fifteen for feature design, doubling on a repeated step up to --minutes. A single unsuccessful design can trigger one corrective call. Keep failed attempts for audit.
+Read proposal-run.json for the outcome, stage directories, limits, usage and errors. A paused or blocked 6.3.1 run can resume with the same arguments plus --resume. Start a new output directory for a proposal begun with an earlier runner that did not record a provider fingerprint. Fix missing prerequisites before retrying. Completed stages are checked against the input, source inventory, recorded files and article hashes. Changed inputs require a new directory. Time is bounded per invocation by --hours. Individual calls start at ten minutes or fifteen for feature design, doubling on a repeated step up to --minutes. A single unsuccessful design can trigger one corrective call. Keep failed attempts for audit.
 
 The consumer accepts only successful, complete tool reads. It compares UTF-8 bytes and allows reversible line-ending conversion. A model's own citation list is insufficient. Responses marked partial still require a human to resolve the gaps. The runner checks the design schema, original request, registry, referenced files and official converter. Unlinked registry entries remain visible for review. A missing registry entry can be appended in a derived copy. Incomplete reading requires new tool evidence. Corrections never overwrite the first report.
 

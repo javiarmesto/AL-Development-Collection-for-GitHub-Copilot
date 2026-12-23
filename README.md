@@ -2,11 +2,11 @@
 
 **Build AL extensions for Microsoft Dynamics 365 Business Central with Claude Code, GitHub Copilot CLI or Codex CLI.**
 
-[**ALDC 6.3.0 stable**](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.3.0) · [Download ZIP](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.3.0/aldc-6.3.0.zip) · [SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.3.0/aldc-6.3.0.zip.sha256) · [Installation](docs/aldc-6-3.md) · [Changelog](CHANGELOG.md) · [Interactive demo](#factory-demo) · [Quick start](#quick-start) · [English](https://javiarmesto.github.io/ALDC-AL-Development-Collection/) / [Español](https://javiarmesto.github.io/ALDC-AL-Development-Collection/index-es/)
+[**ALDC 6.3.1 stable**](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.3.1) · [Download ZIP](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.3.1/aldc-6.3.1.zip) · [SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.3.1/aldc-6.3.1.zip.sha256) · [Installation](docs/aldc-6-3.md) · [Changelog](CHANGELOG.md) · [Interactive demo](#factory-demo) · [Quick start](#quick-start) · [English](https://javiarmesto.github.io/ALDC-AL-Development-Collection/) / [Español](https://javiarmesto.github.io/ALDC-AL-Development-Collection/index-es/)
 
 [![One AL factory, three clients. Check the spec, approve scope, build in parallel and review the code.](docs/assets/images/aldc-editions.svg)](docs/aldc-6-3.md)
 
-**New in 6.3.0** · BCQuality accounts for every installed domain and keeps a decision for each selected article. Run local AL simulations with the optional [AL Runner v3 integration](docs/aldc-6-3.md#review-coverage-and-local-testing). [What changed](CHANGELOG.md)
+**New in 6.3.1** · [Compare BCQuality installations](docs/proposal-assessment.md#check-bcquality-across-clients) by content, check design prerequisites before the first model call and catch provider changes before resuming a proposal. [What changed](CHANGELOG.md)
 
 All three clients check table permissions, build inputs and linked AL test results before closing a delivery. [Build and test evidence](claude-plugin/docs/verification-evidence.md) · [Guía en español](docs/aldc-6-3-es.md).
 
@@ -38,7 +38,7 @@ In this six-stage simulation, catch the missing rule, approve the revised spec a
 
 | Where you work | What to install | Start here |
 | --- | --- | --- |
-| Claude Code, GitHub Copilot CLI or Codex CLI | **[aldc 6.3.0](docs/aldc-6-3.md)** | [Install the shared factory](#quick-start) |
+| Claude Code, GitHub Copilot CLI or Codex CLI | **[aldc 6.3.1](docs/aldc-6-3.md)** | [Install the shared factory](#quick-start) |
 | VS Code with Copilot Chat | **[Stable toolkit 5.3.0](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/v5.3.0)** with the [VS Code extension 5.4.x](https://marketplace.visualstudio.com/items?itemName=JavierArmestoGonzalez.al-development-collection) | [Keep the toolkit](#collection-530-maintenance-only) or [move to Copilot CLI](docs/migrate-from-5.3.md) |
 
 Choose the `aldc` plugin for the three CLI clients. The VS Code extension and toolkit have separate versions. The older `aldc-cli` and `aldc-codex` packages have separate release cycles.
@@ -51,9 +51,9 @@ Choose the `aldc` plugin for the three CLI clients. The VS Code extension and to
 
 Use Git, Node.js 20+, your chosen CLI and a test copy of an AL project. To build and test, prepare the compiler, symbols and a Business Central sandbox.
 
-1. Select the ALDC plugin version in [GitHub Releases](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases). For 6.3.0, use `aldc-6.3.0.zip` and `aldc-6.3.0.zip.sha256`. [Verify the checksum](docs/aldc-6-3.md#verify-the-download) and extract the complete archive, including hidden directories. Keep the folder in place.
+1. Select the ALDC plugin version in [GitHub Releases](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases). For 6.3.1, use `aldc-6.3.1.zip` and `aldc-6.3.1.zip.sha256`. [Verify the checksum](docs/aldc-6-3.md#verify-the-download) and extract the complete archive, including hidden directories. Keep the folder in place.
 2. Open PowerShell in the extracted folder containing `.claude-plugin` and `claude-plugin`. If `aldc-marketplace` already exists, check its source or use a clean profile.
-3. Run **one** of the following blocks. Confirm `aldc` **6.3.0** in the plugin list and start a new session.
+3. Run **one** of the following blocks. Confirm `aldc` **6.3.1** in the plugin list and start a new session.
 
 #### Claude Code
 
@@ -116,7 +116,7 @@ node .\claude-plugin\tools\factory\factory.js demo --step probe --host $client -
 | Build in parallel | Agents implement tickets in separate worktrees. A compiler failure recorded by ALDC Verify blocks integration until a successful build clears it. |
 | [Review the code](docs/control-coherencia.md) | Compare the approved spec, the original request and the delivery. Inspect `blocked.md` if a check fails. You decide whether to merge. ALDC does not deploy to Business Central automatically. |
 
-[6.3.0 factory verification](docs/aldc-6-3.md#factory-verification) · [Resultados en español](docs/aldc-6-3-es.md#prueba-de-la-factoria)
+[6.3.1 factory verification](docs/aldc-6-3.md#factory-verification) · [Resultados en español](docs/aldc-6-3-es.md#prueba-de-la-factoria)
 
 **Earlier evaluation.** In the [CRONUS-042 evaluation](docs/cronus-042-regenerado.md) on the 6.0.16 development build, all three clients compiled the extension and all three stopped before acceptance. Runtime testing in Business Central and certified review remain open. The 6.1.0 installation checks are separate.
 

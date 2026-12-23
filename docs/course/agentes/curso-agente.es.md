@@ -1,6 +1,6 @@
 # Curso de ALDC para agentes IA
 
-Versión del curso: 1 · ALDC 6.3.0 · Anfitrión: Claude Code · [English](curso-agente.en.md)
+Versión del curso: 1 · ALDC 6.3.1 · Anfitrión: Claude Code · [English](curso-agente.en.md)
 
 **Lector:** un agente que va a operar ALDC en un proyecto AL de Business Central.
 **Precedencia:** instrucciones del usuario > reglas del proyecto > contrato instalado del plugin > este curso. Si este curso y el contrato instalado difieren, gana el contrato: avisa de la diferencia.

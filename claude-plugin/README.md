@@ -1,10 +1,10 @@
-# ALDC 6.3.0
+# ALDC 6.3.1
 
 One multi-agent factory for Microsoft Dynamics 365 Business Central on Claude Code, GitHub Copilot CLI and Codex CLI. A reviewer compares the original request and draft specification before approval. After approval, the factory cuts tickets, integrates changes and checks the delivery against the original request. A blocked run is a result to inspect, never a deployment approval.
 
 [Install and test ALDC](../docs/aldc-6-3.md) · [Codex setup](../docs/codex-6.md) · [Codex runtime](docs/codex-runtime.md) · [Claude runtime](docs/claude-runtime.md) · [Changelog](../CHANGELOG.md)
 
-For a local installation, extract the release archive and follow the instructions in the guide. Repository installation commands track the published branch. Confirm version 6.3.0 before running the factory. The VS Code extension 5.4.x helps Copilot Chat users migrate from toolkit 5.3.0 to the Copilot CLI plugin.
+For a local installation, extract the release archive and follow the instructions in the guide. Repository installation commands track the published branch. Confirm version 6.3.1 before running the factory. The VS Code extension 5.4.x helps Copilot Chat users migrate from toolkit 5.3.0 to the Copilot CLI plugin.
 
 ## Prerequisites
 
@@ -30,7 +30,7 @@ analyzer brakes, listed in this marketplace from `javiarmesto/aldc-verify-plugin
 **bcquality** (Microsoft's BCQuality, from its own marketplace). Add BCQuality's
 marketplace first, or the install stops with *"Is the bcquality marketplace added?"*.
 
-<img src="../docs/assets/images/claude-code-install-en.svg" alt="Install ALDC for Claude Code 6.3.0 in four steps" width="760">
+<img src="../docs/assets/images/claude-code-install-en.svg" alt="Install ALDC for Claude Code 6.3.1 in four steps" width="760">
 
 ### 1. From the marketplace (recommended)
 
@@ -62,7 +62,7 @@ claude plugin marketplace update aldc-marketplace
 claude plugin update aldc@aldc-marketplace
 ```
 
-Open a new session and check that `/plugin` shows `aldc` 6.3.0. The project files copied by
+Open a new session and check that `/plugin` shows `aldc` 6.3.1. The project files copied by
 `/aldc:al-initialize` (rules, `CLAUDE.md`) are updated separately: run it again and review
 the preview.
 
@@ -251,7 +251,7 @@ When a session stops partway, the next one is told at start which requirement is
 
 ## Unattended factory
 
-**Status (6.3.0).** The local factory (`factory.js`) is available, with human review and sign-off: a person approves the spec, checks the `signoff` list and reviews the branch before it is merged. Use `--test` or a project test command for execution evidence. The optional `--al-runner` flag records local simulations separately. The GitHub issue-label trigger is still a preview: it has not run on GitHub yet.
+**Status (6.3.1).** The local factory (`factory.js`) is available, with human review and sign-off: a person approves the spec, checks the `signoff` list and reviews the branch before it is merged. Use `--test` or a project test command for execution evidence. The optional `--al-runner` flag records local simulations separately. The GitHub issue-label trigger is still a preview: it has not run on GitHub yet.
 
 `tools/factory/factory.js <req>` takes an approved spec to an integrated, reviewed branch with no human in between. It is a dependency-free Node runner that decides the order and enforces the caps. It never calls a model itself.
 
@@ -342,7 +342,7 @@ CI-gated steps.
 
 ## En castellano
 
-**6.3.0** · [Instalación para Claude Code, Copilot CLI y Codex](../docs/aldc-6-3-es.md).
+**6.3.1** · [Instalación para Claude Code, Copilot CLI y Codex](../docs/aldc-6-3-es.md).
 
 **Requisitos.** Claude Code CLI reciente (2.1.278 o posterior), Node.js 20+ en el `PATH`, Git,
 un compilador AL (`alc.exe` de la extensión AL Language de VS Code en Windows, o la
@@ -350,7 +350,7 @@ herramienta dotnet `al` en cualquier plataforma), un proyecto AL con `app.json` 
 símbolos en `.alpackages`, y el marketplace de BCQuality. Opcionales: Python 3.9+ para
 Doctor y un sandbox de Business Central. ALDC no instala ninguno de ellos.
 
-<img src="../docs/assets/images/claude-code-install-es.svg" alt="Instala ALDC para Claude Code 6.3.0 en cuatro pasos" width="760">
+<img src="../docs/assets/images/claude-code-install-es.svg" alt="Instala ALDC para Claude Code 6.3.1 en cuatro pasos" width="760">
 
 **Instalación desde el marketplace (recomendada):**
 

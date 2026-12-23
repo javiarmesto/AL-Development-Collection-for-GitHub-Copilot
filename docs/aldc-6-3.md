@@ -1,6 +1,6 @@
-# ALDC 6.3.0
+# ALDC 6.3.1
 
-**6.3.0 stable** · BCQuality now accounts for the entire installed domain inventory. All three clients support optional local simulation with AL Runner v3.
+**6.3.1 stable** · Compare BCQuality content across clients, detect duplicate providers and check design prerequisites before starting a full proposal. [Check a trusted baseline without model calls](proposal-assessment.md#check-bcquality-across-clients).
 
 The factory checks permissions and evidence before closing a delivery in all three clients. Only a table declared temporary is exempt from the tabledata check. Temporary record variables leave the underlying table in scope.
 
@@ -10,7 +10,7 @@ Use `aldc.build.json` for project and variant results. To credit AL execution, t
 
 **One AL factory, three clients.** Use Claude Code, GitHub Copilot CLI or Codex CLI to build extensions for Microsoft Dynamics 365 Business Central.
 
-[Download ZIP](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.3.0/aldc-6.3.0.zip) · [SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.3.0/aldc-6.3.0.zip.sha256) · [Stable release 6.3.0](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.3.0) · [Evaluation](cronus-042-regenerado.md)
+[Download ZIP](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.3.1/aldc-6.3.1.zip) · [SHA-256](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/download/aldc-v6.3.1/aldc-6.3.1.zip.sha256) · [Stable release 6.3.1](https://github.com/javiarmesto/ALDC-AL-Development-Collection/releases/tag/aldc-v6.3.1) · [Evaluation](cronus-042-regenerado.md)
 
 ![Check the spec, approve scope, build in parallel and review the code.](assets/images/aldc-editions.svg)
 
@@ -32,7 +32,7 @@ Use `aldc.build.json` for project and variant results. To credit AL execution, t
 Use Git, Node.js 20 or later, your chosen CLI and a test copy of an AL project. These steps were tested on Windows. Open PowerShell in the folder containing the two downloaded files.
 
 ```powershell
-$zip = 'aldc-6.3.0.zip'
+$zip = 'aldc-6.3.1.zip'
 $expected = ((Get-Content "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Checksum mismatch' }
 ```
@@ -45,7 +45,7 @@ $aldc = Join-Path $repo 'claude-plugin'
 (Get-Content "$aldc/.claude-plugin/plugin.json" -Raw | ConvertFrom-Json).version
 ```
 
-Expect `6.3.0`. Check the source of any existing `aldc-marketplace` before replacing it. For an isolated trial, start with a clean profile. Choose one client below.
+Expect `6.3.1`. Check the source of any existing `aldc-marketplace` before replacing it. For an isolated trial, start with a clean profile. Choose one client below.
 
 ## Claude Code
 
@@ -97,7 +97,7 @@ codex plugin add bcquality@bcquality
 
 ## Check the installation
 
-Confirm `aldc` 6.3.0 and restart the client. Keep your PowerShell window open. Set `$client` to `claude`, `copilot` or `codex` and point `$app` to a test project outside the distribution folder.
+Confirm `aldc` 6.3.1 and restart the client. Keep your PowerShell window open. Set `$client` to `claude`, `copilot` or `codex` and point `$app` to a test project outside the distribution folder.
 
 ```powershell
 $client = 'codex'
@@ -107,7 +107,7 @@ node "$aldc/tools/factory/factory.js" demo --step probe --host $client --project
 
 The probe runs locally without calling a model. `available` means the client found BCQuality. `not-available` includes a reason. Discovery alone does not establish that a review ran.
 
-For proposals awaiting acceptance, the [read-only assessment guide](proposal-assessment.md) covers the 6.3.0 workflow and its client requirements.
+For proposals awaiting acceptance, the [read-only assessment guide](proposal-assessment.md) covers the 6.3.1 workflow and its client requirements.
 
 ## First requirement
 
@@ -127,9 +127,17 @@ Inspect the coverage matrix in the BCQuality review report. The factory screens 
 
 If a broad screen yields no usable exclusions, Copilot CLI asks for an explicit decision before proceeding. Claude Code retries an unusable classification once, then records a full review if the retry fails. A quota error stops further model calls.
 
-To simulate tests locally, install AL Runner v3 separately. Set `ALDC_AL_RUNNER` to the absolute path of the executable and `ALDC_AL_RUNNER_CACHE` to a prepared offline cache. Create `aldc.al-test.json` in the project using the [profile example](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/aldc-v6.3.0/claude-plugin/skills/al-test/SKILL.md). Invoke `al-test` explicitly or pass `--al-runner aldc.al-test.json` to the factory. Check the VM results separately from compiler output and tests run in Business Central.
+To simulate tests locally, install AL Runner v3 separately. Set `ALDC_AL_RUNNER` to the absolute path of the executable and `ALDC_AL_RUNNER_CACHE` to a prepared offline cache. Create `aldc.al-test.json` in the project using the [profile example](https://github.com/javiarmesto/ALDC-AL-Development-Collection/blob/aldc-v6.3.1/claude-plugin/skills/al-test/SKILL.md). Invoke `al-test` explicitly or pass `--al-runner aldc.al-test.json` to the factory. Check the VM results separately from compiler output and tests run in Business Central.
 
 ## Factory verification
+
+For 6.3.1, the three local clients resolved the same BCQuality 1.11.0 content. The probe counted 589 articles, 33 review domains and one design domain with 14 articles. These counts describe the [tested provider revision](https://github.com/microsoft/BCQuality/commit/1fee36f98688c11fd9067b00fcb597804ae8023e). Installed layers and revisions can differ.
+
+A second copy declaring 1.11.0 had only 573 articles. The fingerprint check rejected the mismatch and a full proposal stopped before its first question because design support was missing. No model or Business Central instance was used to verify this patch.
+
+When updating a local marketplace, check the source in the client's settings as well as the registered path. Start a fresh session and verify the loaded directory. If you have an older proposal without a provider fingerprint, keep its evidence and use a new output folder.
+
+### Earlier 6.3.0 live exercise
 
 The [release candidate](https://github.com/javiarmesto/ALDC-AL-Development-Collection/commit/5a1dd865aeaf2f72594aea17239dc0b7cfffbbb2) completed a synthetic two-ticket exercise with Claude Code and `claude-sonnet-5-5`. It blocked an inconsistent draft, accepted the correction and passed eight independent checks in 11 min 31 s. The CLI reported USD 5.86 for 28 calls. This measurement applies to one run.
 

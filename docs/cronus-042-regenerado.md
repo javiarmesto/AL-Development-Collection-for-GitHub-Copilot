@@ -2,7 +2,7 @@
 
 **English** · [Español](cronus-042-regenerado-es.md)
 
-17 December 2026 · ALDC 6.0.16 development build · [6.3.0 and limitations](aldc-6-3.md)
+17 December 2026 · ALDC 6.0.16 development build · [6.3.1 and limitations](aldc-6-3.md)
 
 All three clients passed the [pre-approval check](control-previo-especificacion.md), integrated two tickets and compiled. **None reached final acceptance.** Each implementation connected the session to the user filter and excluded Resolved, Closed and Cancelled. Runtime behavior remains unverified.
 

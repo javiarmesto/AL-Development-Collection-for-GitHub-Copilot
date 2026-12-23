@@ -138,11 +138,11 @@ def is_domain_summary(report: dict) -> bool:
     return isinstance(provider, dict) and provider.get("execution") == "runner-domain-scoped"
 
 
-def check_matrix(where: str, report: dict, corpus: str | None, errors: list[str]) -> None:
+def check_matrix(where: str, report: dict, corpus: str | None, directory: str, errors: list[str]) -> None:
     """Use the same coverage contract as the factory. The caller supplies the trusted corpus."""
     script = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "factory", "articles.js"))
     try:
-        check = subprocess.run(["node", script, "domains", corpus or ""],
+        check = subprocess.run(["node", script, "domains", corpus or "", directory],
                                input=json.dumps(report), capture_output=True, encoding="utf-8", timeout=30)
         if check.returncode:
             errors.append(f"{where}: invalid coverage: {check.stderr.strip()[:500]}")
@@ -376,7 +376,7 @@ def main() -> int:
             errors.append(f"{rel}: expected a report object.")
             continue
         if is_domain_summary(report) and "coverage" in report:
-            check_matrix(rel, report, bcq_abs if populated else None, errors)
+            check_matrix(rel, report, bcq_abs if populated else None, os.path.dirname(ef), errors)
         check_shape(rel, report, errors)
         try:
             cites = collect_citations(report)

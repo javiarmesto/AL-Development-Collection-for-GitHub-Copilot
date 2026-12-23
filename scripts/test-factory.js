@@ -1798,3 +1798,12 @@ test('AL Runner gate is separate from shell tests and blocks uncertain VM result
   assert.equal(run.steps.find(s=>s.kind==='test').result,'pass');
   assert.ok(!calls.some(c=>c.role==='reporter' || c.role==='integrator' && /Fix this and change nothing else/.test(c.prompt)));
 });
+
+test('account quota blocks delivery and the retrospective without consuming another model call',async ()=>{
+  const {root}=project();
+  const {run,calls}=await factory(root,script(c=>c.role==='researcher'?
+    {exit:1,error:'You have exceeded your monthly quota (Request ID: fixture)'}:null));
+  assert.equal(run.outcome,'blocked');
+  assert.match(run.reason,/quota/i);
+  assert.deepEqual(calls.map(c=>c.role),['researcher']);
+});

@@ -9,6 +9,7 @@
 
 ## Unreleased
 
+- Stop scheduling model calls after an account quota error. Copilot CLI reports rejected domain exclusions and missing specialist evidence, and requires an explicit decision before a broad review with no usable exclusions. External validation now checks the matching article receipt for selected articles.
 - Validate BCQuality coverage consistently across the factory and Python. Accept documented empty keyword selections and reject pending or missing domains. Combine matching domain and article corrections while retaining both observations.
 - Codex and Copilot CLI packages can generate the `al-test` command even when the Claude Code distribution is absent.
 - BCQuality screens the installed domain inventory, keeps all matching articles and reviews applicable or uncertain domains in batches. Pending specialists block approval.

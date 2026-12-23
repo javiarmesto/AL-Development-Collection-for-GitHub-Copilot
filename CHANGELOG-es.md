@@ -6,6 +6,7 @@ Este historial reúne las notas disponibles en español. El [historial completo 
 
 ## Sin publicar
 
+- La factoría deja de enviar llamadas al agotar la cuota. Copilot CLI detalla las exclusiones rechazadas y las evidencias ausentes. Si una revisión amplia no tiene exclusiones válidas exige una decisión explícita. El validador externo comprueba también el informe de los artículos seleccionados.
 - La factoría y Python comprueban la misma cobertura de BCQuality. Admiten selecciones vacías justificadas y rechazan dominios pendientes o ausentes. Las correcciones coincidentes de especialistas y artículos conservan las dos evidencias.
 - Los paquetes de Codex y Copilot CLI pueden generar el comando `al-test` aunque falte la distribución de Claude Code.
 - BCQuality evalúa el inventario de dominios, conserva todos los artículos coincidentes y revisa por lotes los dominios aplicables o dudosos. Una revisión pendiente impide aprobar la entrega.

@@ -162,7 +162,9 @@ test('each packaged host blocks an incomplete selection before reporting success
     const host={name,run:async call=>{
       calls.push(call.role);
       if(call.role==='article-review')return {ok:true,text:'{"articles":[]}'};
-      return {ok:true,text:'',cost:0};
+      const id='al-ui-review';
+      return {ok:true,cost:0,text:JSON.stringify({invocation:{pluginRoot:x.bcq.root,dispatch:[id],articlesRead:[x.selection[0]]},
+        report:{skill:{id},outcome:'completed',findings:[]}})};
     }};
     const bcquality={...x.bcq,review:'review',leaf:()=>true,select:(_,list)=>{
       list.push(...x.selection);return [{domain:'ui',articles:1}];
@@ -213,4 +215,39 @@ test('BCQ state: only a real zero selection permits the empty Codex report',asyn
   assert.equal(positive.review.bcquality.provider.executed,true);
   assert.deepEqual(positive.review.bcquality['skills-run'],provider.skills);
   assert.throws(()=>A.finalize(report,{...selected,provider},receipt),/not-applicable/);
+});
+
+test('Copilot monthly quota does not trigger an article retry or new groups',async t=>{
+  const F=require('../tools/factory/factory');
+  const x=fixture(t,11),calls=[];
+  const host={name:'copilot',run:async call=>{
+    calls.push(call.role);
+    if(call.role==='article-review')return {ok:false,exit:1,error:'You have exceeded your monthly quota (Request ID: test)'};
+    const id=call.prompt.includes('domain "privacy"')?'al-privacy-review':'al-ui-review';
+    return {ok:true,text:'```json\n'+JSON.stringify({invocation:{pluginRoot:x.bcq.root,dispatch:[id],articlesRead:[x.selection[0]]},report:{skill:{id},outcome:'completed',findings:[]}})+'\n```'};
+  }};
+  const bcquality={...x.bcq,review:'review',leaf:()=>true,select:(_,list)=>{
+    list.push(...x.selection);return [{domain:'ui',articles:6},{domain:'privacy',articles:5}];
+  }};
+  await assert.rejects(F.bcqStep({...x,host,bcquality,step:'review',limits:{articleParallel:1}}),/quota/i);
+  assert.deepEqual(calls,['standards','standards','article-review']);
+  const r=JSON.parse(fs.readFileSync(A.fileName(x.dir,x.req)));
+  assert.equal(r.ok,false);
+  assert.deepEqual(r.batches.map(b=>b.attempts.length),[1,0]);
+});
+
+test('archived domain evidence requires the complete article receipt for the same selection and commit',async t=>{
+  const x=fixture(t);
+  const completed=await A.run({...x,ask:async(_,call)=>({ok:true,text:JSON.stringify({articles:response(call.prompt)})})});
+  const data={requirement:x.req,selectedArticles:x.selection,commit:completed.receipt.commit};
+  const verify=()=>A.verifySelection(data,x.dir,x.bcq.root);
+  verify();
+  for(const patch of [{ok:false},{articles:[]},{commit:'unrelated'},{selection:[{path:'other.md'}]},
+       {batches:[]},{articles:[{...completed.receipt.articles[0],reason:'Forged.'}]}]){
+    fs.writeFileSync(completed.file,JSON.stringify({...completed.receipt,...patch}));
+    assert.throws(verify,/Article review/);
+  }
+  fs.unlinkSync(completed.file);
+  assert.throws(verify,/missing article receipt/);
+  assert.throws(()=>A.verifySelection({...data,requirement:'../outside'},x.dir,x.bcq.root),/invalid requirement/);
 });

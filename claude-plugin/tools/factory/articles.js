@@ -154,20 +154,46 @@ function parse(raw) {
 
 function verify(project,file,root,expected) {
   const receipt=JSON.parse(fs.readFileSync(file,'utf8'));
-  if (!receipt.ok || !receipt.batches?.length || !receipt.articles?.length) fail('report incomplete');
   const current=delivery(project);
   if (current.commit!==receipt.commit || current.tree!==receipt.tree) fail('stale code');
+  return checkReceipt(receipt,root,expected,current);
+}
+
+// The external validator also scans archived plans. Bind them to their own
+// recorded commit and selection, without treating them as proof of today's tree.
+function verifySelection(data,dir,root) {
+  if (!data.selectedArticles.length) return;
+  const req=data.requirement;
+  if (typeof req!=='string' || !req || /[\\/:\x00-\x1f]/.test(req) || /^\.{1,2}$/.test(req)) fail('invalid requirement');
+  const file=fileName(dir,req);
+  if (!fs.existsSync(file) || !fs.lstatSync(file).isFile()) fail('missing article receipt');
+  const receipt=JSON.parse(fs.readFileSync(file,'utf8'));
+  if (!data.commit || receipt.commit!==data.commit) fail('article receipt commit mismatch');
+  checkReceipt(receipt,root,data.selectedArticles);
+}
+
+function checkReceipt(receipt,root,expected,current) {
+  if (receipt.ok!==true || !Array.isArray(receipt.batches) || !receipt.batches.length ||
+      !Array.isArray(receipt.articles) || !receipt.articles.length || !Array.isArray(receipt.selection) ||
+      !Array.isArray(receipt.references) || !receipt.references.length) fail('report incomplete');
   const paths=receipt.selection.map(a=>a.path);
   if (expected && digest(expected)!==digest(paths)) fail('selection changed');
+  const ids=receipt.selection.map(a=>a.id);
+  if (![1,2].includes(receipt.schema)) fail('unsupported report version');
+  if (receipt.articles.length!==paths.length || ids.some((id,i)=>id!=='A'+(i+1) ||
+      receipt.articles[i]?.id!==id || receipt.articles[i]?.path!==paths[i] || !allowed.has(receipt.articles[i]?.status)) ||
+      receipt.batches.some(b=>b.attempts?.at(-1)?.ok!==true) ||
+      digest(receipt.batches.flatMap(b=>b.ids).sort())!==digest([...ids].sort())) fail('invalid batch coverage');
+  // Corpus-free validation can check structure only. Python labels it UNVERIFIED.
+  if (!root && !current) return;
   const items=collect(root,paths);
   if (digest(items.map(({text,...a})=>a))!==digest(receipt.selection)) fail('article content changed');
-  for(const ref of receipt.references) {
+  if (current) for(const ref of receipt.references) {
     const line=current.sources.get(ref.file)?.split('\n')[ref.line-1];
     if (!line || line.trim()!==ref.snippet) fail('source line changed');
   }
   const actual=check(items,receipt.references,receipt.articles);
   if (digest(actual)!==digest(receipt.articles)) fail('changed article evidence');
-  if (![1,2].includes(receipt.schema)) fail('unsupported report version');
   const groups=batches(items,receipt.schema);
   if (groups.length!==receipt.batches.length) fail('batch count changed');
   for (const [i,batch] of groups.entries()) {
@@ -391,6 +417,7 @@ if (require.main===module) {
       const requested=String(process.env.BCQUALITY_ENABLED_LAYERS||'').toLowerCase().split(',').map(s=>s.trim());
       const layers=['microsoft','community','custom'].filter(l=>requested.includes(l));
       checkDomains(data,req,layers.length?layers:undefined);
+      if (process.argv[4]) verifySelection(data,projectArg,req);
       return;
     }
     if (!['bind','verify'].includes(action) || !req || /[\\/:\x00-\x1f]/.test(req) || /^\.{1,2}$/.test(req))
@@ -411,4 +438,4 @@ if (require.main===module) {
     console.log(JSON.stringify({ok:true,verified:receipt.articles.length,commit:receipt.commit}));
   } catch(e) {console.error(e.message);process.exitCode=1;}
 }
-module.exports={checkDomains,domainReceipt,assertDomains,run,verify,assertCurrent,checkBinding,collect,anchors,batches,prompt,parse,check,fileName,attach,finalize,inactive};
+module.exports={verifySelection,checkDomains,domainReceipt,assertDomains,run,verify,assertCurrent,checkBinding,collect,anchors,batches,prompt,parse,check,fileName,attach,finalize,inactive};

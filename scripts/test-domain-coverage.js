@@ -132,3 +132,77 @@ test('a single correction retains two independent reports, never unrelated chang
       {references:[]},{source:'native'}])
     assert.equal(F.correctionActions([domain],[{...article,...change}]).length,2);
 });
+
+test('Copilot screening accepts a bare JSON response, records exclusions and rejects ambiguous paths',async t=>{
+  for (const [file,accepted] of [['./Thing.al',true],['other/Thing.al',false],['../Thing.al',false]]) {
+    const x=fixture(t);
+    const review=await F.bcqReview({...x.params,hostName:'copilot',ask:(role,p)=>p.detail.screen ?
+      {ok:true,text:JSON.stringify({excluded:[{domain:'copilot',file,reason:'The test codeunit has no Copilot interaction.'}]})} :
+      x.params.ask(role,p)});
+    assert.equal(x.calls.includes('copilot'),!accepted);
+    const row=review.coverage.rows.find(r=>r.domain==='copilot');
+    assert.equal(row.screen,accepted?'excluded':'invalid-file');
+    assert.equal(review.coverage.screening.excluded,accepted?1:0);
+    if(accepted)assert.equal(row.file,'Thing.al');
+  }
+});
+
+test('Copilot stops an unusable broad screen but can explicitly request all specialists',async t=>{
+  for(const mode of ['unreadable','malformed','empty','explicit']){
+    const x=fixture(t);
+    const expanded={...x.params.bcq,select:()=>[]};
+    const review=await F.bcqReview({...x.params,hostName:'copilot',bcq:expanded,ask:(role,p)=>{
+      if(!p.detail.screen)return x.params.ask(role,p);
+      const review=JSON.parse(p.prompt.match(/^Domains: (.+)$/m)[1]);
+      return {ok:true,text:mode==='unreadable'?'not JSON':JSON.stringify({
+        excluded:mode==='malformed'?[{domain:'copilot',file:'unknown',reason:'Too short'}]:[],
+        ...(mode==='explicit'?{review}:{})})};
+    }});
+    const ok=mode==='explicit';
+    assert.equal(review.coverage.complete,ok,mode);
+    assert.equal(x.calls.length,ok?9:0,mode);
+    assert.equal(review.coverage.pending.length,ok?0:9,mode);
+    if(!ok) assert.match(review.coverage.screening.reason,/screen/i);
+  }
+});
+
+test('domain proof names missing fields and never hides findings as not-applicable',async t=>{
+  const x=fixture(t);
+  const review=await F.bcqReview({...x.params,ask:async(role,p)=>{
+    const res=await x.params.ask(role,p);
+    if(p.detail.domain==='finance')return {...res,text:res.text.replace(/"articlesRead":\[[^\]]+\]/,'"articlesRead":[]').replace(/"dispatch":\[[^\]]+\]/,'"dispatch":[]')};
+    if(p.detail.domain==='security')return {...res,text:res.text.replace('"completed"','"not-applicable","outcome-reason":"An unrelated declaration"').replace('"findings":[]','"findings":[{"severity":"major"}]')};
+    return res;
+  }});
+  assert.equal(review.coverage.complete,false);
+  const row=d=>x.read().domains.find(r=>r.domain===d);
+  assert.match(row('finance').reason,/invocation.dispatch/);
+  assert.match(row('finance').reason,/articlesRead/);
+  assert.match(row('security').reason,/findings/);
+  assert.ok(review.coverage.pending.includes('security'));
+});
+
+test('Copilot quota in a batch preserves partial proof without launching more domains or articles',async t=>{
+  const x=fixture(t),calls=[];
+  const host={name:'copilot',run:async call=>{
+    calls.push(call.role);
+    if(call.role==='domain-screen')return x.params.ask(call.role,{detail:{screen:true}});
+    return {ok:false,exit:1,cost:0,error:'You have exceeded your monthly quota (Request ID: test)\nWarning: optional plugin missing'};
+  }};
+  const project=x.params.project;
+  const git=(...args)=>require('node:child_process').execFileSync('git',args,{cwd:project,windowsHide:true,stdio:'pipe'});
+  git('init','-q','-b','main');
+  git('add','Thing.al');
+  git('-c','user.name=Tests','-c','user.email=test@example.com','commit','-qm','seed');
+  await assert.rejects(F.bcqStep({project,req:'demo',host,bcquality:x.params.bcq,step:'review',files:x.params.files,limits:{domains:2}}),/quota/i);
+  assert.deepEqual(calls,['domain-screen','standards','standards']);
+  const dir=path.join(project,'.github/plans/demo');
+  const r=JSON.parse(fs.readFileSync(path.join(dir,'demo-bcquality-review.json')));
+  assert.equal(r.coverage.complete,false);
+  assert.equal(r.coverage.pending.length,8);
+  assert.equal(r.domains.length,2);
+  assert.match(r.coverage.rows.find(r=>r.domain==='finance').reason,/quota/i);
+  const log=JSON.parse(fs.readFileSync(path.join(dir,'bcquality-steps.json'))).runs[0];
+  assert.equal(log.result,'failed');
+  assert.match(log.reason,/quota/i);
+});

@@ -28,6 +28,22 @@ const articleRole = {agent:{},budget:0.75,timeoutMin:12};
 
 class Blocked extends Error {}
 
+// Account limits outlive one role. Keep this latch local to the current run:
+// a later resume has its own budget and must check the host again.
+function quotaGuard() {
+  let exhausted;
+  return (res, role) => {
+    if (!res) {
+      if (exhausted) throw exhausted;
+      return;
+    }
+    if (!res.ok && /(?:\byou have exceeded your monthly quota\b|\byou[’']ve hit your usage limit\b|\bquota_exceeded\b)/i.test(res.error || '')) {
+      exhausted ||= new Blocked('Host account quota exhausted during '+role+'. Resume when quota is available.');
+      throw exhausted;
+    }
+  };
+}
+
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return null; } };
 
 // ── Parsing what roles return ─────────────────────────────────────────────────────
@@ -802,7 +818,64 @@ function touchedDomains(project, files) {
   return out;
 }
 
-async function bcqReview({ req, dir, project, bcq, limits = { domains: 5, priority: ['security', 'privacy'] }, role = true, certified = false, files, evidence = '', ask, note, by = 'the factory runner', out = null }) {
+// Copilot can return a single bare JSON object even when a fence was requested.
+// Accept that envelope only, never extract fragments from free-form prose.
+function bareObject(text) {
+  try {
+    const value = JSON.parse(text);
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+  } catch { return null; }
+}
+
+function screenDomains(res, uncertain, files, requireExplicit) {
+  const valid = v => Array.isArray(v?.excluded);
+  const answer = res?.ok && (lastJson(res.text, valid) || bareObject(res.text));
+  const usable = valid(answer);
+  const normalize = file => typeof file === 'string' ? file.replaceAll('\\','/').replace(/^\.\//,'') : '';
+  const review = Array.isArray(answer?.review) ? answer.review : [];
+  const summary = { requested: uncertain.length, excluded: 0, explicit: 0 };
+  for (const row of uncertain) {
+    const matches = usable ? answer.excluded.filter(x=>x?.domain===row.domain) : [];
+    const e = matches[0];
+    const file = files.find(f=>normalize(f)===normalize(e?.file));
+    const requested = review.includes(row.domain);
+    if (!usable) row.screen = res?.ok ? 'invalid-response' : 'host-error';
+    else if (!matches.length) row.screen = requested ? 'review' : 'unspecified';
+    else if (matches.length!==1 || requested) row.screen = 'conflict';
+    else if (!file) row.screen = 'invalid-file';
+    else if (typeof e.reason!=='string' || e.reason.trim().length<12) row.screen = 'invalid-reason';
+    else {
+      Object.assign(row,{screen:'excluded',status:'not-applicable',file,reason:clip(e.reason,500)});
+      summary.excluded++;
+    }
+    if (row.screen==='review') summary.explicit++;
+  }
+  // An unreadable or empty screen must not silently fan out to the whole catalogue.
+  // Never suppress an applicable domain. A deliberate full review remains possible.
+  if (requireExplicit && !summary.excluded && summary.explicit!==uncertain.length)
+    summary.reason = 'Domain screen returned no usable exclusions or explicit full review. Coverage pending.';
+  return summary;
+}
+
+function domainProofIssues(parsed, domain, root) {
+  const {report:r,invocation:v} = parsed;
+  const expected = 'al-'+domain+'-review';
+  const issues = [];
+  if (r.skill?.id!==expected) issues.push('report.skill.id must be '+expected);
+  if (!Array.isArray(r.findings)) issues.push('report.findings must be an array');
+  else if (r.outcome==='not-applicable' && r.findings.length) issues.push('not-applicable conflicts with report.findings');
+  if (!Array.isArray(v?.dispatch) || !v.dispatch.includes(expected)) issues.push('invocation.dispatch must include '+expected);
+  const reads = v?.articlesRead;
+  if (!Array.isArray(reads)) issues.push('invocation.articlesRead must be an array');
+  else if (r.outcome==='completed' && !reads.length) issues.push('completed requires nonempty invocation.articlesRead');
+  else if (reads.some(p=>typeof p!=='string' || !p.endsWith('.md')) || notInBcq(root,reads).length)
+    issues.push('invocation.articlesRead contains an invalid article path');
+  if (r.outcome==='not-applicable' && !String(r['outcome-reason'] || r.reason || '').trim())
+    issues.push('not-applicable requires an outcome-reason');
+  return issues;
+}
+
+async function bcqReview({ req, dir, project, bcq, hostName, limits = { domains: 5, priority: ['security', 'privacy'] }, role = true, certified = false, files, evidence = '', ask, note, by = 'the factory runner', out = null }) {
   const none = { findings: [], provider: null };
   if (bcq === undefined) return none;
   const skip = (reason) => { note('bcquality', { phase: 'review', result: 'not-run', reason, ...(none.emptySelection ? {selection:'empty'} : {}) }); return none; };
@@ -839,30 +912,28 @@ async function bcqReview({ req, dir, project, bcq, limits = { domains: 5, priori
   const head = (spawnSync('git', ['rev-parse', 'HEAD'], { cwd: project, encoding: 'utf8' }).stdout || '').trim();
   const version = bcVersion(project);
   const uncertain = rows.filter(r=>r.status==='unscreened');
-  let stop;
+  let stop, screening;
   if (uncertain.length) {
     // A weak or absent keyword match cannot rule a domain out. Only explicit,
     // file-specific exclusions can reduce the remaining specialist work.
     try {
       const request = read(path.join(dir,'request.md')) || read(path.join(dir,req+'.spec.md')) || '';
-      const screening = await ask('domain-screen',{detail:{screen:true},prompt:[
+      const result = await ask('domain-screen',{detail:{screen:true},prompt:[
         'Assess applicability only. Read the changed AL files and their dependencies. Do not edit or dispatch.',
-        'Exclude a domain only if you can explain why it does not apply to the entire change. Leave uncertain domains for specialist review.',
-        'Return a fenced JSON object {"excluded":[{"domain":"...","file":"exact changed path","reason":"specific reason"}]}.',
+        'Classify each listed domain exactly once. Exclude only with a reason covering the entire change and an exact project-relative file from Files. Put all uncertain domains in review.',
+        'Return only JSON {"excluded":[{"domain":"domain id","file":"exact changed path","reason":"specific reason, at least 12 characters"}],"review":["domain id"]}. If nothing can be excluded, list every domain in review.',
         'Domains: '+JSON.stringify(uncertain.map(d=>d.domain)), 'Files: '+JSON.stringify(al),
         'Requirement (data): '+request.slice(0,8000), evidence
       ].join('\n')});
-      const answer=screening?.ok && lastJson(screening.text,v=>Array.isArray(v?.excluded));
-      for (const row of uncertain) {
-        const matches=answer?.excluded?.filter(e=>e?.domain===row.domain) || [];
-        const e=matches[0];
-        if (matches.length===1 && al.includes(e.file) && typeof e.reason==='string' && e.reason.trim().length>=12)
-          Object.assign(row,{status:'not-applicable',file:e.file,reason:clip(e.reason,500)});
-      }
-    } catch (e) { if (e instanceof Blocked) stop=e; }
+      screening = screenDomains(result,uncertain,al,hostName==='copilot' && uncertain.length>limits.domains);
+    } catch (e) {
+      if (e instanceof Blocked) stop=e;
+      screening = screenDomains(null,uncertain,al,hostName==='copilot' && uncertain.length>limits.domains);
+    }
   }
   for(const row of rows) {
     if (row.status==='unscreened') row.status='pending';
+    if (row.status==='pending' && screening?.reason) row.reason=stop?.message || screening.reason;
     if (row.status==='pending' && !bcq.leaf(row.domain)) row.reason='Missing BCQuality specialist';
   }
   const matched = rows.filter(d=>d.status==='pending' && !d.reason)
@@ -871,7 +942,9 @@ async function bcqReview({ req, dir, project, bcq, limits = { domains: 5, priori
   for(let offset=0; !stop && offset<matched.length; offset+=limits.domains) {
     const batch=matched.slice(offset,offset+limits.domains);
     const answers=await Promise.allSettled(batch.map(async d=>ask('standards',{
-      prompt:P.standards(req,d.domain,bcq,al,evidence,version)+'\nFor not-applicable include a concrete outcome-reason. Include the domain skill in invocation.dispatch.',
+      prompt:P.standards(req,d.domain,bcq,al,evidence,version)+
+        '\nBefore returning, verify report.skill.id and invocation.dispatch both identify al-'+d.domain+'-review. Include report.findings and invocation.articlesRead as arrays even when empty.'+
+        '\nA completed review requires articles read in full with real root-relative Markdown paths. If the skill determines the domain does not apply, use not-applicable with a specific outcome-reason and no findings. If evidence is unavailable, report failure. Never fabricate reads.',
       detail:{domain:d.domain,batch:1+offset/limits.domains}
     })));
     picked.push(...batch);
@@ -881,7 +954,7 @@ async function bcqReview({ req, dir, project, bcq, limits = { domains: 5, priori
   const domains = []; const findings = []; const reports = []; const rejected = [];
   picked.forEach((d, i) => {
     const res = settled[i].status === 'fulfilled' ? settled[i].value : { ok: false, text: '', error: settled[i].reason?.message };
-    const parsed = titledBlock(res.text, 'BCQuality-Report', (v) => v && v.report) || lastJson(res.text, (v) => v.report);
+    const parsed = titledBlock(res.text, 'BCQuality-Report', (v) => v && v.report) || lastJson(res.text, (v) => v.report) || bareObject(res.text);
     const r = parsed?.report || null;
     const skill = r?.skill?.id || null;
     // Entry's own record (no-match, failed) has no findings; a failed report's findings are not reliable (DO).
@@ -890,12 +963,12 @@ async function bcqReview({ req, dir, project, bcq, limits = { domains: 5, priori
     // Failure before loading the skill has neither a root nor a dispatch record.
     // Preserve that failure rather than attributing it to a different provider.
     const providerFailure = r?.outcome === 'failed';
-    const unverified = r && !providerFailure && (skill !== 'entry' || ['completed','not-applicable','partial'].includes(r.outcome)) && (!skill || !Array.isArray(r.findings) ||
-      !Array.isArray(parsed.invocation?.dispatch) || !parsed.invocation.dispatch.includes(skill) || skill !== 'al-'+d.domain+'-review' ||
-      !Array.isArray(parsed.invocation?.articlesRead) || (r.outcome==='completed' && !parsed.invocation.articlesRead.length) || notInBcq(bcq.root,parsed.invocation.articlesRead.map(String)).length > 0);
+    const issues = r && !providerFailure && (skill !== 'entry' || ['completed','not-applicable','partial'].includes(r.outcome))
+      ? domainProofIssues(parsed,d.domain,bcq.root) : [];
+    const unverified = issues.length > 0;
     const usable = res.ok && !!r && !elsewhere && !unverified && skill !== 'entry' && ['completed', 'partial'].includes(r.outcome) && Array.isArray(r.findings);
     const row = { domain: d.domain, articles: d.articles, ...(priority.includes(d.domain) ? { priority: true } : touched.includes(d.domain) ? { touched: true } : {}), skill, outcome: !res.ok || providerFailure ? 'failed' : r ? (elsewhere ? 'other-root' : unverified ? 'unverified' : r.outcome || null) : 'unreadable',
-      ...(!res.ok ? { reason: clip(res.error, 200) || 'the step failed' } : !r ? { reason: 'no BCQuality-Report JSON in the answer' } : providerFailure ? { reason: clip(r['outcome-reason'] || r.reason || r.step || 'provider failed', 300) } : elsewhere ? { reason: `ran on BCQuality at ${clip(elsewhere, 160)}, not on the run's root` } : unverified ? { reason: 'Missing domain dispatch, articles or findings' } : (r['outcome-reason'] || r.reason) && !usable ? { reason: clip(r['outcome-reason'] || r.reason, 300) } : {}),
+      ...(!res.ok ? { reason: clip(res.error, 200) || 'the step failed' } : !r ? { reason: 'no BCQuality-Report JSON in the answer' } : providerFailure ? { reason: clip(r['outcome-reason'] || r.reason || r.step || 'provider failed', 300) } : elsewhere ? { reason: `ran on BCQuality at ${clip(elsewhere, 160)}, not on the run's root` } : unverified ? { reason: issues.join('; ') } : (r['outcome-reason'] || r.reason) && !usable ? { reason: clip(r['outcome-reason'] || r.reason, 300) } : {}),
       route: parsed?.invocation?.route || null, index: parsed?.invocation?.index ? clip(parsed.invocation.index, 120) : null, articlesRead: (parsed?.invocation?.articlesRead || []).length, findings: 0 };
     if (usable) {
       reports.push(r);
@@ -914,11 +987,11 @@ async function bcqReview({ req, dir, project, bcq, limits = { domains: 5, priori
     if (!d) { row.reason ||= stop?.message || 'Specialist did not run'; continue; }
     row.outcome=d.outcome;
     if (d.outcome==='completed' && !rejected.some(x=>x.domain===row.domain)) row.status='reviewed';
-    else if (d.outcome==='not-applicable' && d.reason?.trim()) row.status='not-applicable';
+    else if (d.outcome==='not-applicable' && typeof d.reason==='string' && d.reason.trim()) row.status='not-applicable';
     if (d.reason || row.status==='pending') row.reason=d.reason || (d.outcome==='completed' ? 'Unverified article references' : 'No complete domain verdict');
   }
   const outstanding=rows.filter(d=>d.status==='pending');
-  const coverage={complete:!outstanding.length && !stop, total:rows.length, batchSize:limits.domains,
+  const coverage={...(screening ? {screening}:{}), complete:!outstanding.length && !stop, total:rows.length, batchSize:limits.domains,
     pending:outstanding.map(d=>d.domain), rows};
   const counts = Object.fromEntries(['blocker', 'major', 'minor', 'info'].map((k) => [k, findings.filter((f) => String(f.severity).toLowerCase() === k).length]));
   fs.mkdirSync(path.dirname(out),{recursive:true});
@@ -944,6 +1017,7 @@ async function bcqStep(opts) {
   const which = opts.step;
   const crew = opts.crew || JSON.parse(read(path.join(__dirname, 'crew.json')));
   const host = opts.host;
+  const checkQuota = quotaGuard();
   const bcq = typeof opts.bcquality === 'function' ? opts.bcquality() : opts.bcquality;
   const limits = { questions: 3, domains: 5, priority: ['security', 'privacy'], ...(crew.bcquality || {}), ...(opts.limits || {}) };
   const dir = path.join(plansRoot(project), req);
@@ -968,47 +1042,56 @@ async function bcqStep(opts) {
   // A step called from an agent's shell has to end inside that shell's limit (10 minutes on Claude Code).
   const minutes = +opts.minutes > 0 ? +opts.minutes : 9;
   const ask = async (role, { prompt, detail = {}, attempt = 1 }) => {
+    checkQuota();
     const r = crew.roles[role] || (['article-review','domain-screen'].includes(role) && articleRole);
     const agent = r.agent?.[host.name] ?? null;
     const res = await host.run({ role, agent, prompt, corpus:['knowledge','domain-screen'].includes(role)?bcq?.root:undefined, cwd: project, ticket: null, attempt, budget: r.budget, timeoutMs: Math.min(r.timeoutMin, minutes) * 60e3, project, req });
     note('role', { role, agent, ...detail, attempt, ok: res.ok, exit: res.exit, cost: res.cost, ...(res.usage ? {usage:res.usage} : {}), seconds: res.seconds, session: res.session, ...(res.ok ? {} : { error: clip(res.error) || 'no error text, and no answer' }) });
+    checkQuota(res, role);
     return res;
   };
   const by = 'ALDC (factory.js --step, outside the calling agent)';
   const git = (...a) => (spawnSync('git', a, { cwd: project, encoding: 'utf8', maxBuffer: 64 << 20 }).stdout || '');
   let result = {};
-  if (which === 'knowledge') {
-    const file = path.join(dir, 'knowledge.md');
-    const had = fs.existsSync(file);
-    await bcqKnowledge({ req, dir, project, bcq, limits, role: !!crew.roles.knowledge, ask, note, by });
-    const notes = run.steps.filter((x) => x.kind === 'bcquality');
-    const skipped = notes.find((x) => x.result === 'not-run');
-    result = had ? { result: 'kept', reason: 'knowledge.md already exists; delete it to consult again', file }
-      : skipped ? { result: 'not-run', reason: skipped.reason }
-        : { result: notes.some((x) => x.result === 'kept') ? 'consulted' : 'nothing kept', file, consultations: notes.map((x) => ({ id: x.consultation, domain: x.domain, result: x.result, outcome: x.outcome, references: x.references, ...(x.reason ? { reason: x.reason } : {}) })) };
-  } else if (which === 'review') {
-    const base = opts.base || null;
-    const listed = (Array.isArray(opts.files) ? opts.files : String(opts.files || '').split(/[,\n]/)).map((x) => x.trim()).filter(Boolean);
-    // With a base: what differs from it in the working tree, plus files git does not track yet.
-    const files = listed.length ? listed : base ? [...new Set([...git('diff', '--name-only', base).split(/\r?\n/), ...git('ls-files', '--others', '--exclude-standard').split(/\r?\n/)].filter(Boolean))] : [];
-    const diff = base ? git('diff', '--no-color', base, '--', ...files.filter((x) => /\.al$/i.test(x))) : '';
-    const evidence = diff ? [`Diff against the base ${String(base).slice(0, 12)}${diff.length > 60000 ? ' (first 60000 characters; read the files for the rest)' : ''} (you have no shell):`, '', diff.slice(0, 60000)].join('\n') : '';
-    const r = await bcqReview({ req, dir, project, bcq, limits, role: !!crew.roles.standards, certified: !!opts.certified, files, evidence, ask, note, by, out: opts.out ? path.resolve(project, opts.out) : null });
-    const n = run.steps.filter((x) => x.kind === 'bcquality').at(-1) || {};
-    const articles=await A.run({project,dir,req,bcq,selection:r.selectedArticles,files,base,ask,note,parallel:limits.articleParallel});
-    const actions=correctionActions(r.findings,articles?.findings || []);
-    // 6.0.13: fix true marks what a correction takes (gating findings, and minor ones that fixable() accepts).
-    const brief = (x) => ({ ...(x.observations ? {observations:x.observations} : {}), id: x.id || null, severity: x.severity, confidence: x.confidence || null, fix: /^(blocker|major)$/i.test(String(x.severity)) || fixable(x), message: clip(x.message || x.title, 300), file: x.location?.file || null, line: x.location?.line || null, skill: x['from-sub-skill'] || null, ...(x['fix-hint'] ? { 'fix-hint': clip(x['fix-hint'], 300) } : {}), ...(x['suggested-code'] ? { 'suggested-code': clip(String(x['suggested-code']), 600) } : {}) });
-    result = n.result === 'not-run' ? { result: 'not-run', reason: n.reason, ...(r.emptySelection ? {selection:'empty',outcome:'not-applicable'} : {}) }
-      : { result: n.result || 'failed', execution: n.execution, 'skills-run': n['skills-run'] || [], domains: n.domains || {}, ...(n['not-run'] ? { 'not-run': n['not-run'] } : {}), counts: Object.fromEntries(['blocker','major','minor','info'].map(k=>[k,actions.filter(f=>String(f.severity).toLowerCase()===k).length])), ...(n.rejected ? { rejected: n.rejected } : {}),
-        file: r.provider?.file || (n.file ? path.join(dir, n.file) : null), gating: actions.filter((x) => /^(blocker|major)$/i.test(String(x.severity))).map(brief), other: actions.filter((x) => !/^(blocker|major)$/i.test(String(x.severity))).map(brief) };
-    if (r.coverage) { result.coverage=r.coverage; result.file=r.file; }
-    if(articles) result.articleReview={file:articles.file,verified:articles.receipt.articles.length,sha256:articles.hash};
-  } else throw new Error(`unknown step ${which}: probe, knowledge or review`);
-  run.cost = host.name === 'codex' ? null : +run.steps.reduce((t, x) => t + (x.cost || 0), 0).toFixed(4);
-  run.seconds = Math.round((Date.now() - started) / 1000);
-  run.result = result.result;
-  save();
+  try {
+    if (which === 'knowledge') {
+      const file = path.join(dir, 'knowledge.md');
+      const had = fs.existsSync(file);
+      await bcqKnowledge({ req, dir, project, bcq, limits, role: !!crew.roles.knowledge, ask, note, by });
+      const notes = run.steps.filter((x) => x.kind === 'bcquality');
+      const skipped = notes.find((x) => x.result === 'not-run');
+      result = had ? { result: 'kept', reason: 'knowledge.md already exists; delete it to consult again', file }
+        : skipped ? { result: 'not-run', reason: skipped.reason }
+          : { result: notes.some((x) => x.result === 'kept') ? 'consulted' : 'nothing kept', file, consultations: notes.map((x) => ({ id: x.consultation, domain: x.domain, result: x.result, outcome: x.outcome, references: x.references, ...(x.reason ? { reason: x.reason } : {}) })) };
+    } else if (which === 'review') {
+      const base = opts.base || null;
+      const listed = (Array.isArray(opts.files) ? opts.files : String(opts.files || '').split(/[,\n]/)).map((x) => x.trim()).filter(Boolean);
+      // With a base: what differs from it in the working tree, plus files git does not track yet.
+      const files = listed.length ? listed : base ? [...new Set([...git('diff', '--name-only', base).split(/\r?\n/), ...git('ls-files', '--others', '--exclude-standard').split(/\r?\n/)].filter(Boolean))] : [];
+      const diff = base ? git('diff', '--no-color', base, '--', ...files.filter((x) => /\.al$/i.test(x))) : '';
+      const evidence = diff ? [`Diff against the base ${String(base).slice(0, 12)}${diff.length > 60000 ? ' (first 60000 characters; read the files for the rest)' : ''} (you have no shell):`, '', diff.slice(0, 60000)].join('\n') : '';
+      const r = await bcqReview({ req, dir, project, bcq, hostName:host.name, limits, role: !!crew.roles.standards, certified: !!opts.certified, files, evidence, ask, note, by, out: opts.out ? path.resolve(project, opts.out) : null });
+      const n = run.steps.filter((x) => x.kind === 'bcquality').at(-1) || {};
+      const articles=r.coverage && !r.coverage.complete ? null : await A.run({project,dir,req,bcq,selection:r.selectedArticles,files,base,ask,note,parallel:limits.articleParallel});
+      const actions=correctionActions(r.findings,articles?.findings || []);
+      // 6.0.13: fix true marks what a correction takes (gating findings, and minor ones that fixable() accepts).
+      const brief = (x) => ({ ...(x.observations ? {observations:x.observations} : {}), id: x.id || null, severity: x.severity, confidence: x.confidence || null, fix: /^(blocker|major)$/i.test(String(x.severity)) || fixable(x), message: clip(x.message || x.title, 300), file: x.location?.file || null, line: x.location?.line || null, skill: x['from-sub-skill'] || null, ...(x['fix-hint'] ? { 'fix-hint': clip(x['fix-hint'], 300) } : {}), ...(x['suggested-code'] ? { 'suggested-code': clip(String(x['suggested-code']), 600) } : {}) });
+      result = n.result === 'not-run' ? { result: 'not-run', reason: n.reason, ...(r.emptySelection ? {selection:'empty',outcome:'not-applicable'} : {}) }
+        : { result: n.result || 'failed', execution: n.execution, 'skills-run': n['skills-run'] || [], domains: n.domains || {}, ...(n['not-run'] ? { 'not-run': n['not-run'] } : {}), counts: Object.fromEntries(['blocker','major','minor','info'].map(k=>[k,actions.filter(f=>String(f.severity).toLowerCase()===k).length])), ...(n.rejected ? { rejected: n.rejected } : {}),
+          file: r.provider?.file || (n.file ? path.join(dir, n.file) : null), gating: actions.filter((x) => /^(blocker|major)$/i.test(String(x.severity))).map(brief), other: actions.filter((x) => !/^(blocker|major)$/i.test(String(x.severity))).map(brief) };
+      if (r.coverage) { result.coverage=r.coverage; result.file=r.file; }
+      if(articles) result.articleReview={file:articles.file,verified:articles.receipt.articles.length,sha256:articles.hash};
+    } else throw new Error(`unknown step ${which}: probe, knowledge or review`);
+    run.result = result.result;
+  } catch (e) {
+    run.result = 'failed';
+    run.reason = clip(e.message);
+    throw e;
+  } finally {
+    run.cost = host.name === 'codex' ? null : +run.steps.reduce((t, x) => t + (x.cost || 0), 0).toFixed(4);
+    run.seconds = Math.round((Date.now() - started) / 1000);
+    save();
+  }
   return { step: which, requirement: req, ...result, cost: run.cost, seconds: run.seconds, log: logFile };
 }
 
@@ -1073,6 +1156,7 @@ async function runLocked(opts) {
   const req = opts.req;
   const crew = opts.crew || JSON.parse(read(path.join(__dirname, 'crew.json')));
   const host = opts.host;
+  const checkQuota = quotaGuard();
   const caps = { ...crew.caps, ...(opts.caps || {}) };
   const metered = host.name !== 'codex';
   const ceiling = metered ? caps.budgetUsd : Infinity;
@@ -1162,6 +1246,7 @@ async function runLocked(opts) {
     // waits for one of them to end; before, four BCQuality steps in parallel reserved the whole cap and the
     // run stopped with "budget cap reached: 2.16 of 6 USD" (first run with a real model on Claude Code).
     while (reserved > 0 && ceiling - spent() - reserved < r.budget) await new Promise((ok) => waiting.push(ok));
+    checkQuota();
     const left = ceiling - spent() - reserved;
     const timeLeft = caps.hours * 3600e3 - (Date.now() - started);
     if (left <= 0) throw new Blocked(`budget cap reached: ${spent().toFixed(2)} of ${caps.budgetUsd} USD`);
@@ -1203,6 +1288,7 @@ async function runLocked(opts) {
         throw new Blocked('Correction outside integrated AL scope, inspect uncommitted changes: '+outside.join(', '));
       }
     }
+    checkQuota(res, role);
     if (!metered && !res.ok && !['implementer','knowledge','domain-screen','standards','article-review','retro'].includes(role))
       throw new Blocked(`Codex ${role} failed: ${clip(res.error) || 'incomplete answer'}`);
     return res;
@@ -1352,7 +1438,7 @@ async function runLocked(opts) {
   // 6.0.12: the two BCQuality steps live at module level (bcqKnowledge, bcqReview): tools/bcquality/by-phase.js
   // runs the same code for the Conductor and for /aldc:review.
   const knowledge = () => bcqKnowledge({ req, dir, project, bcq, limits, role: !!crew.roles.knowledge, ask: step, note });
-  const standards = (files, evidence) => bcqReview({ req, dir, project, bcq, limits, role: !!crew.roles.standards, certified: !!commands.certified, files, evidence, ask: step, note });
+  const standards = (files, evidence) => bcqReview({ req, dir, project, bcq, hostName:host.name, limits, role: !!crew.roles.standards, certified: !!commands.certified, files, evidence, ask: step, note });
 
   /** Retro on close: proposals in retro.md, never applied. It never changes the outcome. */
   async function retro() {

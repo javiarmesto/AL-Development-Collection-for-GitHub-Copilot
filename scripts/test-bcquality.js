@@ -200,6 +200,14 @@ try {
   const testMatrix=[path.join(root,'tools/bcquality/validate_evidence.py')];
   writeSummary(matrix);
   assert.match(run('python3',testMatrix),/0 selected article/);
+  const selected={...matrix,selectedArticles:['microsoft/knowledge/style/extra.md'],
+    coverage:{...matrix.coverage,rows:matrix.coverage.rows.map(r=>({...r,articles:r.domain==='style'?1:0}))}};
+  writeSummary(selected);
+  assert.match(run('python3',testMatrix,false),/missing article receipt/);
+  const receiptFile=path.join(reportDir,'test-article-review.json');
+  fs.writeFileSync(receiptFile,JSON.stringify({ok:false,commit:selected.commit,articles:[]}));
+  assert.match(run('python3',testMatrix,false),/report incomplete/);
+  fs.unlinkSync(receiptFile);
   const none={...matrix,provider:{...matrix.provider,executed:false},'skills-run':[],domains:[],'sub-results':[],
     coverage:{...matrix.coverage,rows:matrix.coverage.rows.map(r=>({domain:r.domain,status:'not-applicable',articles:0,file:'Example.al',reason:'Only arithmetic operations.'}))}};
   writeSummary(none);

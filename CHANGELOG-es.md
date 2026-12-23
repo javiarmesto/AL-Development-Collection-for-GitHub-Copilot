@@ -6,6 +6,7 @@ Este historial reúne las notas disponibles en español. El [historial completo 
 
 ## Sin publicar
 
+- La factoría acepta la respuesta válida de BCQuality para un dominio sin artículos coincidentes (`completed` o `no-knowledge`, sin lecturas ni hallazgos) si incluye un motivo concreto. El dominio consta como `not-applicable`, nunca como revisado. Una respuesta sin motivo sigue impidiendo aprobar y conserva el resultado declarado. En Claude Code, una clasificación amplia sin respuesta utilizable se repite una vez. Si vuelve a fallar, quedan registradas la revisión completa y la respuesta recibida. Las exclusiones pueden indicar varios ficheros modificados. Los resúmenes de dominios nuevos no pueden omitir la matriz de cobertura.
 - La factoría deja de enviar llamadas al agotar la cuota. Copilot CLI detalla las exclusiones rechazadas y las evidencias ausentes. Si una revisión amplia no tiene exclusiones válidas exige una decisión explícita. El validador externo comprueba también el informe de los artículos seleccionados.
 - La factoría y Python comprueban la misma cobertura de BCQuality. Admiten selecciones vacías justificadas y rechazan dominios pendientes o ausentes. Las correcciones coincidentes de especialistas y artículos conservan las dos evidencias.
 - Los paquetes de Codex y Copilot CLI pueden generar el comando `al-test` aunque falte la distribución de Claude Code.

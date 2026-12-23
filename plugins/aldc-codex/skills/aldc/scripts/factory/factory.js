@@ -832,12 +832,20 @@ function screenDomains(res, uncertain, files, requireExplicit) {
   const answer = res?.ok && (lastJson(res.text, valid) || bareObject(res.text));
   const usable = valid(answer);
   const normalize = file => typeof file === 'string' ? file.replaceAll('\\','/').replace(/^\.\//,'') : '';
+  // An exclusion may name one file, a list, or a comma-separated list. Every one must belong to the change.
+  const resolve = value => {
+    const find = f => files.find(x=>normalize(x)===normalize(f));
+    const named = typeof value === 'string' && !find(value) ? value.split(',').map(f=>f.trim()) : [value].flat();
+    const found = named.map(find);
+    return found.length && found.every(Boolean) ? [...new Set(found)] : [];
+  };
   const review = Array.isArray(answer?.review) ? answer.review : [];
   const summary = { requested: uncertain.length, excluded: 0, explicit: 0 };
   for (const row of uncertain) {
     const matches = usable ? answer.excluded.filter(x=>x?.domain===row.domain) : [];
     const e = matches[0];
-    const file = files.find(f=>normalize(f)===normalize(e?.file));
+    const covered = resolve(e?.file ?? e?.files);
+    const file = covered[0];
     const requested = review.includes(row.domain);
     if (!usable) row.screen = res?.ok ? 'invalid-response' : 'host-error';
     else if (!matches.length) row.screen = requested ? 'review' : 'unspecified';
@@ -845,17 +853,25 @@ function screenDomains(res, uncertain, files, requireExplicit) {
     else if (!file) row.screen = 'invalid-file';
     else if (typeof e.reason!=='string' || e.reason.trim().length<12) row.screen = 'invalid-reason';
     else {
-      Object.assign(row,{screen:'excluded',status:'not-applicable',file,reason:clip(e.reason,500)});
+      Object.assign(row,{screen:'excluded',status:'not-applicable',file,...(covered.length>1 ? {files:covered} : {}),reason:clip(e.reason,500)});
       summary.excluded++;
     }
     if (row.screen==='review') summary.explicit++;
   }
+  summary.usable = !!summary.excluded || summary.explicit===uncertain.length;
+  // The answer is the only evidence of why a screen excluded nothing.
+  if (!summary.usable) summary.response = clip(res?.text || res?.error,2000) || 'no answer';
   // An unreadable or empty screen must not silently fan out to the whole catalogue.
   // Never suppress an applicable domain. A deliberate full review remains possible.
-  if (requireExplicit && !summary.excluded && summary.explicit!==uncertain.length)
+  if (requireExplicit && !summary.usable)
     summary.reason = 'Domain screen returned no usable exclusions or explicit full review. Coverage pending.';
   return summary;
 }
+
+/** BCQuality answers `completed` or `no-knowledge` when no article of the domain matches the change.
+ *  There is nothing to read then, so the reason carries the proof and no finding can come with it. */
+const emptyWorklist = (r,v) => r.outcome==='no-knowledge' || (r.outcome==='completed' && Array.isArray(v?.articlesRead) && !v.articlesRead.length);
+const outcomeReason = r => String(r['outcome-reason'] || r.reason || '').trim();
 
 function domainProofIssues(parsed, domain, root) {
   const {report:r,invocation:v} = parsed;
@@ -867,11 +883,14 @@ function domainProofIssues(parsed, domain, root) {
   if (!Array.isArray(v?.dispatch) || !v.dispatch.includes(expected)) issues.push('invocation.dispatch must include '+expected);
   const reads = v?.articlesRead;
   if (!Array.isArray(reads)) issues.push('invocation.articlesRead must be an array');
-  else if (r.outcome==='completed' && !reads.length) issues.push('completed requires nonempty invocation.articlesRead');
   else if (reads.some(p=>typeof p!=='string' || !p.endsWith('.md')) || notInBcq(root,reads).length)
     issues.push('invocation.articlesRead contains an invalid article path');
-  if (r.outcome==='not-applicable' && !String(r['outcome-reason'] || r.reason || '').trim())
+  if (r.outcome==='not-applicable' && !outcomeReason(r))
     issues.push('not-applicable requires an outcome-reason');
+  if (emptyWorklist(r,v)) {
+    if (outcomeReason(r).length<12) issues.push(r.outcome+' with empty invocation.articlesRead requires a specific outcome-reason');
+    if (Array.isArray(r.findings) && r.findings.length) issues.push('an empty worklist conflicts with report.findings');
+  }
   return issues;
 }
 
@@ -916,19 +935,27 @@ async function bcqReview({ req, dir, project, bcq, hostName, limits = { domains:
   if (uncertain.length) {
     // A weak or absent keyword match cannot rule a domain out. Only explicit,
     // file-specific exclusions can reduce the remaining specialist work.
+    const broad = uncertain.length>limits.domains, explicit = hostName==='copilot' && broad;
     try {
       const request = read(path.join(dir,'request.md')) || read(path.join(dir,req+'.spec.md')) || '';
-      const result = await ask('domain-screen',{detail:{screen:true},prompt:[
+      const prompt = [
         'Assess applicability only. Read the changed AL files and their dependencies. Do not edit or dispatch.',
-        'Classify each listed domain exactly once. Exclude only with a reason covering the entire change and an exact project-relative file from Files. Put all uncertain domains in review.',
-        'Return only JSON {"excluded":[{"domain":"domain id","file":"exact changed path","reason":"specific reason, at least 12 characters"}],"review":["domain id"]}. If nothing can be excluded, list every domain in review.',
+        'Classify each listed domain exactly once. Exclude only with a reason covering the entire change and exact project-relative paths from Files. Put all uncertain domains in review.',
+        'Return only JSON {"excluded":[{"domain":"domain id","file":"exact changed path, or an array of them","reason":"specific reason, at least 12 characters"}],"review":["domain id"]}. If nothing can be excluded, list every domain in review.',
         'Domains: '+JSON.stringify(uncertain.map(d=>d.domain)), 'Files: '+JSON.stringify(al),
         'Requirement (data): '+request.slice(0,8000), evidence
-      ].join('\n')});
-      screening = screenDomains(result,uncertain,al,hostName==='copilot' && uncertain.length>limits.domains);
+      ].join('\n');
+      screening = screenDomains(await ask('domain-screen',{detail:{screen:true},prompt}),uncertain,al,explicit);
+      // One more screen costs far less than a specialist for every domain. It never lowers what is reviewed.
+      if (hostName==='claude' && broad && !screening.usable) {
+        const why = [...new Set(uncertain.map(d=>d.screen))].join(', ');
+        const again = screenDomains(await ask('domain-screen',{attempt:2,detail:{screen:true},prompt:prompt+
+          '\nThe previous answer was not usable ('+why+'). Return only the JSON object, with every listed domain in excluded or in review.'}),uncertain,al,explicit);
+        screening = {...again,attempts:2,...(again.usable ? {} : {fallback:'full-review'})};
+      }
     } catch (e) {
       if (e instanceof Blocked) stop=e;
-      screening = screenDomains(null,uncertain,al,hostName==='copilot' && uncertain.length>limits.domains);
+      screening = {...screenDomains(null,uncertain,al,explicit),response:clip(e.message,500)};
     }
   }
   for(const row of rows) {
@@ -944,7 +971,9 @@ async function bcqReview({ req, dir, project, bcq, hostName, limits = { domains:
     const answers=await Promise.allSettled(batch.map(async d=>ask('standards',{
       prompt:P.standards(req,d.domain,bcq,al,evidence,version)+
         '\nBefore returning, verify report.skill.id and invocation.dispatch both identify al-'+d.domain+'-review. Include report.findings and invocation.articlesRead as arrays even when empty.'+
-        '\nA completed review requires articles read in full with real root-relative Markdown paths. If the skill determines the domain does not apply, use not-applicable with a specific outcome-reason and no findings. If evidence is unavailable, report failure. Never fabricate reads.',
+        "\nKeep the outcome that the skill's own contract gives. List in invocation.articlesRead every article read in full, with real root-relative Markdown paths."+
+        '\nAn empty worklist is a valid result: when no article matches the change, return completed or no-knowledge as the skill says, with articlesRead and findings empty. For that result and for not-applicable, add a specific report.outcome-reason that names what the changed code lacks.'+
+        '\nIf evidence is unavailable, report failure. Never fabricate reads.',
       detail:{domain:d.domain,batch:1+offset/limits.domains}
     })));
     picked.push(...batch);
@@ -966,9 +995,11 @@ async function bcqReview({ req, dir, project, bcq, hostName, limits = { domains:
     const issues = r && !providerFailure && (skill !== 'entry' || ['completed','not-applicable','partial'].includes(r.outcome))
       ? domainProofIssues(parsed,d.domain,bcq.root) : [];
     const unverified = issues.length > 0;
+    const noMatch = !!r && !unverified && emptyWorklist(r,parsed.invocation);
     const usable = res.ok && !!r && !elsewhere && !unverified && skill !== 'entry' && ['completed', 'partial'].includes(r.outcome) && Array.isArray(r.findings);
     const row = { domain: d.domain, articles: d.articles, ...(priority.includes(d.domain) ? { priority: true } : touched.includes(d.domain) ? { touched: true } : {}), skill, outcome: !res.ok || providerFailure ? 'failed' : r ? (elsewhere ? 'other-root' : unverified ? 'unverified' : r.outcome || null) : 'unreadable',
-      ...(!res.ok ? { reason: clip(res.error, 200) || 'the step failed' } : !r ? { reason: 'no BCQuality-Report JSON in the answer' } : providerFailure ? { reason: clip(r['outcome-reason'] || r.reason || r.step || 'provider failed', 300) } : elsewhere ? { reason: `ran on BCQuality at ${clip(elsewhere, 160)}, not on the run's root` } : unverified ? { reason: issues.join('; ') } : (r['outcome-reason'] || r.reason) && !usable ? { reason: clip(r['outcome-reason'] || r.reason, 300) } : {}),
+      ...(!res.ok ? { reason: clip(res.error, 200) || 'the step failed' } : !r ? { reason: 'no BCQuality-Report JSON in the answer' } : providerFailure ? { reason: clip(r['outcome-reason'] || r.reason || r.step || 'provider failed', 300) } : elsewhere ? { reason: `ran on BCQuality at ${clip(elsewhere, 160)}, not on the run's root` } : unverified ? { reason: issues.join('; ') } : (r['outcome-reason'] || r.reason) && (!usable || noMatch) ? { reason: clip(r['outcome-reason'] || r.reason, 300) } : {}),
+      ...(unverified ? { reported: r.outcome || null } : {}),
       route: parsed?.invocation?.route || null, index: parsed?.invocation?.index ? clip(parsed.invocation.index, 120) : null, articlesRead: (parsed?.invocation?.articlesRead || []).length, findings: 0 };
     if (usable) {
       reports.push(r);
@@ -986,8 +1017,10 @@ async function bcqReview({ req, dir, project, bcq, hostName, limits = { domains:
     const d=domains.find(d=>d.domain===row.domain);
     if (!d) { row.reason ||= stop?.message || 'Specialist did not run'; continue; }
     row.outcome=d.outcome;
-    if (d.outcome==='completed' && !rejected.some(x=>x.domain===row.domain)) row.status='reviewed';
-    else if (d.outcome==='not-applicable' && typeof d.reason==='string' && d.reason.trim()) row.status='not-applicable';
+    const noMatch = d.outcome==='no-knowledge' || (d.outcome==='completed' && !d.articlesRead);
+    if (d.outcome==='completed' && d.articlesRead && !rejected.some(x=>x.domain===row.domain)) row.status='reviewed';
+    // Nothing was read, so this is never a review. Selected articles keep their own dispositions.
+    else if ((noMatch || d.outcome==='not-applicable') && typeof d.reason==='string' && d.reason.trim()) row.status='not-applicable';
     if (d.reason || row.status==='pending') row.reason=d.reason || (d.outcome==='completed' ? 'Unverified article references' : 'No complete domain verdict');
   }
   const outstanding=rows.filter(d=>d.status==='pending');
@@ -995,7 +1028,7 @@ async function bcqReview({ req, dir, project, bcq, hostName, limits = { domains:
     pending:outstanding.map(d=>d.domain), rows};
   const counts = Object.fromEntries(['blocker', 'major', 'minor', 'info'].map((k) => [k, findings.filter((f) => String(f.severity).toLowerCase() === k).length]));
   fs.mkdirSync(path.dirname(out),{recursive:true});
-  fs.writeFileSync(out, JSON.stringify({ requirement: req, commit: head, provider: { name: 'bcquality', root: bcq.root.split(path.sep).join('/'), rootSource: bcq.source || null, version: bcq.version, index: bcq.index ? { path: bcq.index.path, state: bcq.index.state, articleCount: bcq.index.articleCount ?? null, ...(bcq.index.build ? { build: bcq.index.build } : {}) } : null, executed: ran.length > 0, execution: 'runner-domain-scoped',
+  fs.writeFileSync(out, JSON.stringify({ schema: 2, requirement: req, commit: head, provider: { name: 'bcquality', root: bcq.root.split(path.sep).join('/'), rootSource: bcq.source || null, version: bcq.version, index: bcq.index ? { path: bcq.index.path, state: bcq.index.state, articleCount: bcq.index.articleCount ?? null, ...(bcq.index.build ? { build: bcq.index.build } : {}) } : null, executed: ran.length > 0, execution: 'runner-domain-scoped',
     note: `BCQuality's review skill, run by ${by} with one isolated step per knowledge domain of the change (${picked.length} of the ${matched.length} that matched; ${priority.join(' and ')} first when they match${touched.some((d) => !priority.includes(d)) ? `, then those the changed file types touch (${touched.filter((d) => !priority.includes(d)).join(', ')})` : ''}). It is not the whole al-code-review composition: the certified review, on request, runs that.` },
     selectedArticles, coverage, 'skills-run': ran.map(x=>x.skill), domains, 'not-run': outstanding,
     counts, findings, rejected, 'sub-results': reports }, null, 2) + '\n');

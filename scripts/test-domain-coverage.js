@@ -206,3 +206,123 @@ test('Copilot quota in a batch preserves partial proof without launching more do
   assert.equal(log.result,'failed');
   assert.match(log.reason,/quota/i);
 });
+
+// BCQuality's own contract: a skill whose worklist is empty answers `completed` (no article matched the
+// change) or `no-knowledge` with no findings. Eight of its review skills reserve not-applicable for changes without AL.
+const emptyWorklist=(outcome,extra={})=>(res,root,d)=>({...res,text:'\x60\x60\x60json\n'+JSON.stringify({
+  invocation:{pluginRoot:root,dispatch:['al-'+d+'-review'],articlesRead:[],...extra.invocation},
+  report:{skill:{id:'al-'+d+'-review'},outcome,'outcome-reason':'No article on the worklist matches integer comparisons.',findings:[],...extra.report}
+})+'\n\x60\x60\x60'});
+const answering=(x,d,make)=>async(role,p)=>{
+  const res=await x.params.ask(role,p);
+  return p.detail.domain===d ? make(res,x.params.bcq.root,d) : res;
+};
+
+test('an empty worklist closes the domain as not-applicable, never as reviewed',async t=>{
+  const A=require('../tools/factory/articles');
+  for(const outcome of ['completed','no-knowledge']) {
+    const x=fixture(t);
+    const review=await F.bcqReview({...x.params,ask:answering(x,'finance',emptyWorklist(outcome))});
+    assert.equal(review.coverage.complete,true,outcome);
+    const data=x.read(), row=data.coverage.rows.find(r=>r.domain==='finance');
+    assert.equal(row.status,'not-applicable');
+    assert.equal(row.outcome,outcome);
+    assert.match(row.reason,/No article on the worklist/);
+    assert.equal(data.domains.find(r=>r.domain==='finance').articlesRead,0);
+    A.checkDomains(data,x.params.bcq.root);
+    // Neither the reason nor the absence of findings can be dropped afterwards.
+    for(const forge of [
+      d=>{d.coverage.rows.find(r=>r.domain==='finance').status='reviewed'},
+      d=>{d.coverage.rows.find(r=>r.domain==='finance').reason=''},
+      d=>{d.domains.find(r=>r.domain==='finance').reason=''},
+      d=>{d.domains.find(r=>r.domain==='finance').findings=1}
+    ]) {
+      const copy=structuredClone(data);forge(copy);
+      assert.throws(()=>A.checkDomains(copy,x.params.bcq.root),/domain/,outcome+' '+forge);
+    }
+  }
+});
+
+test('an empty worklist without a reason, or with findings, stays pending and keeps what was reported',async t=>{
+  for(const outcome of ['completed','no-knowledge']) for(const [report,expected] of [
+    [{'outcome-reason':undefined},/outcome-reason/],
+    [{'outcome-reason':'none'},/outcome-reason/],
+    [{findings:[{severity:'major'}]},/findings/]
+  ]) {
+    const x=fixture(t);
+    const review=await F.bcqReview({...x.params,ask:answering(x,'finance',emptyWorklist(outcome,{report}))});
+    assert.deepEqual(review.coverage.pending,['finance'],outcome);
+    const row=x.read().domains.find(r=>r.domain==='finance');
+    assert.equal(row.outcome,'unverified');
+    assert.equal(row.reported,outcome);
+    assert.match(row.reason,expected);
+    assert.equal(review.findings.length,0);
+  }
+});
+
+test('the specialist prompt keeps the outcome of the BCQuality skill for an empty worklist',async t=>{
+  const x=fixture(t),prompts=[];
+  await F.bcqReview({...x.params,ask:(role,p)=>{if(role==='standards')prompts.push(p.prompt);return x.params.ask(role,p)}});
+  assert.ok(prompts.length);
+  for(const p of prompts){
+    assert.match(p,/empty worklist/i);
+    assert.match(p,/outcome-reason/);
+    assert.doesNotMatch(p,/completed review requires articles read/i);
+  }
+});
+
+test('Claude Code repeats an unusable broad screen once, then records a full review',async t=>{
+  for(const second of ['usable','useless']) {
+    const x=fixture(t),prompts=[];
+    const review=await F.bcqReview({...x.params,hostName:'claude',bcq:{...x.params.bcq,select:()=>[]},ask:(role,p)=>{
+      if(!p.detail.screen)return x.params.ask(role,p);
+      prompts.push(p.prompt);
+      const usable=second==='usable' && prompts.length===2;
+      return {ok:true,text:usable?JSON.stringify({excluded:[{domain:'copilot',file:'Thing.al',reason:'The test codeunit has no Copilot interaction.'}],review:[]}):'I could not decide.'};
+    }});
+    assert.equal(prompts.length,2);
+    assert.match(prompts[1],/previous answer/i);
+    const {screening}=review.coverage;
+    assert.equal(screening.attempts,2);
+    assert.equal(review.coverage.complete,true);
+    assert.equal(x.calls.includes('copilot'),second!=='usable');
+    assert.equal(screening.fallback,second==='usable'?undefined:'full-review');
+    if(second!=='usable')assert.match(screening.response,/could not decide/);
+  }
+});
+
+test('a usable first screen, or an explicit full review, is not repeated on Claude Code',async t=>{
+  for(const mode of ['excluded','explicit']) {
+    const x=fixture(t);let screens=0;
+    const review=await F.bcqReview({...x.params,hostName:'claude',bcq:{...x.params.bcq,select:()=>[]},ask:(role,p)=>{
+      if(!p.detail.screen)return x.params.ask(role,p);
+      screens++;
+      const domains=JSON.parse(p.prompt.match(/^Domains: (.+)$/m)[1]);
+      return {ok:true,text:JSON.stringify(mode==='explicit'?{excluded:[],review:domains}:{excluded:[{domain:'copilot',file:'Thing.al',reason:'The test codeunit has no Copilot interaction.'}],review:[]})};
+    }});
+    assert.equal(screens,1,mode);
+    assert.equal(review.coverage.screening.fallback,undefined);
+  }
+});
+
+test('an exclusion can name several changed files, all of them must belong to the change',async t=>{
+  for(const [file,accepted] of [[['Thing.al','./Other.al'],true],['Thing.al, Other.al',true],[['Thing.al','Unknown.al'],false],[[],false]]) {
+    const x=fixture(t);
+    fs.writeFileSync(path.join(x.params.project,'Other.al'),'codeunit 50501 Other { }');
+    const review=await F.bcqReview({...x.params,hostName:'claude',files:['Thing.al','Other.al'],ask:(role,p)=>p.detail.screen ?
+      {ok:true,text:JSON.stringify({excluded:[{domain:'copilot',file,reason:'No file has a Copilot interaction.'}]})} : x.params.ask(role,p)});
+    const row=review.coverage.rows.find(r=>r.domain==='copilot');
+    assert.equal(row.screen,accepted?'excluded':'invalid-file',String(file));
+    if(accepted){assert.equal(row.file,'Thing.al');assert.deepEqual(row.files,['Thing.al','Other.al']);}
+  }
+});
+
+test('a current summary cannot drop its matrix and pass as an old document',async t=>{
+  const x=fixture(t),A=require('../tools/factory/articles');
+  await F.bcqReview(x.params);
+  const data=x.read();
+  delete data.coverage;
+  assert.throws(()=>A.checkDomains(data,x.params.bcq.root),/missing domain matrix/);
+  delete data.schema;
+  A.checkDomains(data,x.params.bcq.root); // Summaries written before the matrix existed.
+});

@@ -9,6 +9,7 @@
 
 ## Unreleased
 
+- The factory accepts the valid BCQuality answer for a domain with no matching article (`completed` or `no-knowledge`, nothing read, no findings) when it carries a specific reason. The domain is recorded as `not-applicable`, never as reviewed. An answer without a reason still blocks approval and keeps the outcome that was reported. On Claude Code, a broad domain screen with no usable answer is repeated once. If it fails again, the run records the full review and the answer received. Exclusions can name several changed files. New domain summaries cannot omit their coverage matrix.
 - Stop scheduling model calls after an account quota error. Copilot CLI reports rejected domain exclusions and missing specialist evidence, and requires an explicit decision before a broad review with no usable exclusions. External validation now checks the matching article receipt for selected articles.
 - Validate BCQuality coverage consistently across the factory and Python. Accept documented empty keyword selections and reject pending or missing domains. Combine matching domain and article corrections while retaining both observations.
 - Codex and Copilot CLI packages can generate the `al-test` command even when the Claude Code distribution is absent.

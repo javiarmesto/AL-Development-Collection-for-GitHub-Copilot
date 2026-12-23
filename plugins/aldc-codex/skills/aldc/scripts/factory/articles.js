@@ -331,8 +331,14 @@ function assertCurrent(project,result,root) {
 }
 // An attempted dispatch does not attest a complete review. Keep legacy
 // documents readable and validate all rows in the new coverage format.
+// BCQuality answers completed or no-knowledge when no article matches the change.
+const emptyWorklist=d=>d.findings===0 && (d.outcome==='no-knowledge' || (d.outcome==='completed' && d.articlesRead===0));
 function checkDomains(data, root, layers) {
-  if (!data || !Object.hasOwn(data,'coverage')) return;
+  if (!data) return;
+  if (!Object.hasOwn(data,'coverage')) {
+    if (data.schema>=2) fail('missing domain matrix');
+    return;
+  }
   const c=data.coverage;
   const text=v=>typeof v==='string' && v.trim().length>0;
   if (c?.complete!==true || !Array.isArray(c.rows) || !c.rows.length || c.rows.length!==c.total ||
@@ -374,7 +380,7 @@ function checkDomains(data, root, layers) {
     if (row.status==='reviewed' && d?.outcome==='completed' && Number.isInteger(d.articlesRead) && d.articlesRead>0) continue;
     if (row.status==='design-only' && row.domain==='feature-design' && !d) continue;
     if (row.status==='not-applicable' && text(row.reason) &&
-        (d ? d.outcome==='not-applicable' && text(d.reason) : text(row.file) && !row.impact && !row.articles)) continue;
+        (d ? (d.outcome==='not-applicable' || emptyWorklist(d)) && text(d.reason) : text(row.file) && !row.impact && !row.articles)) continue;
     fail('unresolved domain '+row.domain);
   }
   if (counts.size || reports.size || (data.domains.length>0)!==data.provider?.executed) fail('unmatched domain results');

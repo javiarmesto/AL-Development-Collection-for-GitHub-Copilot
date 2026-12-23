@@ -375,7 +375,7 @@ def main() -> int:
         if not isinstance(report, dict):
             errors.append(f"{rel}: expected a report object.")
             continue
-        if is_domain_summary(report) and "coverage" in report:
+        if is_domain_summary(report) and ("coverage" in report or "schema" in report):
             check_matrix(rel, report, bcq_abs if populated else None, os.path.dirname(ef), errors)
         check_shape(rel, report, errors)
         try:

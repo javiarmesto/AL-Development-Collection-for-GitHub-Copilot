@@ -103,3 +103,32 @@ test('a completed matrix is checked again after the independent review',async t=
   assert.throws(()=>A.assertDomains(proof),/changed/);
   assert.throws(()=>A.checkDomains(data),/incomplete/);
 });
+
+test('matrix reconciles the provider inventory even after a matching total is forged',async t=>{
+  const x=fixture(t),A=require('../tools/factory/articles');
+  await F.bcqReview(x.params);
+  const d=x.read();
+  A.checkDomains(d,x.params.bcq.root);
+  d.coverage.rows=d.coverage.rows.filter(row=>row.domain!=='copilot');
+  d.coverage.total--;
+  assert.throws(()=>A.checkDomains(d,x.params.bcq.root),/inventory/);
+});
+test('a single correction retains two independent reports, never unrelated changes',()=>{
+  const id='microsoft/knowledge/testing/permissions.md';
+  const domain={id,source:'bcquality',severity:'major',location:{file:'App/src/Admin.PermissionSet.al',line:1},
+    'from-sub-skill':'al-testing-review',references:[{path:id}],
+    message:'The new role is untested. Add a dedicated permission test that creates a record and reads it as Demo Admin.'};
+  const article={...domain,source:'aldc-selection',message:'Add a permission test that reads the record as Demo Admin.'};
+  const pair=F.correctionActions([domain],[article]);
+  assert.equal(pair.length,1);
+  assert.deepEqual(pair[0].observations.map(o=>o.source),['bcquality','aldc-selection']);
+  assert.equal(pair[0].observations[1].message,article.message);
+  assert.ok(!domain.observations && !article.observations);
+  assert.equal(F.correctionActions([{...domain,'fix-hint':'read'}],[{...article,'fix-hint':'delete'}]).length,2);
+  assert.equal(F.correctionActions([domain,domain],[article]).length,3);
+  assert.equal(F.correctionActions([domain],[article,article]).length,3);
+  for(const change of [{location:{...domain.location,line:2}},{location:{...domain.location,file:'Test/Admin.PermissionSet.al'}},
+      {id:'other.md'},{severity:'minor'},{message:'Grant only execution of a report in a separate role.'},{location:{}},
+      {references:[]},{source:'native'}])
+    assert.equal(F.correctionActions([domain],[{...article,...change}]).length,2);
+});

@@ -271,6 +271,52 @@ function fixWhitespace(project, found) {
   return changed;
 }
 
+// Only reconcile a one-to-one pair from different review channels. The same
+// rule can diagnose multiple problems at one line. Keep ambiguous reports apart.
+function correctionActions(domain, selection) {
+  function key(f,source) {
+    const {file,line}=f.location || {};
+    const ref=f.references?.[0]?.path;
+    if (f.source!==source || typeof ref!=='string' || !ref.endsWith('.md') || ref!==f.id ||
+        typeof file!=='string' || !file.trim() || !Number.isSafeInteger(line) || line<1) return null;
+    return JSON.stringify([ref,file.replaceAll('\\','/'),line,f.severity]);
+  }
+  function related(a,b) {
+    // Different explicit remedies belong to different actions, even if the
+    // descriptions refer to the same diagnostic.
+    for(const field of ['fix-hint','suggested-code'])
+      if (a[field] && b[field] && a[field]!==b[field]) return false;
+    const words=f=>String(f.message || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+    const x=words(a),y=words(b);
+    if (!x.length || !y.length) return false;
+    if (x.join(' ')===y.join(' ')) return true;
+    // Allow different phrasing of the same recommendation only with a
+    // shared phrase and corroborating terminology. Preserve both originals.
+    const terms=new Set(y.filter(w=>w.length>=4 && x.includes(w)));
+    if (terms.size<4) return false;
+    const phrases=new Set();
+    for(let i=2;i<x.length;i++)phrases.add(x.slice(i-2,i+1).join(' '));
+    return y.some((_,i)=>i>=2 && phrases.has(y.slice(i-2,i+1).join(' ')));
+  }
+  const slots=new Map(), actions=domain.slice();
+  domain.forEach((f,i)=>{
+    const k=key(f,'bcquality');
+    if(k) slots.set(k,slots.has(k)?null:i);
+  });
+  const keys=selection.map(f=>key(f,'aldc-selection'));
+  const unique=new Set(),duplicates=new Set();
+  for(const k of keys) {
+    if(unique.has(k)) duplicates.add(k);
+    unique.add(k);
+  }
+  selection.forEach((f,i)=>{
+    const k=keys[i], j=slots.get(k);
+    if(j==null || duplicates.has(k) || !related(domain[j],f)) actions.push(f);
+    else actions[j]={...domain[j],observations:[domain[j],f]};
+  });
+  return actions;
+}
+
 function fixable(f) {
   if (!f || String(f.severity || '').toLowerCase() !== 'minor' || f.actionable === false || !(f.message || f.title)) return false;
   const c = String(f.confidence || '').toLowerCase();
@@ -950,12 +996,12 @@ async function bcqStep(opts) {
     const r = await bcqReview({ req, dir, project, bcq, limits, role: !!crew.roles.standards, certified: !!opts.certified, files, evidence, ask, note, by, out: opts.out ? path.resolve(project, opts.out) : null });
     const n = run.steps.filter((x) => x.kind === 'bcquality').at(-1) || {};
     const articles=await A.run({project,dir,req,bcq,selection:r.selectedArticles,files,base,ask,note,parallel:limits.articleParallel});
-    if (articles) r.findings.push(...articles.findings);
+    const actions=correctionActions(r.findings,articles?.findings || []);
     // 6.0.13: fix true marks what a correction takes (gating findings, and minor ones that fixable() accepts).
-    const brief = (x) => ({ id: x.id || null, severity: x.severity, confidence: x.confidence || null, fix: /^(blocker|major)$/i.test(String(x.severity)) || fixable(x), message: clip(x.message || x.title, 300), file: x.location?.file || null, line: x.location?.line || null, skill: x['from-sub-skill'] || null, ...(x['fix-hint'] ? { 'fix-hint': clip(x['fix-hint'], 300) } : {}), ...(x['suggested-code'] ? { 'suggested-code': clip(String(x['suggested-code']), 600) } : {}) });
+    const brief = (x) => ({ ...(x.observations ? {observations:x.observations} : {}), id: x.id || null, severity: x.severity, confidence: x.confidence || null, fix: /^(blocker|major)$/i.test(String(x.severity)) || fixable(x), message: clip(x.message || x.title, 300), file: x.location?.file || null, line: x.location?.line || null, skill: x['from-sub-skill'] || null, ...(x['fix-hint'] ? { 'fix-hint': clip(x['fix-hint'], 300) } : {}), ...(x['suggested-code'] ? { 'suggested-code': clip(String(x['suggested-code']), 600) } : {}) });
     result = n.result === 'not-run' ? { result: 'not-run', reason: n.reason, ...(r.emptySelection ? {selection:'empty',outcome:'not-applicable'} : {}) }
-      : { result: n.result || 'failed', execution: n.execution, 'skills-run': n['skills-run'] || [], domains: n.domains || {}, ...(n['not-run'] ? { 'not-run': n['not-run'] } : {}), counts: n.findings || {}, ...(n.rejected ? { rejected: n.rejected } : {}),
-        file: r.provider?.file || (n.file ? path.join(dir, n.file) : null), gating: r.findings.filter((x) => /^(blocker|major)$/i.test(String(x.severity))).map(brief), other: r.findings.filter((x) => !/^(blocker|major)$/i.test(String(x.severity))).map(brief) };
+      : { result: n.result || 'failed', execution: n.execution, 'skills-run': n['skills-run'] || [], domains: n.domains || {}, ...(n['not-run'] ? { 'not-run': n['not-run'] } : {}), counts: Object.fromEntries(['blocker','major','minor','info'].map(k=>[k,actions.filter(f=>String(f.severity).toLowerCase()===k).length])), ...(n.rejected ? { rejected: n.rejected } : {}),
+        file: r.provider?.file || (n.file ? path.join(dir, n.file) : null), gating: actions.filter((x) => /^(blocker|major)$/i.test(String(x.severity))).map(brief), other: actions.filter((x) => !/^(blocker|major)$/i.test(String(x.severity))).map(brief) };
     if (r.coverage) { result.coverage=r.coverage; result.file=r.file; }
     if(articles) result.articleReview={file:articles.file,verified:articles.receipt.articles.length,sha256:articles.hash};
   } else throw new Error(`unknown step ${which}: probe, knowledge or review`);
@@ -1582,14 +1628,18 @@ async function runLocked(opts) {
       let std, stdLeft;
       const sev = f => String(f.severity || '').toLowerCase();
       const corrections=[];
-      const sent = list => { corrections.push(...list); stdLeft=stdLeft.filter(f=>!list.includes(f)); };
+      const sent = list => {
+        corrections.push(...list);
+        const addressed=new Set(list.flatMap(f=>f.observations || [f]));
+        stdLeft=stdLeft.filter(f=>!addressed.has(f));
+      };
       for (let i = 0; ; i++) {
         simulate();
         if (std?.coverage) archive(path.join(dir,req+'-bcquality-review.json'));
         std=await standards(changed(),reviewEvidence(base));
         if (std.coverage && !std.coverage.complete)
           throw new Blocked('Incomplete BCQuality coverage: '+std.coverage.pending.join(', '));
-        domainReceipt=std.file ? enforce(()=>A.domainReceipt(std.file)) : null;
+        domainReceipt=std.file ? enforce(()=>A.domainReceipt(std.file,bcq.root,bcq.layers)) : null;
         if (std.provider) std.provider.sent=corrections;
         stdLeft=std.findings;
         // Re-evaluate even a previous zero after a correction. Provider findings
@@ -1626,9 +1676,10 @@ async function runLocked(opts) {
           }
         });
         fs.writeFileSync(finalFile, JSON.stringify(report, null, 2) + '\n');
-        const sg = stdLeft.filter((f) => ['blocker', 'major'].includes(sev(f)));
-        const g = [...gating(report), ...sg, ...(articleReport?.findings||[]).filter(f=>['major','blocker'].includes(f.severity))];
-        const sm = g.length ? [] : stdLeft.filter(fixable);
+        const actions=correctionActions(stdLeft,articleReport?.findings || []);
+        const sg = actions.filter((f) => ['blocker', 'major'].includes(sev(f)));
+        const g = [...gating(report), ...sg];
+        const sm = g.length ? [] : actions.filter(fixable);
         const m = g.length ? [] : [...minorFindings(report), ...sm];
         const repeated = corrected.minor ? m.filter((f) => sentMinor.some((x) => sameFinding(x, f))) : [];
         // A correction of minor findings costs an integrator and one more review: it is skipped when the
@@ -1639,13 +1690,13 @@ async function runLocked(opts) {
           ceiling - spent() - reserved < 3 * (last.cost || 0) ? 'not enough of the run budget left' :
           caps.hours * 3600e3 - (Date.now() - started) < 3000 * (last.seconds || 0) ? 'not enough of the run time left' : null;
         // 6.0.8: the log names what gated; the report file is overwritten by the next attempt.
-        note('review', { axis: 'spec', verdict: (report.review || report['Review-Report']?.review || {}).verdict || null, gating: g.length, ...(g.length ? { findings: g.map((f) => ({ id: f.id || null, severity: f.severity || null, message: clip(f.message || f.title || '', 300) })) } : {}),
+        note('review', { axis: 'spec', verdict: (report.review || report['Review-Report']?.review || {}).verdict || null, gating: g.length, ...(g.length ? { findings: g.map((f) => ({ id: f.id || null, severity: f.severity || null, ...(f.observations?{observations:f.observations}:{}), message: clip(f.message || f.title || '', 300) })) } : {}),
           ...(m.length ? { minor: m.map((f) => f.id || clip(f.message || f.title, 80)), minorCorrection: why ? `not made: ${why}` : corrected.minor ? `second correction: the review repeats ${repeated.length} finding(s) of the first` : 'sent to the integration step' } : {}), ...(sg.length || sm.length ? { fromBcquality: sg.length + sm.length } : {}) });
         if (g.length) {
           if (corrected.gating) throw new Blocked(`the final review still has ${g.length} gating finding(s) after one correction`);
           corrected.gating = true;
           if (sg.length) sent(sg);
-          await step('integrator', { prompt: P.fix(req, g.map((f) => `- ${f.message || f.title} (${f.location?.file || ''}:${f.location?.line || ''})`).join('\n')) });
+          await step('integrator', { prompt: P.fix(req, g.map((f) => `- ${f.message || f.title}${f.observations ? ' [Article review of the same action: '+f.observations[1].message+']' : ''} (${f.location?.file || ''}:${f.location?.line || ''})`).join('\n')) });
           if (!(await greenOrFix('review correction'))) throw new Blocked('the review correction does not build');
           note('commit', I.commitIntegration(project, req, `fix(${req}): final review findings`));
           tidy('after the correction');
@@ -1901,4 +1952,4 @@ async function main(argv) {
 }
 
 if (require.main === module) main(process.argv).then((code) => { process.exitCode = code; });
-module.exports = { strayOn, tidyLine, strayWhitespace, fixWhitespace, fixable, sameFinding, defaultHost, signoff, clip, firstError, nativePaths, certifiedSpend, certifiedCommand, runFactory, sharedEntries, sharedSection, sharedFrom, declaredName, cannotRun, findVerify, verifyCommand, reviewReport, validationReport, validationFailure, gating, minorFindings, lastJson, knowledgeQuestions, knowledgeDomains, bcqProvider, bcqRoot, otherRoot, bcqIndex, indexLine, bcqKnowledge, bcqReview, bcqStep, bcVersion, pluginRuntime, Blocked, P, main };
+module.exports = { correctionActions, strayOn, tidyLine, strayWhitespace, fixWhitespace, fixable, sameFinding, defaultHost, signoff, clip, firstError, nativePaths, certifiedSpend, certifiedCommand, runFactory, sharedEntries, sharedSection, sharedFrom, declaredName, cannotRun, findVerify, verifyCommand, reviewReport, validationReport, validationFailure, gating, minorFindings, lastJson, knowledgeQuestions, knowledgeDomains, bcqProvider, bcqRoot, otherRoot, bcqIndex, indexLine, bcqKnowledge, bcqReview, bcqStep, bcVersion, pluginRuntime, Blocked, P, main };

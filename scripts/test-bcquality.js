@@ -190,6 +190,32 @@ try {
     fs.writeFileSync(aggregate,JSON.stringify({...summary,...change}));
     assert.match(run('python3',evidenceArgs,false),/validation FAILED/);
   }
+  // A complete matrix can account for an empty selection. A legacy summary cannot.
+  const matrix={...summary,selectedArticles:[], 'not-run':[],
+    domains:[{...summary.domains[0],articlesRead:1},{...summary.domains[1],reason:'The change adds no tests.'}],
+    coverage:{complete:true,total:2,pending:[],batchSize:5,rows:[
+      {domain:'style',status:'reviewed',articles:0,outcome:'completed'},
+      {domain:'testing',status:'not-applicable',articles:0,outcome:'not-applicable',reason:'The change adds no tests.'}]}};
+  const writeSummary=value=>fs.writeFileSync(aggregate,JSON.stringify(value));
+  const testMatrix=[path.join(root,'tools/bcquality/validate_evidence.py')];
+  writeSummary(matrix);
+  assert.match(run('python3',testMatrix),/0 selected article/);
+  const none={...matrix,provider:{...matrix.provider,executed:false},'skills-run':[],domains:[],'sub-results':[],
+    coverage:{...matrix.coverage,rows:matrix.coverage.rows.map(r=>({domain:r.domain,status:'not-applicable',articles:0,file:'Example.al',reason:'Only arithmetic operations.'}))}};
+  writeSummary(none);
+  assert.match(run('python3',testMatrix),/0 selected article/);
+  for(const sample of [
+    {...summary,selectedArticles:[]},{...matrix,selectedArticles:undefined},
+    {...matrix,coverage:{...matrix.coverage,complete:false,pending:['style']}},
+    {...matrix,coverage:{...matrix.coverage,rows:matrix.coverage.rows.slice(1)}},
+    {...none,coverage:{...none.coverage,total:0,rows:[]}},
+    {...matrix,selectedArticles:['microsoft/knowledge/style/extra.md']},
+    {...matrix,'not-run':[{domain:'security'}]},{...matrix,'skills-run':[]},
+    {...matrix,coverage:{...matrix.coverage,rows:matrix.coverage.rows.map(r=>({...r,reason:''}))}}
+  ]){
+    writeSummary(sample);
+    assert.match(run('python3',testMatrix,false),/validation FAILED/);
+  }
   fs.unlinkSync(aggregate);
   // --- `ref` has to actually track its branch ------------------------------
   // The promise of `ref` is that the clone follows it. Fetching alone never delivered

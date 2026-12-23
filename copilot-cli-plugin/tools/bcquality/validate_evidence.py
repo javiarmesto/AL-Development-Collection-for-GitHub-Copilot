@@ -138,6 +138,18 @@ def is_domain_summary(report: dict) -> bool:
     return isinstance(provider, dict) and provider.get("execution") == "runner-domain-scoped"
 
 
+def check_matrix(where: str, report: dict, corpus: str | None, errors: list[str]) -> None:
+    """Use the same coverage contract as the factory. The caller supplies the trusted corpus."""
+    script = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "factory", "articles.js"))
+    try:
+        check = subprocess.run(["node", script, "domains", corpus or ""],
+                               input=json.dumps(report), capture_output=True, encoding="utf-8", timeout=30)
+        if check.returncode:
+            errors.append(f"{where}: invalid coverage: {check.stderr.strip()[:500]}")
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        errors.append(f"{where}: cannot verify domain coverage: {exc}")
+
+
 def check_domain_summary(where: str, report: dict, errors: list[str]) -> None:
     """The factory summary is not a skill. Individual reports are checked recursively."""
     provider = report["provider"]
@@ -145,11 +157,12 @@ def check_domain_summary(where: str, report: dict, errors: list[str]) -> None:
             or not nonempty_str(report.get("commit")) or "skill" in report or "outcome" in report):
         errors.append(f"{where}invalid BCQuality domain summary header.")
     selection = report.get("selectedArticles")
-    if not isinstance(selection, list) or not selection or not all(map(nonempty_str, selection)):
+    legacy = "coverage" not in report
+    if not isinstance(selection, list) or (legacy and not selection) or not all(map(nonempty_str, selection)):
         errors.append(f"{where}expected selected article paths.")
     domains = report.get("domains")
     subs = report.get("sub-results")
-    if not isinstance(domains, list) or not domains or not isinstance(subs, list):
+    if not isinstance(domains, list) or (legacy and not domains) or not isinstance(subs, list):
         errors.append(f"{where}expected domains and sub-results.")
         return
     ran, expected = [], []
@@ -362,6 +375,8 @@ def main() -> int:
         if not isinstance(report, dict):
             errors.append(f"{rel}: expected a report object.")
             continue
+        if is_domain_summary(report) and "coverage" in report:
+            check_matrix(rel, report, bcq_abs if populated else None, errors)
         check_shape(rel, report, errors)
         try:
             cites = collect_citations(report)

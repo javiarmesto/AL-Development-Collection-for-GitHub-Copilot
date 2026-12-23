@@ -305,37 +305,60 @@ function assertCurrent(project,result,root) {
 }
 // An attempted dispatch does not attest a complete review. Keep legacy
 // documents readable and validate all rows in the new coverage format.
-function checkDomains(data) {
+function checkDomains(data, root, layers) {
   if (!data || !Object.hasOwn(data,'coverage')) return;
   const c=data.coverage;
-  if (!c?.complete || !Array.isArray(c.rows) || c.rows.length!==c.total ||
+  const text=v=>typeof v==='string' && v.trim().length>0;
+  if (c?.complete!==true || !Array.isArray(c.rows) || !c.rows.length || c.rows.length!==c.total ||
       new Set(c.rows.map(r=>r?.domain)).size!==c.total ||
-      !Array.isArray(c.pending) || c.pending.length || data['not-run']?.length ||
-      !Array.isArray(data.domains) || data.rejected?.length) fail('incomplete domain coverage');
+      !Number.isSafeInteger(c.batchSize) || c.batchSize<=0 ||
+      ![c.pending,data['not-run'],data.rejected].every(v=>Array.isArray(v) && !v.length) ||
+      ![data.domains,data['skills-run'],data['sub-results'],data.selectedArticles].every(Array.isArray))
+    fail('incomplete domain coverage');
+  // Never obtain the validation root from the report being checked.
+  if (root) {
+    const expected=require('./factory').knowledgeDomains(root,layers);
+    const actual=c.rows.map(r=>r?.domain).sort();
+    if (JSON.stringify(expected)!==JSON.stringify(actual)) fail('provider inventory differs from coverage');
+  }
+  const counts=new Map();
+  for (const article of data.selectedArticles) {
+    const domain=text(article) && article.match(/(?:^|\/)knowledge\/([^/]+)\/.+/)?.[1];
+    if (!domain || article.split(/[\\/]/).includes('..') || path.isAbsolute(article)) fail('invalid selected article');
+    counts.set(domain,(counts.get(domain)||0)+1);
+  }
+  if (new Set(data.selectedArticles).size!==data.selectedArticles.length) fail('duplicate selected article');
   const reports=new Map(data.domains.map(d=>[d.domain,d]));
   if (reports.size!==data.domains.length) fail('duplicate domain report');
+  const skills=data.domains.map(d=>d.skill);
+  const completed=data.domains.filter(d=>d.outcome==='completed');
+  if (JSON.stringify(skills)!==JSON.stringify(data['skills-run']) ||
+      completed.length!==data['sub-results'].length ||
+      completed.some((d,i)=>data['sub-results'][i]?.skill?.id!==d.skill ||
+        data['sub-results'][i]?.outcome!=='completed')) fail('unmatched domain results');
   for(const row of c.rows) {
     const d=reports.get(row?.domain);
-    if (!row?.domain) fail('missing domain');
+    if (!text(row?.domain)) fail('missing domain');
+    if (row.articles!==(counts.get(row.domain)||0)) fail('wrong article count for '+row.domain);
+    counts.delete(row.domain);
     if (d) {
-      if (d.skill!=='al-'+row.domain+'-review' || d.outcome!==row.outcome ||
-        !data['skills-run']?.includes(d.skill)) fail('unverified domain '+row.domain);
+      if (d.skill!=='al-'+row.domain+'-review' || d.outcome!==row.outcome) fail('unverified domain '+row.domain);
       reports.delete(row.domain);
     }
-    if (row.status==='reviewed' && d?.outcome==='completed' && d.articlesRead>0) continue;
+    if (row.status==='reviewed' && d?.outcome==='completed' && Number.isInteger(d.articlesRead) && d.articlesRead>0) continue;
     if (row.status==='design-only' && row.domain==='feature-design' && !d) continue;
-    if (row.status==='not-applicable' && row.reason?.trim() &&
-        (d ? d.outcome==='not-applicable' : row.file && !row.impact && !row.articles)) continue;
+    if (row.status==='not-applicable' && text(row.reason) &&
+        (d ? d.outcome==='not-applicable' && text(d.reason) : text(row.file) && !row.impact && !row.articles)) continue;
     fail('unresolved domain '+row.domain);
   }
-  if (reports.size || data.domains.length>0 !== data.provider?.executed) fail('unmatched domain results');
+  if (counts.size || reports.size || (data.domains.length>0)!==data.provider?.executed) fail('unmatched domain results');
 }
 
-function domainReceipt(file) {
+function domainReceipt(file,root,layers) {
   const bytes=fs.readFileSync(file);
   const data=JSON.parse(bytes);
   if (!data.coverage) fail('missing domain matrix');
-  checkDomains(data);
+  checkDomains(data,root,layers);
   return {file,hash:sha(bytes)};
 }
 function assertDomains(receipt) {
@@ -363,6 +386,13 @@ function checkBinding(project,dir,req,review,snapshot) {
 if (require.main===module) {
   try {
     const [action,req,projectArg='.']=process.argv.slice(2);
+    if (action==='domains') {
+      const data=JSON.parse(fs.readFileSync(0,'utf8'));
+      const requested=String(process.env.BCQUALITY_ENABLED_LAYERS||'').toLowerCase().split(',').map(s=>s.trim());
+      const layers=['microsoft','community','custom'].filter(l=>requested.includes(l));
+      checkDomains(data,req,layers.length?layers:undefined);
+      return;
+    }
     if (!['bind','verify'].includes(action) || !req || /[\\/:\x00-\x1f]/.test(req) || /^\.{1,2}$/.test(req))
       fail('usage: articles.js bind|verify <requirement> [project]');
     const project=path.resolve(projectArg);

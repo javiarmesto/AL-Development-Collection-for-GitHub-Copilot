@@ -7,7 +7,7 @@ Este historial reúne las notas disponibles en español. El [historial completo 
 ## Sin publicar
 
 - La factoría y Python comprueban la misma cobertura de BCQuality. Admiten selecciones vacías justificadas y rechazan dominios pendientes o ausentes. Las correcciones coincidentes de especialistas y artículos conservan las dos evidencias.
-
+- Los paquetes de Codex y Copilot CLI pueden generar el comando `al-test` aunque falte la distribución de Claude Code.
 - BCQuality evalúa el inventario de dominios, conserva todos los artículos coincidentes y revisa por lotes los dominios aplicables o dudosos. Una revisión pendiente impide aprobar la entrega.
 - Nuevo comando opcional `al-test` y parámetro de factoría `--al-runner <perfil.json>` para Claude Code, Copilot CLI y Codex. AL Runner v3 se instala por separado y utiliza una caché local. La evidencia de simulación se distingue de la ejecución en BC.
 

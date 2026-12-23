@@ -10,7 +10,7 @@
 ## Unreleased
 
 - Validate BCQuality coverage consistently across the factory and Python. Accept documented empty keyword selections and reject pending or missing domains. Combine matching domain and article corrections while retaining both observations.
-
+- Codex and Copilot CLI packages can generate the `al-test` command even when the Claude Code distribution is absent.
 - BCQuality screens the installed domain inventory, keeps all matching articles and reviews applicable or uncertain domains in batches. Pending specialists block approval.
 - Added optional `al-test` and factory `--al-runner <profile.json>` for local AL Runner v3 simulations in Claude Code, Copilot CLI and Codex. The separately installed binary uses an offline cache. VM results stay separate from BC execution.
 

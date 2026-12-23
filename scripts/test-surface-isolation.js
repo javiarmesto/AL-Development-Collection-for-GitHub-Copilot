@@ -112,6 +112,15 @@ for (const target of SURFACES.filter(s => !(maintainedClaude && s.command === 's
   });
 }
 
+test('local AL tests use the same instructions in the independent terminal sources', () => {
+  const read = file => normalized(fs.readFileSync(path.join(ROOT, file))).toString('utf8');
+  const template = read('scripts/terminal-al-test.md');
+  const maintained = read('claude-plugin/skills/al-test/SKILL.md');
+  const body = text => text.slice(text.indexOf('## Local AL tests'));
+  assert.ok(template.includes('{{ALDC_TOOLS}}/factory/al-test.js'));
+  assert.equal(body(template).replace('{{ALDC_TOOLS}}', '${CLAUDE_PLUGIN_ROOT}/tools'), body(maintained));
+});
+
 test('shared canonical changes reach every distribution without touching the workspace mirror or foundation', t => {
   const dir = fixture(t);
   append(dir, 'agents/al-developer.agent.md', '\nCanonical isolation probe.\n');

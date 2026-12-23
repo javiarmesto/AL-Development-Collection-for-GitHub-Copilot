@@ -1,6 +1,6 @@
 # ALDC course for AI agents
 
-Course version: 1 · ALDC 6.2.2 · Host: Claude Code · [Español](curso-agente.es.md)
+Course version: 1 · ALDC 6.3.0 · Host: Claude Code · [Español](curso-agente.es.md)
 
 **Reader:** an agent that is going to operate ALDC in a Business Central AL project.
 **Precedence:** user instructions > project rules > installed plugin contract > this course. If this course and the installed contract differ, the contract wins: report the difference.
